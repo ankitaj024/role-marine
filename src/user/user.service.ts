@@ -1,0 +1,226 @@
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { CreateUserDto } from './dto/create-user.dto';
+import { UpdateUserDto } from './dto/update-user.dto';
+import { 
+  internalServerError, 
+  pleaseProvideRequireFields, 
+  pleaseProvideValidId, 
+  userAlreadyExists, 
+  userCreatedSuccessfully, 
+  userDeletedSuccessfully, 
+  userfoundSuccessfully, 
+  userNotFound, 
+  userUpdatedSuccessfully,
+  invalidEmail 
+} from '../utils/constant';
+import { PrismaService } from '../prisma/prisma.service';
+import { errorResponse, response } from '../utils/common';
+import * as bcrypt from 'bcrypt';
+
+@Injectable()
+export class UserService {
+  constructor(private readonly prisma: PrismaService) { }
+  
+  async create(createUserDto: CreateUserDto) {
+    try {
+      if (!createUserDto) {
+        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+      }
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!emailRegex.test(createUserDto.email)) {
+        throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
+      }
+
+      createUserDto.email = createUserDto.email.toLowerCase().trim();
+      createUserDto.name = createUserDto.name.trim();
+
+      // Check if user already exists
+      const existingUser = await this.prisma.user.findUnique({
+        where: {
+          email: createUserDto.email,
+        },
+      });
+      if (existingUser) {
+        throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
+      }
+
+      // Hash password
+      const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
+
+      // Create user
+      const newUser = await this.prisma.user.create({
+        data: {
+          name: createUserDto.name,
+          email: createUserDto.email,
+          password: hashedPassword,
+          roleId: createUserDto.roleId,
+          status: (createUserDto.status as any) || 'ACTIVE',
+        },
+        include: {
+          role: true,
+        },
+      });
+
+      // Remove password from response
+      const { password, ...userWithoutPassword } = newUser;
+
+      return response(HttpStatus.CREATED, userCreatedSuccessfully, userWithoutPassword);
+    } catch (error) {
+      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    }
+  }
+
+  async findAllUsers(page: number, limit: number, search: string) {
+    try {
+      const users = await this.prisma.user.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: {
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        },
+        include: {
+          role: true,
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+
+      // Remove passwords from response
+      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
+
+      return response(HttpStatus.OK, userfoundSuccessfully, usersWithoutPasswords);
+    } catch (error) {
+      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    }
+  }
+
+  async findUserById(id: string) {
+    try {
+      if (!id) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+      const user = await this.prisma.user.findUnique({
+        where: {
+          id: id,
+        },
+        include: {
+          role: true,
+        },
+      });
+      if (!user) {
+        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+      }
+
+      // Remove password from response
+      const { password, ...userWithoutPassword } = user;
+
+      return response(HttpStatus.OK, userfoundSuccessfully, userWithoutPassword);
+    } catch (error) {
+      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    }
+  }
+
+  async updateUser(id: string, updateUserDto: UpdateUserDto) {
+    try {
+      if (!id) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+      if (!updateUserDto) {
+        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+      }
+
+      const user = await this.prisma.user.findUnique({ where: { id: id } });
+      if (!user) {
+        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+      }
+
+      // If email is being updated, validate and check uniqueness
+      if (updateUserDto.email) {
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        if (!emailRegex.test(updateUserDto.email)) {
+          throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
+        }
+
+        updateUserDto.email = updateUserDto.email.toLowerCase().trim();
+
+        const existingUser = await this.prisma.user.findUnique({
+          where: { email: updateUserDto.email },
+        });
+
+        if (existingUser && existingUser.id !== id) {
+          throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
+        }
+      }
+
+      // If password is being updated, hash it
+      if (updateUserDto.password) {
+        updateUserDto.password = await bcrypt.hash(updateUserDto.password, 10);
+      }
+
+      // Normalize name if provided
+      if (updateUserDto.name) {
+        updateUserDto.name = updateUserDto.name.trim();
+      }
+
+      // Prepare update data with proper typing
+      const updateData: any = {};
+      if (updateUserDto.name) updateData.name = updateUserDto.name;
+      if (updateUserDto.email) updateData.email = updateUserDto.email;
+      if (updateUserDto.password) updateData.password = updateUserDto.password;
+      if (updateUserDto.roleId) updateData.roleId = updateUserDto.roleId;
+      if (updateUserDto.status) updateData.status = updateUserDto.status;
+
+      const updatedUser = await this.prisma.user.update({
+        where: { id },
+        data: updateData,
+        include: {
+          role: true,
+        },
+      });
+
+      // Remove password from response
+      const { password, ...userWithoutPassword } = updatedUser;
+
+      return response(HttpStatus.OK, userUpdatedSuccessfully, userWithoutPassword);
+    } catch (error) {
+      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    }
+  }
+
+  async deleteUser(id: string) {
+    try {
+      if (!id) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+      const user = await this.prisma.user.findUnique({ where: { id: id } });
+      if (!user) {
+        throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
+      }
+      const deletedUser = await this.prisma.user.delete({ where: { id: id } });
+      
+      // Remove password from response
+      const { password, ...userWithoutPassword } = deletedUser;
+
+      return response(HttpStatus.OK, userDeletedSuccessfully, userWithoutPassword);
+    } catch (error) {
+      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    }
+  }
+}
+

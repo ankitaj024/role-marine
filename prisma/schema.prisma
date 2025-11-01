@@ -1,0 +1,34 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+  SUSPENDED
+}
+
+model user {
+  id         String     @id @default(uuid())
+  name       String
+  email      String     @unique
+  password   String
+  roleId     String
+  status     UserStatus @default(ACTIVE)
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  role       role       @relation(fields: [roleId], references: [id])
+}
+
+
+model role {
+  id        String   @id @default(uuid())
+  name      String   @unique   // e.g., ADMIN, USER, MANAGER
+  createdAt DateTime @default(now())
+  users     user[]
+}
