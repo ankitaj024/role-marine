@@ -1,8 +1,40 @@
+import { ValidationPipe } from '@nestjs/common';
 import { NestFactory } from '@nestjs/core';
 import { AppModule } from './app.module';
+import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
-  await app.listen(3000);
+
+  app.useGlobalPipes(new ValidationPipe({
+    whitelist: true,          // strips unknown fields
+    forbidNonWhitelisted: true, // throws error for invalid fields
+    transform: true,           // transforms payloads to DTO instances
+  }));
+
+  // Swagger Configuration
+  const config = new DocumentBuilder()
+    .setTitle('OSV Defect Tracker API')
+    .setDescription('API documentation for OSV Defect Tracker Backend')
+    .setVersion('1.0')
+    .addBearerAuth(
+      {
+        type: 'http',
+        scheme: 'bearer',
+        bearerFormat: 'JWT',
+        name: 'JWT',
+        description: 'Enter JWT token',
+        in: 'header',
+      },
+      'JWT-auth', // This name here is important for matching up with @ApiBearerAuth() in your controller!
+    )
+    .build();
+
+  const document = SwaggerModule.createDocument(app, config);
+  SwaggerModule.setup('documentation', app, document);
+
+  await app.listen(process.env.PORT || 3000);
+  console.log(`Application is running on: http://localhost:${process.env.PORT || 3000}`);
+  console.log(`Swagger documentation is available at: http://localhost:${process.env.PORT || 3000}/documentation`);
 }
 bootstrap();
