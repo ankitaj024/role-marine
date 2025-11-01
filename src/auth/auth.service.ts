@@ -43,13 +43,13 @@ export class AuthService {
         role: user.role.name,
       };
 
-      const acess_token = this.jwtService.sign(payload);
+      const access_token = this.jwtService.sign(payload);
 
       // Remove password from response
       const { password, ...userWithoutPassword } = user;
 
       return response(HttpStatus.OK, loginSuccessful, {
-        acess_token,
+        access_token,
         user: userWithoutPassword,
       });
     } catch (error) {
