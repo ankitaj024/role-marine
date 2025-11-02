@@ -16,6 +16,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
+import { UserStatus } from '@prisma/client';
 
 @Injectable()
 export class UserService {
@@ -52,11 +53,9 @@ export class UserService {
       // Create user
       const newUser = await this.prisma.user.create({
         data: {
-          name: createUserDto.name,
-          email: createUserDto.email,
+          ...createUserDto,
           password: hashedPassword,
-          roleId: createUserDto.roleId,
-          status: (createUserDto.status as any) || 'ACTIVE',
+          status: (createUserDto.status as UserStatus) || UserStatus.ACTIVE,
         },
         include: {
           role: true,
@@ -72,12 +71,21 @@ export class UserService {
     }
   }
 
-  async findAllUsers(page: number, limit: number, search: string) {
+  async findAllUsers(companyId: string, page: number, limit: number, search: string) {
     try {
+      if (!companyId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+      // Check if company exists
+      const company = await this.prisma.company.findUnique({ where: { id: companyId } });
+      if (!company) {
+        throw new HttpException('Company not found', HttpStatus.NOT_FOUND);
+      }
       const users = await this.prisma.user.findMany({
         skip: (page - 1) * limit,
         take: limit,
         where: {
+          companyId,
           OR: [
             {
               name: {

@@ -1,15 +1,20 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
 
 @ApiTags('Users')
 @ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('user')
 export class UserController {
-  constructor(private readonly userService: UserService) {}
+  constructor(private readonly userService: UserService) { }
 
+  @Roles('COMPANY')
   @Post()
   @ApiOperation({ summary: 'Create a new user' })
   @ApiBody({ type: CreateUserDto })
@@ -19,16 +24,24 @@ export class UserController {
     return this.userService.create(createUserDto);
   }
 
+  @Roles('COMPANY', 'SUPER-ADMIN')
   @Get()
   @ApiOperation({ summary: 'Get all users with pagination and search' })
+  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to filter users by' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
   @ApiResponse({ status: 200, description: 'List of users retrieved successfully' })
-  findAllUsers(@Query('page') page: number = 1, @Query('limit') limit: number = 10, @Query('search') search: string = '') {
-    return this.userService.findAllUsers(page, limit, search);
+  findAllUsers(
+    @Query('companyId') companyId: string,
+    @Query('page') page: number = 1,
+    @Query('limit') limit: number = 10,
+    @Query('search') search: string = ''
+  ) {
+    return this.userService.findAllUsers(companyId, page, limit, search);
   }
 
+  @Roles('COMPANY', 'SUPER-ADMIN')
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
@@ -38,6 +51,7 @@ export class UserController {
     return this.userService.findUserById(id);
   }
 
+  @Roles("COMPANY")
   @Patch(':id')
   @ApiOperation({ summary: 'Update user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
@@ -48,6 +62,7 @@ export class UserController {
     return this.userService.updateUser(id, updateUserDto);
   }
 
+  @Roles('COMPANY')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })

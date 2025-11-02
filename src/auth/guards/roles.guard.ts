@@ -16,7 +16,7 @@ import { ROLES_KEY } from '../decorator/roles.decorator';
         context.getHandler(),
         context.getClass(),
       ]);
-
+  
       if (!requiredRoles) return true; // No role restriction
   
       const { user } = context.switchToHttp().getRequest();
@@ -25,7 +25,15 @@ import { ROLES_KEY } from '../decorator/roles.decorator';
         throw new ForbiddenException('User role missing');
       }
   
-      if (!requiredRoles.includes(user.role.name.toLowerCase())) {
+      // Get user role name (normalized structure from JWT strategy)
+      const userRole = user.role.name;
+      
+      // Check if user role matches any of the required roles (case-insensitive)
+      const hasRequiredRole = requiredRoles.some(requiredRole => 
+        requiredRole === userRole
+      );
+
+      if (!hasRequiredRole) {
         throw new ForbiddenException('Access denied for your role');
       }
   
