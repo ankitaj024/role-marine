@@ -14,12 +14,42 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    const user = await this.prisma.user.findUnique({
-      where: { id: payload.sub },
-      include: { role: true },
-    });
-
-    if (!user) throw new UnauthorizedException('Invalid token');
-    return user; // attaches `req.user`
+    const { sub, role } = payload;
+    if (role === 'SUPER-ADMIN') {
+      // Check only in admin table
+      const admin = await this.prisma.admin.findUnique({ where: { id: sub } });
+      if (!admin || admin.role !== 'SUPER-ADMIN') {
+        throw new UnauthorizedException('Invalid token');
+      }
+      return {
+        ...admin,
+        role: { name: admin.role },
+        userType: 'admin',
+      };
+    } else if (role === 'COMPANY') {
+      // Check only in company table
+      const company = await this.prisma.company.findUnique({ where: { id: sub } });
+      if (!company || company.role !== 'COMPANY') {
+        throw new UnauthorizedException('Invalid token');
+      }
+      return {
+        ...company,
+        role: { name: company.role },
+        userType: 'company',
+      };
+    } else {
+      // All other roles: check user table and enforce role
+      const user = await this.prisma.user.findUnique({
+        where: { id: sub },
+        include: { role: true },
+      });
+      if (!user || !user.role || user.role.name !== role) {
+        throw new UnauthorizedException('Invalid token');
+      }
+      return {
+        ...user,
+        userType: 'user',
+      };
+    }
   }
 }

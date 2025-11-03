@@ -31,6 +31,14 @@ async function bootstrap() {
     .build();
 
   const document = SwaggerModule.createDocument(app, config);
+
+  document.tags = [
+    { name: 'Authentication' },
+    { name: 'Super Admin' },
+    { name: 'Company' },
+    { name: 'Users' }
+  ];
+
   SwaggerModule.setup('documentation', app, document);
 
   await app.listen(process.env.PORT || 3000);

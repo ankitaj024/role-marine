@@ -7,28 +7,61 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+// Admin table
+model admin {
+  id        String     @id @default(uuid())
+  name      String
+  email     String     @unique
+  password  String
+  status    UserStatus @default(ACTIVE)
+  role      String     @default("SUPER-ADMIN")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+// Company table
+model company {
+  id        String        @id @default(uuid())
+  name      String
+  email     String        @unique
+  password  String
+  role      String        @default("COMPANY")
+  status    CompanyStatus @default(ACTIVE)
+  createdAt DateTime      @default(now())
+  updatedAt DateTime      @updatedAt
+  users     user[]
+}
+
+// User table
+model user {
+  id        String     @id @default(uuid())
+  name      String
+  email     String     @unique
+  password  String
+  roleId    String
+  companyId String
+  status    UserStatus @default(ACTIVE)
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  role    role    @relation(fields: [roleId], references: [id])
+  company company @relation(fields: [companyId], references: [id])
+}
+
+// Role table
+model role {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  users     user[]
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
-  SUSPENDED
 }
 
-model user {
-  id         String     @id @default(uuid())
-  name       String
-  email      String     @unique
-  password   String
-  roleId     String
-  status     UserStatus @default(ACTIVE)
-  createdAt  DateTime   @default(now())
-  updatedAt  DateTime   @updatedAt
-  role       role       @relation(fields: [roleId], references: [id])
-}
-
-
-model role {
-  id        String   @id @default(uuid())
-  name      String   @unique   // e.g., ADMIN, USER, MANAGER
-  createdAt DateTime @default(now())
-  users     user[]
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
 }

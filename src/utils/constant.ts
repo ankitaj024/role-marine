@@ -1,6 +1,7 @@
 //common
 export const internalServerError = "Internal server error";
 export const pleaseProvideValidId = "Please provide valid id";
+export const inActiveAccount = "Inactive account , please contact admin"
 //roles
 export const pleaseProvideRequireFields = "Please provide required fields";
 export const roleAlreadyExists = "Role already exists";
@@ -21,5 +22,19 @@ export const invalidEmail = "Please provide valid email";
 export const loginSuccessful = "Login successful";
 export const invalidCredentials = "Invalid email or password";
 export const userNotFoundForLogin = "User not found";
+//superadmin
+export const superAdminAlreadyExists = "Super admin already exists";
+export const superAdminNotFound = "Super admin not found";
+export const superAdminUpdatedSuccessfully = "Super admin updated successfully";
+export const superAdminDeletedSuccessfully = "Super admin deleted successfully";
+export const superAdminCreatedSuccessfully = "Super admin created successfully";
+export const superAdminfoundSuccessfully = "Super admin found successfully";
+//company
+export const companyAlreadyExists = "Company already exists";
+export const companyNotFound = "Company not found";
+export const companyUpdatedSuccessfully = "Company updated successfully";
+export const companyDeletedSuccessfully = "Company deleted successfully";
+export const companyCreatedSuccessfully = "Company created successfully";
+export const companyfoundSuccessfully = "Company found successfully";
 
 

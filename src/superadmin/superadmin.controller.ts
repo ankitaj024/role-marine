@@ -1,0 +1,117 @@
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
+import { SuperAdminService } from './superadmin.service';
+import { CreateSuperAdminDto } from './dto/create-superadmin.dto';
+import { RoleService } from '../role/role.service';
+import { CreateRoleDto } from '../role/dto/create-role.dto';
+import { UpdateRoleDto } from '../role/dto/update-role.dto';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
+import { CompanyService } from '../company/company.service';
+import { CreateCompanyDto } from '../company/dto/create-company.dto';
+import { UpdateCompanyDto } from '../company/dto/update-company.dto';
+
+@ApiTags('Super Admin')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('SUPER-ADMIN')
+@Controller('superadmin')
+export class SuperAdminController {
+  constructor(private readonly superAdminService: SuperAdminService, private readonly roleService: RoleService, private readonly companyService: CompanyService) { }
+
+  @Post()
+  @ApiOperation({ summary: 'Create a new super admin' })
+  @ApiBody({ type: CreateSuperAdminDto })
+  @ApiResponse({ status: 201, description: 'Super admin created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  createSuperAdmin(@Body() createSuperAdminDto: CreateSuperAdminDto) {
+    return this.superAdminService.create(createSuperAdminDto);
+  }
+
+  @Get()
+  @ApiOperation({ summary: 'Get all super admins with pagination and search' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiResponse({ status: 200, description: 'List of super admins retrieved successfully' })
+  findAllSuperAdmins(@Query('page') page: number = 1, @Query('limit') limit: number = 10, @Query('search') search: string = '') {
+    return this.superAdminService.findAllSuperAdmins(page, limit, search);
+  }
+
+  @Post('role')
+  @ApiOperation({ summary: 'Create a new role' })
+  @ApiBody({ type: CreateRoleDto })
+  @ApiResponse({ status: 201, description: 'Role created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  createRole(@Body() createRoleDto: CreateRoleDto) {
+    return this.roleService.create(createRoleDto);
+  }
+
+  @Get('role')
+  @ApiOperation({ summary: 'Get all roles with pagination and search' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiResponse({ status: 200, description: 'Role found successfully' })
+  findAllRoles(@Query('page') page: number = 1, @Query('limit') limit: number = 10, @Query('search') search: string = '') {
+    return this.roleService.findAllRoles(page, limit, search);
+  }
+
+  @Get('role/:id')
+  @ApiOperation({ summary: 'Get role by ID' })
+  @ApiParam({ name: 'id', type: String, description: 'Role ID' })
+  @ApiResponse({ status: 200, description: 'Role found successfully' })
+  @ApiResponse({ status: 404, description: 'Role not found' })
+  findRoleById(@Param('id') id: string) {
+    return this.roleService.findRoleById(id);
+  }
+
+  @Patch('role/:id')
+  @ApiOperation({ summary: 'Update role by ID' })
+  @ApiParam({ name: 'id', type: String, description: 'Role ID' })
+  @ApiBody({ type: UpdateRoleDto })
+  @ApiResponse({ status: 200, description: 'Role updated successfully' })
+  @ApiResponse({ status: 404, description: 'Role not found' })
+  updateRole(@Param('id') id: string, @Body() updateRoleDto: UpdateRoleDto) {
+    return this.roleService.updateRole(id, updateRoleDto);
+  }
+
+  @Delete('role/:id')
+  @ApiOperation({ summary: 'Delete role by ID' })
+  @ApiParam({ name: 'id', type: String, description: 'Role ID' })
+  @ApiResponse({ status: 200, description: 'Role deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Role not found' })
+  deleteRole(@Param('id') id: string) {
+    return this.roleService.deleteRole(id);
+  }
+
+  @Post('company')
+  @ApiOperation({ summary: 'Create a new company' })
+  @ApiBody({ type: CreateCompanyDto })
+  @ApiResponse({ status: 201, description: 'Company created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  createCompany(@Body() createCompanyDto: CreateCompanyDto) {
+    return this.companyService.create(createCompanyDto);
+  }
+
+  @Get('company')
+  @ApiOperation({ summary: 'Get all companies with pagination and search' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiResponse({ status: 200, description: 'List of companies retrieved successfully' })
+  findAllCompanies(@Query('page') page: number = 1, @Query('limit') limit: number = 10, @Query('search') search: string = '') {
+    return this.companyService.findAllCompanies(page, limit, search);
+  }
+
+  @Delete('company/:id')
+  @ApiOperation({ summary: 'Delete company by ID' })
+  @ApiParam({ name: 'id', type: String, description: 'Company ID' })
+  @ApiResponse({ status: 200, description: 'Company deleted successfully' })
+  @ApiResponse({ status: 404, description: 'Company not found' })
+  deleteCompany(@Param('id') id: string) {
+    return this.companyService.deleteCompany(id);
+  }
+}
+
