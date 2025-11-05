@@ -24,7 +24,7 @@ export class UserController {
     return this.userService.create(createUserDto);
   }
 
-  @Roles('COMPANY', 'SUPER-ADMIN')
+  @Roles('COMPANY')
   @Get()
   @ApiOperation({ summary: 'Get all users with pagination and search' })
   @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to filter users by' })
@@ -41,35 +41,48 @@ export class UserController {
     return this.userService.findAllUsers(companyId, page, limit, search);
   }
 
-  @Roles('COMPANY', 'SUPER-ADMIN')
+  @Roles('COMPANY')
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
+  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check user belongs to' })
   @ApiResponse({ status: 200, description: 'User found successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
-  findOne(@Param('id') id: string) {
-    return this.userService.findUserById(id);
+  findOne(
+    @Param('id') id: string,
+    @Query('companyId') companyId: string
+  ) {
+    return this.userService.findUserByIdAndCompany(id, companyId);
   }
 
   @Roles("COMPANY")
-  @Patch(':id')
-  @ApiOperation({ summary: 'Update user by ID' })
-  @ApiParam({ name: 'id', type: String, description: 'User ID' })
+  @Patch(":id")
+  @ApiOperation({ summary: "Update user by ID" })
+  @ApiParam({ name: "id", type: String, description: "User ID" })
+  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check user belongs to' })
   @ApiBody({ type: UpdateUserDto })
-  @ApiResponse({ status: 200, description: 'User updated successfully' })
-  @ApiResponse({ status: 404, description: 'User not found' })
-  updateUser(@Param('id') id: string, @Body() updateUserDto: UpdateUserDto) {
-    return this.userService.updateUser(id, updateUserDto);
+  @ApiResponse({ status: 200, description: "User updated successfully" })
+  @ApiResponse({ status: 404, description: "User not found" })
+  updateUser(
+    @Param('id') id: string,
+    @Query('companyId') companyId: string,
+    @Body() updateUserDto: UpdateUserDto
+  ) {
+    return this.userService.updateUserByIdAndCompany(id, companyId, updateUserDto);
   }
 
   @Roles('COMPANY')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
+  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check user belongs to' })
   @ApiResponse({ status: 200, description: 'User deleted successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
-  delete(@Param('id') id: string) {
-    return this.userService.deleteUser(id);
+  delete(
+    @Param('id') id: string,
+    @Query('companyId') companyId: string
+  ) {
+    return this.userService.deleteUserByIdAndCompany(id, companyId);
   }
 }
 

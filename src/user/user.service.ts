@@ -118,14 +118,16 @@ export class UserService {
     }
   }
 
-  async findUserById(id: string) {
+
+  async findUserByIdAndCompany(id: string, companyId: string) {
     try {
-      if (!id) {
+      if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const user = await this.prisma.user.findUnique({
+      const user = await this.prisma.user.findFirst({
         where: {
-          id: id,
+          id,
+          companyId,
         },
         include: {
           role: true,
@@ -134,66 +136,49 @@ export class UserService {
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-
-      // Remove password from response
       const { password, ...userWithoutPassword } = user;
-
       return response(HttpStatus.OK, userfoundSuccessfully, userWithoutPassword);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
   }
 
-  async updateUser(id: string, updateUserDto: UpdateUserDto) {
+
+  async updateUserByIdAndCompany(id: string, companyId: string, updateUserDto: UpdateUserDto) {
     try {
-      if (!id) {
+      if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateUserDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
       }
-
-      const user = await this.prisma.user.findUnique({ where: { id: id } });
+      const user = await this.prisma.user.findFirst({ where: { id, companyId } });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-
-      // If email is being updated, validate and check uniqueness
       if (updateUserDto.email) {
         const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
         if (!emailRegex.test(updateUserDto.email)) {
           throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
         }
-
         updateUserDto.email = updateUserDto.email.toLowerCase().trim();
-
-        const existingUser = await this.prisma.user.findUnique({
-          where: { email: updateUserDto.email },
-        });
-
+        const existingUser = await this.prisma.user.findUnique({ where: { email: updateUserDto.email } });
         if (existingUser && existingUser.id !== id) {
           throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
         }
       }
-
-      // If password is being updated, hash it
       if (updateUserDto.password) {
         updateUserDto.password = await bcrypt.hash(updateUserDto.password, 10);
       }
-
-      // Normalize name if provided
       if (updateUserDto.name) {
         updateUserDto.name = updateUserDto.name.trim();
       }
-
-      // Prepare update data with proper typing
       const updateData: any = {};
       if (updateUserDto.name) updateData.name = updateUserDto.name;
       if (updateUserDto.email) updateData.email = updateUserDto.email;
       if (updateUserDto.password) updateData.password = updateUserDto.password;
       if (updateUserDto.roleId) updateData.roleId = updateUserDto.roleId;
       if (updateUserDto.status) updateData.status = updateUserDto.status;
-
       const updatedUser = await this.prisma.user.update({
         where: { id },
         data: updateData,
@@ -201,30 +186,25 @@ export class UserService {
           role: true,
         },
       });
-
-      // Remove password from response
       const { password, ...userWithoutPassword } = updatedUser;
-
       return response(HttpStatus.OK, userUpdatedSuccessfully, userWithoutPassword);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
   }
 
-  async deleteUser(id: string) {
+
+  async deleteUserByIdAndCompany(id: string, companyId: string) {
     try {
-      if (!id) {
+      if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const user = await this.prisma.user.findUnique({ where: { id: id } });
+      const user = await this.prisma.user.findFirst({ where: { id, companyId } });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
-      const deletedUser = await this.prisma.user.delete({ where: { id: id } });
-      
-      // Remove password from response
+      const deletedUser = await this.prisma.user.delete({ where: { id } });
       const { password, ...userWithoutPassword } = deletedUser;
-
       return response(HttpStatus.OK, userDeletedSuccessfully, userWithoutPassword);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
