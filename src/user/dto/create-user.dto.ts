@@ -22,6 +22,11 @@ export class CreateUserDto {
     @IsNotEmpty()
     roleId: string;
 
+    @ApiProperty({ example: 'uuid-company-id', description: 'Comapany ID' })
+    @IsString()
+    @IsNotEmpty()
+    companyId: string;
+
     @ApiProperty({ example: 'ACTIVE', description: 'User status (ACTIVE, INACTIVE, SUSPENDED)', required: false })
     @IsString()
     status?: string;
