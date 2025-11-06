@@ -10,11 +10,12 @@ import { Roles } from '../auth/decorator/roles.decorator';
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('COMPANY', 'SUPER-ADMIN')
 @Controller('vessel')
 export class VesselController {
   constructor(private readonly vesselService: VesselService) {}
 
-  @Roles('COMPANY')
+  
   @Post()
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })
@@ -24,7 +25,7 @@ export class VesselController {
     return this.vesselService.create(createVesselDto);
   }
 
-  @Roles('COMPANY')
+
   @Get()
   @ApiOperation({ summary: 'Get all vessels for a company (pagination & search)' })
   @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to filter vessels by' })
@@ -41,7 +42,7 @@ export class VesselController {
     return this.vesselService.findAll(companyId, page, limit, search);
   }
 
-  @Roles('COMPANY')
+  
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
@@ -55,7 +56,7 @@ export class VesselController {
     return this.vesselService.findOne(id, companyId);
   }
 
-  @Roles('COMPANY')
+  
   @Patch(':id')
   @ApiOperation({ summary: 'Update vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
@@ -71,7 +72,7 @@ export class VesselController {
     return this.vesselService.update(id, companyId, updateVesselDto);
   }
 
-  @Roles('COMPANY')
+  
   @Delete(':id')
   @ApiOperation({ summary: 'Delete vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
