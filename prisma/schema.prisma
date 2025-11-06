@@ -66,9 +66,9 @@ model vessel {
   vesselType                  String?
   vesselCatagory              String?
   vesselFlag                  String?
-  localMobileNumber           Int?
-  satellitePhoneNumber        Int?
-  reportStatDate              DateTime
+  localMobileNumber           String?
+  satellitePhoneNumber        String?
+  reportStatDate              DateTime?
   yearOfBuild                 Int?
   vesselClassificationSociety String?
   grossRegisterTonnage        Int?

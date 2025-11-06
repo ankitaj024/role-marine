@@ -33,19 +33,19 @@ export class CreateVesselDto {
     vesselFlag?: string;
 
     @ApiProperty({ example: '123456789', description: 'Local mobile number', required: false })
-    @IsInt()
+    @IsString()
     @IsOptional()
-    localMobileNumber?: number;
+    localMobileNumber?: string;
 
     @ApiProperty({ example: '987654321', description: 'Satellite phone number', required: false })
-    @IsInt()
+    @IsString()
     @IsOptional()
-    satellitePhoneNumber?: number;
+    satellitePhoneNumber?: string;
 
     @ApiProperty({ example: '2025-11-06T00:00:00.000Z', description: 'Report stat date' })
     @IsDateString()
-    @IsNotEmpty()
-    reportStatDate: Date;
+    @IsOptional()
+    reportStatDate: string;
 
     @ApiProperty({ example: 2005, description: 'Year of build', required: false })
     @IsInt()

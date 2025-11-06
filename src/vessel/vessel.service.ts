@@ -35,9 +35,15 @@ export class VesselService {
       if (existingVessel) {
         throw new HttpException(vesselAlreadyExists, HttpStatus.BAD_REQUEST);
       }
+      const sanitizedDto = {
+        ...createVesselDto,
+        localMobileNumber: createVesselDto.localMobileNumber ? String(createVesselDto.localMobileNumber) : undefined,
+        satellitePhoneNumber: createVesselDto.satellitePhoneNumber ? String(createVesselDto.satellitePhoneNumber) : undefined,
+        reportStatDate: new Date(createVesselDto.reportStatDate),
+      };
       const newVessel = await this.prisma.vessel.create({
         data: {
-          ...createVesselDto,
+          ...sanitizedDto,
           status: (createVesselDto.status as any) || 'ACTIVE',
         },
       });
