@@ -34,3 +34,32 @@ export class CreateAuthUserDto {
     @IsNotEmpty()
     password:string
 }
+
+export class ForgotPasswordDto {
+    @ApiProperty({ example: 'user@example.com', description: 'Registered user email address' })
+    @IsEmail()
+    @IsNotEmpty()
+    email: string;
+}
+
+export class ResetPasswordDto {
+    @ApiProperty({ example: 'user@example.com', description: 'Registered user email address' })
+    @IsEmail()
+    @IsNotEmpty()
+    email: string;
+
+    @ApiProperty({ example: '0552', description: 'OTP received (static for now)' })
+    @IsString()
+    @IsNotEmpty()
+    otp: string;
+
+    @ApiProperty({ example: 'newPassword123', description: 'New password', minLength: 6 })
+    @IsString()
+    @IsNotEmpty()
+    password: string;
+
+    @ApiProperty({ example: 'newPassword123', description: 'Confirm new password', minLength: 6 })
+    @IsString()
+    @IsNotEmpty()
+    confirmPassword: string;
+}
