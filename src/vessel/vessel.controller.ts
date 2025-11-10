@@ -10,12 +10,10 @@ import { Roles } from '../auth/decorator/roles.decorator';
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('COMPANY', 'SUPER-ADMIN')
+@Roles('COMPANY', 'SUPER-ADMIN', 'system administrator')
 @Controller('vessel')
 export class VesselController {
   constructor(private readonly vesselService: VesselService) {}
-
-  
   @Post()
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })

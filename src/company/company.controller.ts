@@ -13,7 +13,7 @@ import { Roles } from '../auth/decorator/roles.decorator';
 export class CompanyController {
   constructor(private readonly companyService: CompanyService) { }
 
-  @Roles('COMPANY', 'SUPER-ADMIN')
+  @Roles('COMPANY', 'SUPER-ADMIN', 'system administrator')
   @Get(':id')
   @ApiOperation({ summary: 'Get company by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Company ID' })
@@ -23,7 +23,7 @@ export class CompanyController {
     return this.companyService.findCompanyById(id);
   }
 
-  @Roles('COMPANY', 'SUPER-ADMIN')
+  @Roles('COMPANY', 'SUPER-ADMIN', 'system administrator')
   @Patch(':id')
   @ApiOperation({ summary: 'Update company by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Company ID' })
