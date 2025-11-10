@@ -30,6 +30,7 @@ model company {
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
   users     user[]
+  vessels   vessel[]
 }
 
 // User table
@@ -56,12 +57,43 @@ model role {
   users     user[]
 }
 
+//Vessel Table
+model vessel {
+  id                          String       @id @default(uuid())
+  companyId                   String
+  vesselName                  String
+  imoNumber                   String
+  vesselType                  String?
+  vesselCatagory              String?
+  vesselFlag                  String?
+  localMobileNumber           String?
+  satellitePhoneNumber        String?
+  reportStatDate              DateTime?
+  yearOfBuild                 Int?
+  vesselClassificationSociety String?
+  grossRegisterTonnage        Int?
+  netRegisterTonnage          Int?
+  deadWeight                  Int?
+  lengthOverall               Float?
+  breadthMoulded              Float?
+  summerDraft                 Float?
+  status                      VesselStatus @default(ACTIVE)
+  createdAt                   DateTime     @default(now())
+  updatedAt                   DateTime     @updatedAt
+  company                     company      @relation(fields: [companyId], references: [id])
+}
+
 enum UserStatus {
   ACTIVE
   INACTIVE
 }
 
 enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum VesselStatus {
   ACTIVE
   INACTIVE
 }

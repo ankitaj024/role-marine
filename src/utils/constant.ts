@@ -36,5 +36,12 @@ export const companyUpdatedSuccessfully = "Company updated successfully";
 export const companyDeletedSuccessfully = "Company deleted successfully";
 export const companyCreatedSuccessfully = "Company created successfully";
 export const companyfoundSuccessfully = "Company found successfully";
+//vessels
+export const vesselAlreadyExists = "Vessel already exists";
+export const vesselNotFound = "Vessel not found";
+export const vesselUpdatedSuccessfully = "Vessel updated successfully";
+export const vesselDeletedSuccessfully = "Vessel deleted successfully";
+export const vesselCreatedSuccessfully = "Vessel created successfully";
+export const vesselfoundSuccessfully = "Vessel found successfully";
 
 

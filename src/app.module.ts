@@ -7,9 +7,10 @@ import { RoleModule } from './role/role.module';
 import { UserModule } from './user/user.module';
 import { SuperAdminModule } from './superadmin/superadmin.module';
 import { CompanyModule } from './company/company.module';
+import { VesselModule } from './vessel/vessel.module';
 
 @Module({
-  imports: [AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule],
+  imports: [AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule],
   controllers: [AppController],
   providers: [AppService],
 })
