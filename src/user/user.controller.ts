@@ -14,7 +14,7 @@ import { Roles } from '../auth/decorator/roles.decorator';
 export class UserController {
   constructor(private readonly userService: UserService) { }
 
-  @Roles('COMPANY')
+  @Roles('COMPANY', 'system administrator')
   @Post()
   @ApiOperation({ summary: 'Create a new user' })
   @ApiBody({ type: CreateUserDto })
@@ -24,7 +24,7 @@ export class UserController {
     return this.userService.create(createUserDto);
   }
 
-  @Roles('COMPANY')
+  @Roles('COMPANY', 'system administrator')
   @Get()
   @ApiOperation({ summary: 'Get all users with pagination and search' })
   @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to filter users by' })
@@ -41,7 +41,7 @@ export class UserController {
     return this.userService.findAllUsers(companyId, page, limit, search);
   }
 
-  @Roles('COMPANY')
+  @Roles('COMPANY', 'system administrator')
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
@@ -55,7 +55,7 @@ export class UserController {
     return this.userService.findUserByIdAndCompany(id, companyId);
   }
 
-  @Roles("COMPANY")
+  @Roles("COMPANY", 'system administrator')
   @Patch(":id")
   @ApiOperation({ summary: "Update user by ID" })
   @ApiParam({ name: "id", type: String, description: "User ID" })
@@ -71,7 +71,7 @@ export class UserController {
     return this.userService.updateUserByIdAndCompany(id, companyId, updateUserDto);
   }
 
-  @Roles('COMPANY')
+  @Roles('COMPANY', 'system administrator')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
