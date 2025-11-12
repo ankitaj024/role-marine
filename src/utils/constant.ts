@@ -43,5 +43,10 @@ export const vesselUpdatedSuccessfully = "Vessel updated successfully";
 export const vesselDeletedSuccessfully = "Vessel deleted successfully";
 export const vesselCreatedSuccessfully = "Vessel created successfully";
 export const vesselfoundSuccessfully = "Vessel found successfully";
+export const otpSent = "OTP send successfully";
+export const otpInvalid = "Invalid OTP";
+export const passwordResetSuccess = "Password reset successfully";
+export const passwordResetNoReset = "No password reset initiated. Please request forgot password again.";
+export const passwordResetPasswordNotMatch = "Password and Confirm Password do not match.";
 
 
