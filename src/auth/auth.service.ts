@@ -70,16 +70,14 @@ export class AuthService {
       const company = await this.prisma.company.findUnique({
         where: { email: createAuthCompanyDto.email },
       });
+      
       if (company.status === "INACTIVE") {
         throw new HttpException(inActiveAccount, HttpStatus.FORBIDDEN)
       }
       if (!company) {
         throw new UnauthorizedException(invalidCredentials);
       }
-      const isPasswordValid = await bcrypt.compare(
-        createAuthCompanyDto.password,
-        company.password,
-      );
+      const isPasswordValid = await argon2.verify(company.password, createAuthCompanyDto.password)
       if (!isPasswordValid) {
         throw new UnauthorizedException(invalidCredentials);
       }
@@ -124,10 +122,7 @@ export class AuthService {
       }
 
       // Verify password
-      const isPasswordValid = await bcrypt.compare(
-        createAuthDto.password,
-        user.password,
-      );
+      const isPasswordValid = await argon2.verify(user.password, createAuthDto.password)
 
       if (!isPasswordValid) {
         throw new UnauthorizedException(invalidCredentials);
@@ -180,7 +175,12 @@ export class AuthService {
     try {
       const userEmail = email.toLowerCase().trim();
       let updated = false;
-      const hashedPassword = await bcrypt.hash(password, 10);
+      const hashedPassword = await argon2.hash(password, {
+        type: argon2.argon2id,
+        memoryCost: 2 ** 16,
+        timeCost: 5,
+        parallelism: 1,
+      });
       const user = await this.prisma.user.findUnique({ where: { email: userEmail } });
       if (user) {
         await this.prisma.user.update({ where: { email: userEmail }, data: { password: hashedPassword } });
