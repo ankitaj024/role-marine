@@ -17,6 +17,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
 import { CompanyStatus } from '@prisma/client';
+import * as argon2 from 'argon2';
+
 
 @Injectable()
 export class CompanyService {
@@ -48,7 +50,12 @@ export class CompanyService {
       }
 
       // Hash password
-      const hashedPassword = await bcrypt.hash(createCompanyDto.password, 10);
+      const hashedPassword = await argon2.hash(createCompanyDto.password, {
+        type: argon2.argon2id,
+        memoryCost: 2 ** 16,
+        timeCost: 5,
+        parallelism: 1,
+      });
 
       // Create company
       const newCompany = await this.prisma.company.create({

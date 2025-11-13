@@ -17,6 +17,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
 import { UserStatus } from '@prisma/client';
+import * as argon2 from 'argon2';
+
 
 @Injectable()
 export class SuperAdminService {
@@ -48,8 +50,12 @@ export class SuperAdminService {
       }
 
       // Hash password
-      const hashedPassword = await bcrypt.hash(createSuperAdminDto.password, 10);
-
+      const hashedPassword = await argon2.hash(createSuperAdminDto.password, {
+        type: argon2.argon2id,
+        memoryCost: 2 ** 16,
+        timeCost: 5,
+        parallelism: 1,
+      });
       // Create super admin
       const newSuperAdmin = await this.prisma.admin.create({
         data: {

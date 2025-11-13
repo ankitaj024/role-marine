@@ -1,11 +1,12 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
+import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody, ApiConsumes } from '@nestjs/swagger';
 import { VesselService } from './vessel.service';
 import { CreateVesselDto } from './dto/create-vessel.dto';
 import { UpdateVesselDto } from './dto/update-vessel.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { FileInterceptor } from '@nestjs/platform-express';
 
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
@@ -21,6 +22,26 @@ export class VesselController {
   @ApiResponse({ status: 400, description: 'Bad request' })
   create(@Body() createVesselDto: CreateVesselDto) {
     return this.vesselService.create(createVesselDto);
+  }
+
+  @Roles('COMPANY')
+  @Post('upload-csv')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary'
+        }
+      }
+    }
+  })
+  @ApiOperation({ summary: 'Upload CSV to bulk create vessels' })
+  async uploadCsv(@UploadedFile() file: any) {
+    return this.vesselService.createFromCsv(file);
   }
 
 
