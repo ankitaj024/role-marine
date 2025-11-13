@@ -1,27 +1,28 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
-import { 
-  internalServerError, 
-  pleaseProvideRequireFields, 
-  pleaseProvideValidId, 
-  userAlreadyExists, 
-  userCreatedSuccessfully, 
-  userDeletedSuccessfully, 
-  userfoundSuccessfully, 
-  userNotFound, 
+import {
+  internalServerError,
+  pleaseProvideRequireFields,
+  pleaseProvideValidId,
+  userAlreadyExists,
+  userCreatedSuccessfully,
+  userDeletedSuccessfully,
+  userfoundSuccessfully,
+  userNotFound,
   userUpdatedSuccessfully,
-  invalidEmail 
+  invalidEmail
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
+import * as argon2 from 'argon2';
 import { UserStatus } from '@prisma/client';
 
 @Injectable()
 export class UserService {
   constructor(private readonly prisma: PrismaService) { }
-  
+
   async create(createUserDto: CreateUserDto) {
     try {
       if (!createUserDto) {
@@ -48,7 +49,12 @@ export class UserService {
       }
 
       // Hash password
-      const hashedPassword = await bcrypt.hash(createUserDto.password, 10);
+      const hashedPassword = await argon2.hash(createUserDto.password, {
+        type: argon2.argon2id,
+        memoryCost: 2 ** 16,
+        timeCost: 5,
+        parallelism: 1,
+      });
 
       // Create user
       const newUser = await this.prisma.user.create({

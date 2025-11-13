@@ -4,6 +4,7 @@ import { CreateAuthUserDto, CreateAuthSuperAdminDto, CreateAuthCompanyDto, Forgo
 import { UpdateAuthDto } from './dto/update-auth.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import * as bcrypt from 'bcrypt';
+import * as argon2 from 'argon2';
 import { loginSuccessful, invalidCredentials, internalServerError, pleaseProvideRequireFields, inActiveAccount, userNotFound, otpSent, passwordResetSuccess, passwordResetNoReset, passwordResetPasswordNotMatch, otpInvalid } from '../utils/constant';
 import { response, errorResponse } from '../utils/common';
 
@@ -12,7 +13,7 @@ export class AuthService {
   constructor(
     private prisma: PrismaService,
     private jwtService: JwtService,
-  ) {}
+  ) { }
 
   async superAdminLogin(createAuthSuperAdminDto: CreateAuthSuperAdminDto) {
     try {
@@ -30,10 +31,7 @@ export class AuthService {
       }
 
       // Verify password
-      const isPasswordValid = await bcrypt.compare(
-        createAuthSuperAdminDto.password,
-        user.password,
-      );
+      const isPasswordValid = await argon2.verify(user.password, createAuthSuperAdminDto.password)
 
       if (!isPasswordValid) {
         throw new UnauthorizedException(invalidCredentials);
@@ -72,7 +70,7 @@ export class AuthService {
       const company = await this.prisma.company.findUnique({
         where: { email: createAuthCompanyDto.email },
       });
-      if(company.status==="INACTIVE"){
+      if (company.status === "INACTIVE") {
         throw new HttpException(inActiveAccount, HttpStatus.FORBIDDEN)
       }
       if (!company) {
@@ -117,7 +115,7 @@ export class AuthService {
         include: { role: true },
       });
 
-      if(user.status==="INACTIVE"){
+      if (user.status === "INACTIVE") {
         throw new HttpException(inActiveAccount, HttpStatus.FORBIDDEN)
       }
 
