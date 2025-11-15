@@ -43,7 +43,7 @@ export class CreateVesselDto {
     satellitePhoneNumber?: string;
 
     @ApiProperty({ example: '2025-11-06T00:00:00.000Z', description: 'Report stat date' })
-    @IsDateString()
+    @IsString()
     @IsOptional()
     reportStatDate: string;
 
