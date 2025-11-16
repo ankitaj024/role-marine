@@ -44,7 +44,7 @@ export class VesselService {
         ...createVesselDto,
         localMobileNumber: createVesselDto.localMobileNumber ? String(createVesselDto.localMobileNumber) : undefined,
         satellitePhoneNumber: createVesselDto.satellitePhoneNumber ? String(createVesselDto.satellitePhoneNumber) : undefined,
-        reportStatDate: new Date(createVesselDto.reportStatDate),
+        reportStatDate: createVesselDto.reportStatDate,
       };
       const newVessel = await this.prisma.vessel.create({
         data: {
@@ -63,46 +63,54 @@ export class VesselService {
       if (!file) {
         return errorResponse(400, pleaseProvideRequireFields);
       }
+  
       const rows = await this.parseCSV(file.buffer);
       const success = [];
       const failed = [];
+  
       for (const row of rows) {
         try {
-          // Convert row to CreateVesselDto instance for class-validator
           const dto = this.mapRowToDto(row);
-          // Validate DTO instance using class-validator decorators
+  
+          // Validate DTO
           const errors = await validate(dto);
           if (errors.length > 0) {
-            failed.push({ row, error: errors.map(e => Object.values(e.constraints || {}).join(', ')).join('; ') });
+            const msg = errors
+              .map(e => Object.values(e.constraints || {}).join(', '))
+              .join('; ');
+  
+            failed.push({ row, reason: msg });
             continue;
           }
-          // Check if company exists
-          const company = await this.prisma.company.findUnique({ where: { id: dto.companyId } });
+  
+          // Check company exists
+          const company = await this.prisma.company.findUnique({
+            where: { id: dto.companyId },
+          });
           if (!company) {
-            failed.push({ row, error: companyNotFound });
+            failed.push({ row, reason: companyNotFound });
             continue;
           }
+  
           // Check IMO uniqueness
-          const exists = await this.prisma.vessel.findFirst({ where: { imoNumber: dto.imoNumber } });
+          const exists = await this.prisma.vessel.findFirst({
+            where: { imoNumber: dto.imoNumber },
+          });
           if (exists) {
-            failed.push({ row, error: vesselAlreadyExists });
+            failed.push({ row, reason: vesselAlreadyExists });
             continue;
           }
-          // Ensure valid ISO string date
-          if (dto.reportStatDate) {
-            try {
-              const dateObj = new Date(dto.reportStatDate);
-              dto.reportStatDate = dateObj.toISOString();
-            } catch {
-              dto.reportStatDate = undefined;
-            }
-          }
-          // Prepare data for Prisma, mapping companyId as a relation and status as enum
+  
+          // Extract fields
           const { companyId, status, ...dataPayload } = dto;
+  
+          // Enum
           let vesselStatus: VesselStatus = VesselStatus.ACTIVE;
-          if (typeof status === 'string' && status.toUpperCase() === 'INACTIVE') {
+          if (status && status.toUpperCase() === 'INACTIVE') {
             vesselStatus = VesselStatus.INACTIVE;
           }
+  
+          // Create vessel
           const vessel = await this.prisma.vessel.create({
             data: {
               ...dataPayload,
@@ -110,21 +118,26 @@ export class VesselService {
               company: { connect: { id: companyId } },
             },
           });
+  
           success.push(vessel);
+  
         } catch (err) {
-          failed.push({ row, error: err.message });
+          failed.push({ row, reason: err.message });
         }
       }
-      return response(201, vesselCreatedSuccessfully + ' (CSV bulk)', {
+  
+      return response(201, vesselCreatedSuccessfully + " (CSV bulk)", {
         successCount: success.length,
         failedCount: failed.length,
         success,
         failed,
       });
+  
     } catch (error) {
       return errorResponse(500, internalServerError);
     }
   }
+  
 
   async parseCSV(buffer: Buffer): Promise<any[]> {
     return new Promise((resolve, reject) => {

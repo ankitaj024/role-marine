@@ -26,17 +26,6 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         role: { name: admin.role },
         userType: 'admin',
       };
-    } else if (role === 'COMPANY') {
-      // Check only in company table
-      const company = await this.prisma.company.findUnique({ where: { id: sub } });
-      if (!company || company.role !== 'COMPANY') {
-        throw new UnauthorizedException('Invalid token');
-      }
-      return {
-        ...company,
-        role: { name: company.role },
-        userType: 'company',
-      };
     } else {
       // All other roles: check user table and enforce role
       const user = await this.prisma.user.findUnique({

@@ -1,5 +1,6 @@
-import { IsEmail, IsNotEmpty, IsString } from "class-validator";
+import { IsEmail, IsNotEmpty, IsOptional, IsString } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
+import { CompanyStatus } from "@prisma/client";
 
 export class CreateCompanyDto {
     @ApiProperty({ example: 'Acme Corporation', description: 'Company name' })
@@ -12,13 +13,18 @@ export class CreateCompanyDto {
     @IsNotEmpty()
     email: string;
 
-    @ApiProperty({ example: 'password123', description: 'Company password', minLength: 6 })
+    @ApiProperty({ example: 'NY USA 109898', description: 'Company address', required: false })
     @IsString()
-    @IsNotEmpty()
-    password: string;
+    @IsOptional()
+    address?: string;
+
+    @ApiProperty({ example: 'https://example.com', description: 'Company logo', required: false })
+    @IsString()
+    @IsOptional()
+    logoUrl?: string
 
     @ApiProperty({ example: 'ACTIVE', description: 'Company status (ACTIVE, INACTIVE, SUSPENDED)', required: false })
     @IsString()
-    status?: string;
+    status?: CompanyStatus;
 }
 
