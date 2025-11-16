@@ -7,14 +7,15 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
+import { errorResponse } from 'src/utils/common';
 
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('COMPANY', 'SUPER-ADMIN', 'system administrator')
+@Roles('SUPER-ADMIN', 'system administrator')
 @Controller('vessel')
 export class VesselController {
-  constructor(private readonly vesselService: VesselService) {}
+  constructor(private readonly vesselService: VesselService) { }
   @Post()
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })
@@ -24,7 +25,6 @@ export class VesselController {
     return this.vesselService.create(createVesselDto);
   }
 
-  @Roles('COMPANY')
   @Post('upload-csv')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
@@ -41,8 +41,14 @@ export class VesselController {
   })
   @ApiOperation({ summary: 'Upload CSV to bulk create vessels' })
   async uploadCsv(@UploadedFile() file: any) {
+    // Only CSV accepted
+    if (!file || !['text/csv', 'application/vnd.ms-excel'].includes(file.mimetype)) {
+      return errorResponse(400, 'Only CSV files are accepted');
+    }
+
     return this.vesselService.createFromCsv(file);
   }
+
 
 
   @Get()
@@ -61,7 +67,7 @@ export class VesselController {
     return this.vesselService.findAll(companyId, page, limit, search);
   }
 
-  
+
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
@@ -75,7 +81,7 @@ export class VesselController {
     return this.vesselService.findOne(id, companyId);
   }
 
-  
+
   @Patch(':id')
   @ApiOperation({ summary: 'Update vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
@@ -91,7 +97,7 @@ export class VesselController {
     return this.vesselService.update(id, companyId, updateVesselDto);
   }
 
-  
+
   @Delete(':id')
   @ApiOperation({ summary: 'Delete vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })

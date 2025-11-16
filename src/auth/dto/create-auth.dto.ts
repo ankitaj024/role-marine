@@ -12,17 +12,7 @@ export class CreateAuthSuperAdminDto {
     @IsNotEmpty()
     password:string
 }
-export class CreateAuthCompanyDto {
-    @ApiProperty({ example: 'company@example.com', description: 'Company email address' })
-    @IsEmail()
-    @IsNotEmpty()
-    email:string
 
-    @ApiProperty({ example: 'password123', description: 'Company password', minLength: 6 })
-    @IsString()
-    @IsNotEmpty()
-    password:string
-}
 export class CreateAuthUserDto {
     @ApiProperty({ example: 'user@example.com', description: 'User email address' })
     @IsEmail()

@@ -24,8 +24,8 @@ model company {
   id        String        @id @default(uuid())
   name      String
   email     String        @unique
-  password  String
-  role      String        @default("COMPANY")
+  address   String?   
+  logoUrl   String?
   status    CompanyStatus @default(ACTIVE)
   createdAt DateTime      @default(now())
   updatedAt DateTime      @updatedAt
@@ -68,7 +68,7 @@ model vessel {
   vesselFlag                  String?
   localMobileNumber           String?
   satellitePhoneNumber        String?
-  reportStatDate              DateTime?
+  reportStatDate              String?
   yearOfBuild                 Int?
   vesselClassificationSociety String?
   grossRegisterTonnage        Int?
