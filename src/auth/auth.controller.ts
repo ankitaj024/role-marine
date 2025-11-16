@@ -1,8 +1,10 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Res } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBody } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import { CreateAuthUserDto, CreateAuthSuperAdminDto, ForgotPasswordDto, ResetPasswordDto } from './dto/create-auth.dto';
 import { UpdateAuthDto } from './dto/update-auth.dto';
+import { Response } from 'express';
+
 
 @ApiTags('Authentication')
 @Controller('auth')
@@ -14,19 +16,17 @@ export class AuthController {
   @ApiBody({ type: CreateAuthSuperAdminDto })
   @ApiResponse({ status: 200, description: 'Login successful, returns JWT token and user data' })
   @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  async SuperAdminLogin(@Body() createAuthSuperAdminDto: CreateAuthSuperAdminDto) {
-    return this.authService.superAdminLogin(createAuthSuperAdminDto);
+  async SuperAdminLogin(@Body() createAuthSuperAdminDto: CreateAuthSuperAdminDto, @Res() res: Response) {
+    return this.authService.superAdminLogin(createAuthSuperAdminDto, res);
   }
-
+  
   @Post('user-login')
-  @ApiOperation({ summary: 'User login', description: 'Authenticate user and get JWT token with id and role' })
+  @ApiOperation({ summary: 'User login' })
   @ApiBody({ type: CreateAuthUserDto })
-  @ApiResponse({ status: 200, description: 'Login successful, returns JWT token and user data' })
-  @ApiResponse({ status: 401, description: 'Invalid credentials' })
-  async userlogin(@Body() createAuthDto: CreateAuthUserDto) {
-    return this.authService.userLogin(createAuthDto);
+  async userLogin(@Body() dto: CreateAuthUserDto, @Res() res: Response) {
+    return this.authService.userLogin(dto, res);
   }
-
+  
   @Post('forgot-password')
   @ApiOperation({ summary: 'Request password reset OTP', description: 'Accepts user email and returns a static OTP (0552).' })
   @ApiBody({ type: ForgotPasswordDto })
