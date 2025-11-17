@@ -1,29 +1,52 @@
-import { Injectable, UnauthorizedException, HttpStatus, HttpException } from '@nestjs/common';
+import {
+  Injectable,
+  UnauthorizedException,
+  HttpStatus,
+  HttpException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
-import { CreateAuthUserDto, CreateAuthSuperAdminDto, ForgotPasswordDto, ResetPasswordDto } from './dto/create-auth.dto';
+import {
+  CreateAuthUserDto,
+  CreateAuthSuperAdminDto,
+  ForgotPasswordDto,
+  ResetPasswordDto,
+} from './dto/create-auth.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import * as argon2 from 'argon2';
-import { loginSuccessful, invalidCredentials, internalServerError, pleaseProvideRequireFields, inActiveAccount, userNotFound, otpSent, passwordResetSuccess, passwordResetPasswordNotMatch, otpInvalid } from '../utils/constant';
+import {
+  loginSuccessful,
+  invalidCredentials,
+  internalServerError,
+  pleaseProvideRequireFields,
+  inActiveAccount,
+  userNotFound,
+  otpSent,
+  passwordResetSuccess,
+  passwordResetPasswordNotMatch,
+  otpInvalid,
+} from '../utils/constant';
 import { response, errorResponse } from '../utils/common';
 import { Response } from 'express';
 
 @Injectable()
 export class AuthService {
-  constructor(
-    private prisma: PrismaService,
-    private jwtService: JwtService,
-  ) {}
+  constructor(private prisma: PrismaService, private jwtService: JwtService) {}
 
   // ==========================================
   // SUPER ADMIN LOGIN WITH HTTP ONLY COOKIE
   // ==========================================
-  async superAdminLogin(createAuthSuperAdminDto: CreateAuthSuperAdminDto, res: Response) {
+  async superAdminLogin(
+    createAuthSuperAdminDto: CreateAuthSuperAdminDto,
+    res: Response,
+  ) {
     try {
       if (!createAuthSuperAdminDto) {
         throw new UnauthorizedException(pleaseProvideRequireFields);
       }
 
-      createAuthSuperAdminDto.email = createAuthSuperAdminDto.email.toLowerCase().trim();
+      createAuthSuperAdminDto.email = createAuthSuperAdminDto.email
+        .toLowerCase()
+        .trim();
 
       const user = await this.prisma.admin.findUnique({
         where: { email: createAuthSuperAdminDto.email },
@@ -33,7 +56,10 @@ export class AuthService {
         throw new UnauthorizedException(invalidCredentials);
       }
 
-      const isPasswordValid = await argon2.verify(user.password, createAuthSuperAdminDto.password);
+      const isPasswordValid = await argon2.verify(
+        user.password,
+        createAuthSuperAdminDto.password,
+      );
       if (!isPasswordValid) {
         throw new UnauthorizedException(invalidCredentials);
       }
@@ -49,7 +75,7 @@ export class AuthService {
       // ⭐ Set HttpOnly Cookie
       res.cookie('access_token', access_token, {
         httpOnly: true,
-        secure: false,         // Set true in production
+        secure: false, // Set true in production
         sameSite: 'lax',
         path: '/',
         maxAge: 24 * 60 * 60 * 1000,
@@ -58,15 +84,12 @@ export class AuthService {
       const { password, ...userWithoutPassword } = user;
 
       // ⭐ Return using your existing `response()` function
-      return res
-        .status(HttpStatus.OK)
-        .json(
-          response(HttpStatus.OK, loginSuccessful, {
-            access_token,
-            user: userWithoutPassword,
-          }),
-        );
-
+      return res.status(HttpStatus.OK).json(
+        response(HttpStatus.OK, loginSuccessful, {
+          access_token,
+          user: userWithoutPassword,
+        }),
+      );
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw error;
@@ -74,7 +97,9 @@ export class AuthService {
 
       return res
         .status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .json(errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError));
+        .json(
+          errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError),
+        );
     }
   }
 
@@ -98,11 +123,14 @@ export class AuthService {
         throw new UnauthorizedException(invalidCredentials);
       }
 
-      if (user.status === "INACTIVE") {
+      if (user.status === 'INACTIVE') {
         throw new HttpException(inActiveAccount, HttpStatus.FORBIDDEN);
       }
 
-      const isPasswordValid = await argon2.verify(user.password, createAuthDto.password);
+      const isPasswordValid = await argon2.verify(
+        user.password,
+        createAuthDto.password,
+      );
       if (!isPasswordValid) {
         throw new UnauthorizedException(invalidCredentials);
       }
@@ -126,15 +154,12 @@ export class AuthService {
 
       const { password, ...userWithoutPassword } = user;
 
-      return res
-        .status(HttpStatus.OK)
-        .json(
-          response(HttpStatus.OK, loginSuccessful, {
-            access_token,
-            user: userWithoutPassword,
-          }),
-        );
-
+      return res.status(HttpStatus.OK).json(
+        response(HttpStatus.OK, loginSuccessful, {
+          access_token,
+          user: userWithoutPassword,
+        }),
+      );
     } catch (error) {
       if (error instanceof UnauthorizedException) {
         throw error;
@@ -142,7 +167,32 @@ export class AuthService {
 
       return res
         .status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .json(errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError));
+        .json(
+          errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError),
+        );
+    }
+  }
+
+  // ==========================================
+  // USER LOGOUT WITH EXPIRED HTTP ONLY COOKIE
+  // ==========================================
+  async logout(res: Response) {
+    try {
+      res.cookie('access_token', '', {
+        httpOnly: true,
+        secure: true,
+        sameSite: 'strict',
+        expires: new Date(0), // <- expire immediately
+        path: '/',
+      });
+
+      return { message: 'User logged out' };
+    } catch (error) {
+      return res
+        .status(HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(
+          errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError),
+        );
     }
   }
 
@@ -172,7 +222,10 @@ export class AuthService {
     }
 
     if (password !== confirmPassword) {
-      return errorResponse(HttpStatus.BAD_REQUEST, passwordResetPasswordNotMatch);
+      return errorResponse(
+        HttpStatus.BAD_REQUEST,
+        passwordResetPasswordNotMatch,
+      );
     }
 
     try {
@@ -181,15 +234,25 @@ export class AuthService {
 
       const hashedPassword = await argon2.hash(password);
 
-      const user = await this.prisma.user.findUnique({ where: { email: userEmail } });
+      const user = await this.prisma.user.findUnique({
+        where: { email: userEmail },
+      });
       if (user) {
-        await this.prisma.user.update({ where: { email: userEmail }, data: { password: hashedPassword } });
+        await this.prisma.user.update({
+          where: { email: userEmail },
+          data: { password: hashedPassword },
+        });
         updated = true;
       }
 
-      const admin = await this.prisma.admin.findUnique({ where: { email: userEmail } });
+      const admin = await this.prisma.admin.findUnique({
+        where: { email: userEmail },
+      });
       if (admin) {
-        await this.prisma.admin.update({ where: { email: userEmail }, data: { password: hashedPassword } });
+        await this.prisma.admin.update({
+          where: { email: userEmail },
+          data: { password: hashedPassword },
+        });
         updated = true;
       }
 
@@ -198,9 +261,11 @@ export class AuthService {
       }
 
       return errorResponse(HttpStatus.BAD_REQUEST, userNotFound);
-
     } catch (error) {
-      return errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError);
+      return errorResponse(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        internalServerError,
+      );
     }
   }
 }
