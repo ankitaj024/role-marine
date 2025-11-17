@@ -21,16 +21,18 @@ model admin {
 
 // Company table
 model company {
-  id        String        @id @default(uuid())
-  name      String
-  email     String        @unique
-  address   String?   
-  logoUrl   String?
-  status    CompanyStatus @default(ACTIVE)
-  createdAt DateTime      @default(now())
-  updatedAt DateTime      @updatedAt
-  users     user[]
-  vessels   vessel[]
+  id          String        @id @default(uuid())
+  name        String
+  email       String        @unique
+  color       String?
+  phoneNumber String?
+  address     String?
+  logoUrl     String?
+  status      CompanyStatus @default(ACTIVE)
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+  users       user[]
+  vessels     vessel[]
 }
 
 // User table

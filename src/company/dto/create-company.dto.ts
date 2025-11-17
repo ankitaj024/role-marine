@@ -23,6 +23,16 @@ export class CreateCompanyDto {
     @IsOptional()
     logoUrl?: string
 
+    @ApiProperty({ example: 'blue', description: 'Company color', required: false })
+    @IsString()
+    @IsOptional()
+    color?: string
+
+    @ApiProperty({ example: '+919782645337', description: 'Company phone number', required: false })
+    @IsString()
+    @IsOptional()
+    phoneNumber?: string
+
     @ApiProperty({ example: 'ACTIVE', description: 'Company status (ACTIVE, INACTIVE, SUSPENDED)', required: false })
     @IsString()
     status?: CompanyStatus;
