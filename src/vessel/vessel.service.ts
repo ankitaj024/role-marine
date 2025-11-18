@@ -58,40 +58,41 @@ export class VesselService {
     }
   }
 
-  async createFromCsv(file: any) {
+  async createFromCsv(file: any, companyId: string) {
     try {
       if (!file) {
         return errorResponse(400, pleaseProvideRequireFields);
       }
-  
+
+      // Validate company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+
+      if (!company) {
+        return errorResponse(400, companyNotFound);
+      }
+
       const rows = await this.parseCSV(file.buffer);
       const success = [];
       const failed = [];
-  
+
       for (const row of rows) {
         try {
+          // Map row → DTO (without companyId)
           const dto = this.mapRowToDto(row);
-  
+          dto.companyId = companyId
           // Validate DTO
           const errors = await validate(dto);
           if (errors.length > 0) {
             const msg = errors
               .map(e => Object.values(e.constraints || {}).join(', '))
               .join('; ');
-  
+
             failed.push({ row, reason: msg });
             continue;
           }
-  
-          // Check company exists
-          const company = await this.prisma.company.findUnique({
-            where: { id: dto.companyId },
-          });
-          if (!company) {
-            failed.push({ row, reason: companyNotFound });
-            continue;
-          }
-  
+
           // Check IMO uniqueness
           const exists = await this.prisma.vessel.findFirst({
             where: { imoNumber: dto.imoNumber },
@@ -100,44 +101,44 @@ export class VesselService {
             failed.push({ row, reason: vesselAlreadyExists });
             continue;
           }
-  
+
           // Extract fields
-          const { companyId, status, ...dataPayload } = dto;
-  
+          const { status,  ...dataPayload } = dto;
+
           // Enum
           let vesselStatus: VesselStatus = VesselStatus.ACTIVE;
           if (status && status.toUpperCase() === 'INACTIVE') {
             vesselStatus = VesselStatus.INACTIVE;
           }
-  
-          // Create vessel
+
+          // Create vessel (companyId comes from query)
           const vessel = await this.prisma.vessel.create({
             data: {
               ...dataPayload,
               status: vesselStatus,
-              company: { connect: { id: companyId } },
             },
           });
-  
+
           success.push(vessel);
-  
+
         } catch (err) {
           failed.push({ row, reason: err.message });
         }
       }
-  
-      return response(201, vesselCreatedSuccessfully + " (CSV bulk)", {
+
+      return response(201, vesselCreatedSuccessfully + ' (CSV bulk)', {
         successCount: success.length,
         failedCount: failed.length,
         success,
         failed,
       });
-  
+
     } catch (error) {
       return errorResponse(500, internalServerError);
     }
   }
-  
+
+
 
   async parseCSV(buffer: Buffer): Promise<any[]> {
     return new Promise((resolve, reject) => {
