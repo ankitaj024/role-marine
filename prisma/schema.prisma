@@ -7,6 +7,45 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+//
+// ENUMS
+//
+
+enum UserStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum CompanyStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum VesselStatus {
+  ACTIVE
+  INACTIVE
+}
+
+enum DefectStatus {
+  OPEN
+  IN_PROGRESS
+  PENDING_SPARES
+  PENDING_SHORE_ASSIST
+  COMPLETED
+  CLOSED
+}
+
+enum DefectSeverity {
+  LOW
+  MEDIUM
+  HIGH
+  CRITICAL
+}
+
+//
+// MODELS
+//
+
 // Admin table
 model admin {
   id        String     @id @default(uuid())
@@ -31,8 +70,10 @@ model company {
   status      CompanyStatus @default(ACTIVE)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+
   users       user[]
   vessels     vessel[]
+  defects     defect[]
 }
 
 // User table
@@ -47,8 +88,16 @@ model user {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  role    role    @relation(fields: [roleId], references: [id])
-  company company @relation(fields: [companyId], references: [id])
+  role      role    @relation(fields: [roleId], references: [id])
+  company   company @relation(fields: [companyId], references: [id])
+
+  // Defects
+  createdDefects  defect[]         @relation("CreatedByUser")
+  assignedDefects defect[]         @relation("AssignedToUser")
+
+  comments        defectComment[]
+  attachments     defectAttachment[]
+  history         defectStatusHistory[]
 }
 
 // Role table
@@ -56,10 +105,11 @@ model role {
   id        String   @id @default(uuid())
   name      String   @unique
   createdAt DateTime @default(now())
+
   users     user[]
 }
 
-//Vessel Table
+// Vessel Table
 model vessel {
   id                          String       @id @default(uuid())
   companyId                   String
@@ -82,20 +132,84 @@ model vessel {
   status                      VesselStatus @default(ACTIVE)
   createdAt                   DateTime     @default(now())
   updatedAt                   DateTime     @updatedAt
+
   company                     company      @relation(fields: [companyId], references: [id])
+  defects                     defect[]
 }
 
-enum UserStatus {
-  ACTIVE
-  INACTIVE
+//
+// DEFECT MODULE
+//
+
+// Main Defect Table
+model defect {
+  id                String        @id @default(uuid())
+  companyId         String
+  vesselId          String
+  equipmentName     String?
+  description       String
+  severity          DefectSeverity @default(MEDIUM)
+  status            DefectStatus   @default(OPEN)
+
+  targetCloseDate   DateTime?
+  actualCloseDate   DateTime?
+
+  sparesAvailable   Boolean? @default(false)
+  shoreAssist       Boolean? @default(false)
+
+  rootCause         String?
+  correctiveAction  String?
+
+  createdById       String
+  assignedToId      String?
+
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  // Relations
+  company           company        @relation(fields: [companyId], references: [id])
+  vessel            vessel         @relation(fields: [vesselId], references: [id])
+  createdBy         user           @relation("CreatedByUser", fields: [createdById], references: [id])
+  assignedTo        user?          @relation("AssignedToUser", fields: [assignedToId], references: [id])
+
+  comments          defectComment[]
+  attachments       defectAttachment[]
+  history           defectStatusHistory[]
 }
 
-enum CompanyStatus {
-  ACTIVE
-  INACTIVE
+// Comments on Defects
+model defectComment {
+  id           String   @id @default(uuid())
+  defectId     String
+  authorId     String
+  comment      String
+  attachmentKey String?
+  createdAt    DateTime @default(now())
+
+  defect       defect   @relation(fields: [defectId], references: [id])
+  author       user     @relation(fields: [authorId], references: [id])
 }
 
-enum VesselStatus {
-  ACTIVE
-  INACTIVE
+// Attachments (S3)
+model defectAttachment {
+  id          String   @id @default(uuid())
+  defectId    String
+  fileUrl     String
+  uploadedBy  String
+  uploadedAt  DateTime @default(now())
+
+  defect      defect  @relation(fields: [defectId], references: [id])
+  user        user    @relation(fields: [uploadedBy], references: [id])
+}
+
+// Status History Timeline
+model defectStatusHistory {
+  id         String        @id @default(uuid())
+  defectId   String
+  status     DefectStatus
+  changedBy  String
+  changedAt  DateTime      @default(now())
+
+  defect     defect        @relation(fields: [defectId], references: [id])
+  user       user          @relation(fields: [changedBy], references: [id])
 }
