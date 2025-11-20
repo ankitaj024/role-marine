@@ -8,9 +8,28 @@ import { UserModule } from './user/user.module';
 import { SuperAdminModule } from './superadmin/superadmin.module';
 import { CompanyModule } from './company/company.module';
 import { VesselModule } from './vessel/vessel.module';
+import { MailerModule } from '@nestjs-modules/mailer';
+import { ConfigModule } from '@nestjs/config';
+
+
 
 @Module({
-  imports: [AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule],
+  imports: [MailerModule.forRootAsync({
+    imports: [ConfigModule],
+    useFactory: async () => ({
+      transport: {
+        host: process.env.EMAIL_HOST,
+        secure: false,
+        auth: {
+          user: process.env.EMAIL_USER,
+          pass: process.env.EMAIL_PASSWORD,
+        },
+      },
+      tls: {
+        secureProtocol: 'TLSv1_method',
+      },
+    }),
+  }),AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule],
   controllers: [AppController],
   providers: [AppService],
 })
