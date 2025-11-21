@@ -146,8 +146,8 @@ model defect {
   id                String        @id @default(uuid())
   companyId         String
   vesselId          String
-  equipmentName     String?
-  description       String
+  equipmentName     String
+  description       String?
   severity          DefectSeverity @default(MEDIUM)
   status            DefectStatus   @default(OPEN)
 

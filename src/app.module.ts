@@ -8,6 +8,7 @@ import { UserModule } from './user/user.module';
 import { SuperAdminModule } from './superadmin/superadmin.module';
 import { CompanyModule } from './company/company.module';
 import { VesselModule } from './vessel/vessel.module';
+import { DefectModule } from './defect/defect.module';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { ConfigModule } from '@nestjs/config';
 
@@ -29,7 +30,7 @@ import { ConfigModule } from '@nestjs/config';
         secureProtocol: 'TLSv1_method',
       },
     }),
-  }),AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule],
+  }),AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule, DefectModule],
   controllers: [AppController],
   providers: [AppService],
 })
