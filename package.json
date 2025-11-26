@@ -20,7 +20,9 @@
     "test:e2e": "jest --config ./test/jest-e2e.json"
   },
   "dependencies": {
+    "@nestjs-modules/mailer": "^1.10.3",
     "@nestjs/common": "^9.4.3",
+    "@nestjs/config": "^2.3.0",
     "@nestjs/core": "^9.4.3",
     "@nestjs/jwt": "^9.0.0",
     "@nestjs/mapped-types": "^1.2.2",
@@ -35,6 +37,7 @@
     "class-validator": "^0.14.0",
     "csv-parser": "^3.2.0",
     "multer": "^2.0.2",
+    "nodemailer": "^6.9.8",
     "passport": "^0.6.0",
     "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.1.13",
