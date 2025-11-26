@@ -48,5 +48,11 @@ export const otpInvalid = "Invalid OTP";
 export const passwordResetSuccess = "Password reset successfully";
 export const passwordResetNoReset = "No password reset initiated. Please request forgot password again.";
 export const passwordResetPasswordNotMatch = "Password and Confirm Password do not match.";
-
+//defects
+export const defectAlreadyExists = "Defect already exists";
+export const defectNotFound = "Defect not found";
+export const defectUpdatedSuccessfully = "Defect updated successfully";
+export const defectDeletedSuccessfully = "Defect deleted successfully";
+export const defectCreatedSuccessfully = "Defect created successfully";
+export const defectfoundSuccessfully = "Defect found successfully";
 
