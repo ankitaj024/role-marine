@@ -81,7 +81,7 @@ model user {
   id        String     @id @default(uuid())
   name      String
   email     String     @unique
-  password  String
+  password  String?
   roleId    String
   companyId String
   status    UserStatus @default(ACTIVE)
