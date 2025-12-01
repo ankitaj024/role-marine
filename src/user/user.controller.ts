@@ -24,7 +24,7 @@ export class UserController {
     return this.userService.create(createUserDto);
   }
 
-  @Roles('system administrator')
+  @Roles('SUPER-ADMIN','system administrator')
   @Get()
   @ApiOperation({ summary: 'Get all users with pagination and search' })
   @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to filter users by' })
@@ -41,7 +41,7 @@ export class UserController {
     return this.userService.findAllUsers(companyId, page, limit, search);
   }
 
-  @Roles('system administrator')
+  @Roles('SUPER-ADMIN','system administrator')
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
@@ -55,7 +55,7 @@ export class UserController {
     return this.userService.findUserByIdAndCompany(id, companyId);
   }
 
-  @Roles('system administrator')
+  @Roles('SUPER-ADMIN','system administrator')
   @Patch(":id")
   @ApiOperation({ summary: "Update user by ID" })
   @ApiParam({ name: "id", type: String, description: "User ID" })
@@ -71,7 +71,7 @@ export class UserController {
     return this.userService.updateUserByIdAndCompany(id, companyId, updateUserDto);
   }
 
-  @Roles('system administrator')
+  @Roles('SUPER-ADMIN','system administrator')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })

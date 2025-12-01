@@ -18,6 +18,7 @@ import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
 import * as argon2 from 'argon2';
 import { UserStatus } from '@prisma/client';
+import * as crypto from 'crypto'; 
 
 @Injectable()
 export class UserService {
@@ -47,6 +48,9 @@ export class UserService {
       if (existingUser) {
         throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
       }
+
+      const generatedPassword = crypto.randomBytes(10).toString('hex');
+      createUserDto.password = generatedPassword;
 
       // Hash password
       const hashedPassword = await argon2.hash(createUserDto.password, {
