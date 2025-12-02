@@ -20,7 +20,8 @@ import { ConfigModule } from '@nestjs/config';
     useFactory: async () => ({
       transport: {
         host: process.env.EMAIL_HOST,
-        secure: false,
+        port: 465,
+        secure: true,
         auth: {
           user: process.env.EMAIL_USER,
           pass: process.env.EMAIL_PASSWORD,
@@ -30,8 +31,8 @@ import { ConfigModule } from '@nestjs/config';
         secureProtocol: 'TLSv1_method',
       },
     }),
-  }),AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule, DefectModule],
+  }), AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule, DefectModule],
   controllers: [AppController],
   providers: [AppService],
 })
-export class AppModule {}
+export class AppModule { }
