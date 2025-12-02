@@ -12,6 +12,7 @@ import { DefectModule } from './defect/defect.module';
 import { DefectCommentModule } from './defect-comment/defect-comment.module';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { ConfigModule } from '@nestjs/config';
+import { UploadModule } from './upload/upload.module';
 
 
 
@@ -32,7 +33,7 @@ import { ConfigModule } from '@nestjs/config';
         secureProtocol: 'TLSv1_method',
       },
     }),
-  }), AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule, DefectModule, DefectCommentModule],
+  }), AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule, DefectModule, DefectCommentModule, UploadModule],
   controllers: [AppController],
   providers: [AppService],
 })
