@@ -55,4 +55,11 @@ export const defectUpdatedSuccessfully = "Defect updated successfully";
 export const defectDeletedSuccessfully = "Defect deleted successfully";
 export const defectCreatedSuccessfully = "Defect created successfully";
 export const defectfoundSuccessfully = "Defect found successfully";
-
+//defectComments
+export const defectCommentAlreadyExists = "Defect comment already exists";
+export const defectCommentNotFound = "Defect comment not found";
+export const defectCommentUpdatedSuccessfully = "Defect comment updated successfully";
+export const defectCommentDeletedSuccessfully = "Defect comment deleted successfully";
+export const defectCommentCreatedSuccessfully = "Defect comment created successfully";
+export const defectCommentfoundSuccessfully = "Defect comment found successfully";
+export const pleaseProvideValidCompanyId = "Please provide valid company id";
