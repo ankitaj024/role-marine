@@ -11,7 +11,8 @@ import {
   userfoundSuccessfully,
   userNotFound,
   userUpdatedSuccessfully,
-  invalidEmail
+  invalidEmail,
+  companyNotFound
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -19,15 +20,26 @@ import * as bcrypt from 'bcrypt';
 import * as argon2 from 'argon2';
 import { UserStatus } from '@prisma/client';
 import * as crypto from 'crypto'; 
+import { EmailService } from 'src/email/email.service';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService, private readonly emailService: EmailService) { }
 
   async create(createUserDto: CreateUserDto) {
     try {
       if (!createUserDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+      }
+
+      const companyCheck = await this.prisma.company.findUnique({
+        where: {
+          id: createUserDto.companyId,
+        },
+      });
+
+      if(!companyCheck){
+        throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST)
       }
 
       // Validate email format
@@ -49,7 +61,7 @@ export class UserService {
         throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
       }
 
-      const generatedPassword = crypto.randomBytes(10).toString('hex');
+      const generatedPassword = crypto.randomBytes(3).toString('hex');
       createUserDto.password = generatedPassword;
 
       // Hash password
@@ -74,7 +86,9 @@ export class UserService {
 
       // Remove password from response
       const { password, ...userWithoutPassword } = newUser;
-
+      const token = crypto.randomBytes(5).toString('hex');
+      const activationLink = `https://pulsemarine.ai/set-password?token=${token}`
+      this.emailService.sendWelcomeEmail(createUserDto.email, newUser.name, activationLink, companyCheck.name)
       return response(HttpStatus.CREATED, userCreatedSuccessfully, userWithoutPassword);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
@@ -197,6 +211,7 @@ export class UserService {
         },
       });
       const { password, ...userWithoutPassword } = updatedUser;
+      
       return response(HttpStatus.OK, userUpdatedSuccessfully, userWithoutPassword);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
