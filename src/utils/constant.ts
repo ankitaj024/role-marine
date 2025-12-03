@@ -22,6 +22,7 @@ export const invalidEmail = "Please provide valid email";
 export const loginSuccessful = "Login successful";
 export const invalidCredentials = "Invalid email or password";
 export const userNotFoundForLogin = "User not found";
+export const passwordUpdateSuccess = "Password updated successfully";
 //superadmin
 export const superAdminAlreadyExists = "Super admin already exists";
 export const superAdminNotFound = "Super admin not found";
