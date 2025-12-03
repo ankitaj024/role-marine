@@ -6,11 +6,18 @@ import { SwaggerModule, DocumentBuilder } from '@nestjs/swagger';
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
 
-  app.useGlobalPipes(new ValidationPipe({
-    whitelist: true,          // strips unknown fields
-    forbidNonWhitelisted: true, // throws error for invalid fields
-    transform: true,           // transforms payloads to DTO instances
-  }));
+  app.useGlobalPipes(
+    new ValidationPipe({
+      whitelist: true, // strips unknown fields
+      forbidNonWhitelisted: true, // throws error for invalid fields
+      transform: true, // transforms payloads to DTO instances
+    }),
+  );
+
+  app.enableCors({
+    origin: process.env.ALLOWED_ORIGIN_URL,
+    credentials: true,
+  });
 
   // Swagger Configuration
   const config = new DocumentBuilder()
@@ -36,13 +43,19 @@ async function bootstrap() {
     { name: 'Authentication' },
     { name: 'Super Admin' },
     { name: 'Company' },
-    { name: 'Users' }
+    { name: 'Users' },
   ];
 
   SwaggerModule.setup('documentation', app, document);
 
-  await app.listen(process.env.PORT || 3000);
-  console.log(`Application is running on: http://localhost:${process.env.PORT || 3000}`);
-  console.log(`Swagger documentation is available at: http://localhost:${process.env.PORT || 3000}/documentation`);
+  await app.listen(process.env.PORT || 3001);
+  console.log(
+    `Application is running on: http://localhost:${process.env.PORT || 3001}`,
+  );
+  console.log(
+    `Swagger documentation is available at: http://localhost:${
+      process.env.PORT || 3001
+    }/documentation`,
+  );
 }
 bootstrap();
