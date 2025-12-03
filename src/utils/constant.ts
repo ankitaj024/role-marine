@@ -2,6 +2,7 @@
 export const internalServerError = "Internal server error";
 export const pleaseProvideValidId = "Please provide valid id";
 export const inActiveAccount = "Inactive account , please contact admin"
+export const pleaseProvideValidToken = "Please provide valid token";
 //roles
 export const pleaseProvideRequireFields = "Please provide required fields";
 export const roleAlreadyExists = "Role already exists";

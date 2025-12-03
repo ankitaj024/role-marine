@@ -26,6 +26,8 @@ import {
   passwordResetPasswordNotMatch,
   otpInvalid,
   passwordUpdateSuccess,
+  pleaseProvideValidId,
+  pleaseProvideValidToken,
 } from '../utils/constant';
 import { response, errorResponse } from '../utils/common';
 import { Response } from 'express';
@@ -289,7 +291,12 @@ export class AuthService {
       const hashedPassword = await argon2.hash(password);
 
       // Decode token to get user info
-      const decoded = this.jwtService.verify(token);
+      let decoded: any;
+      try {
+        decoded = this.jwtService.verify(token);
+      } catch (e) {
+        throw new HttpException(pleaseProvideValidToken, HttpStatus.UNAUTHORIZED);
+      }
       const userId = decoded.id;
       const user = await this.prisma.user.update({
         where: { id: userId },

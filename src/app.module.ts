@@ -17,23 +17,37 @@ import { UploadModule } from './upload/upload.module';
 
 
 @Module({
-  imports: [MailerModule.forRootAsync({
-    imports: [ConfigModule],
-    useFactory: async () => ({
-      transport: {
-        host: process.env.EMAIL_HOST,
-        port: 465,
-        secure: true,
-        auth: {
-          user: process.env.EMAIL_USER,
-          pass: process.env.EMAIL_PASSWORD,
-        },
-      },
-      tls: {
-        secureProtocol: 'TLSv1_method',
-      },
+  imports: [
+    ConfigModule.forRoot({
+      isGlobal: true,
     }),
-  }), AuthModule, RoleModule, UserModule, SuperAdminModule, CompanyModule, VesselModule, DefectModule, DefectCommentModule, UploadModule],
+    MailerModule.forRootAsync({
+      imports: [ConfigModule],
+      useFactory: async () => ({
+        transport: {
+          host: process.env.EMAIL_HOST,
+          port: 465,
+          secure: true,
+          auth: {
+            user: process.env.EMAIL_USER,
+            pass: process.env.EMAIL_PASSWORD,
+          },
+        },
+        tls: {
+          secureProtocol: 'TLSv1_method',
+        },
+      }),
+    }), 
+    AuthModule, 
+    RoleModule, 
+    UserModule, 
+    SuperAdminModule, 
+    CompanyModule, 
+    VesselModule, 
+    DefectModule, 
+    DefectCommentModule, 
+    UploadModule
+  ],
   controllers: [AppController],
   providers: [AppService],
 })
