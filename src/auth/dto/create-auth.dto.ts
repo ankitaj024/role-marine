@@ -53,3 +53,21 @@ export class ResetPasswordDto {
     @IsNotEmpty()
     confirmPassword: string;
 }
+
+
+export class UpdatePasswordDto {
+    @ApiProperty({ example: 'newPassword', description: 'New password', minLength: 6 })
+    @IsString()
+    @IsNotEmpty()
+    password: string;
+    
+    @ApiProperty({ example: 'confirmNewPassword', description: 'Confrim New password', minLength: 6 })
+    @IsString()
+    @IsNotEmpty()
+    confirmPassword: string;
+    @ApiProperty({ example: 'token', description: 'JWT token' })
+    @IsString()
+    @IsNotEmpty()
+    token:string
+
+}
