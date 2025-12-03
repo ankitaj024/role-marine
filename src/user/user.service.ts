@@ -100,7 +100,7 @@ export class UserService {
         email: newUser.email,
       };
       const access_token = this.jwtService.sign(payload);
-      const activationLink = `https://pulsemarine.ai/set-password?token=${access_token}`;
+      const activationLink = `http://localhost:3000/set-password?token=${access_token}`;
       this.emailService.sendWelcomeEmail(
         createUserDto.email,
         newUser.name,
