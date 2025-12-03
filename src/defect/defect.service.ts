@@ -22,6 +22,26 @@ import { DefectStatus, DefectSeverity } from '@prisma/client';
 export class DefectService {
   constructor(private readonly prisma: PrismaService) { }
 
+  // Generate unique defect number
+  private async generateDefectNumber(): Promise<string> {
+    const prefix = 'DEF';
+    const timestamp = Date.now().toString(36).toUpperCase();
+    const randomSuffix = Math.random().toString(36).substring(2, 6).toUpperCase();
+    const defectNumber = `${prefix}-${timestamp}-${randomSuffix}`;
+    
+    // Check if defect number already exists (very unlikely but safe)
+    const existing = await this.prisma.defect.findUnique({
+      where: { defectNumber },
+    });
+    
+    if (existing) {
+      // Retry with new random suffix
+      return this.generateDefectNumber();
+    }
+    
+    return defectNumber;
+  }
+
   // ----------------------------------------------
   // CREATE DEFECT
   // ----------------------------------------------
@@ -37,9 +57,10 @@ export class DefectService {
         throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Check vessel exists
+      // Check vessel exists and get vessel name
       const vessel = await this.prisma.vessel.findFirst({ 
-        where: { id: createDefectDto.vesselId, companyId: createDefectDto.companyId } 
+        where: { id: createDefectDto.vesselId, companyId: createDefectDto.companyId },
+        select: { id: true, vesselName: true }
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
@@ -59,22 +80,27 @@ export class DefectService {
         }
       }
 
-      const sanitizedDto = {
+      // Generate unique defect number
+      const defectNumber = await this.generateDefectNumber();
+
+      // Use provided vesselName or get from vessel
+      const vesselName = createDefectDto.vesselName || vessel.vesselName || null;
+
+      // Prepare data with minimal transformations
+      const defectData = {
         ...createDefectDto,
-        equipmentName: createDefectDto.equipmentName.trim(),
-        description: createDefectDto.description?.trim(),
-        rootCause: createDefectDto.rootCause?.trim(),
-        correctiveAction: createDefectDto.correctiveAction?.trim(),
+        defectNumber,
+        vesselName,
         severity: createDefectDto.severity || DefectSeverity.MEDIUM,
         status: createDefectDto.status || DefectStatus.OPEN,
+        reportedAt: new Date(createDefectDto.reportedAt),
+        defectActualDate: createDefectDto.defectActualDate ? new Date(createDefectDto.defectActualDate) : null,
         targetCloseDate: createDefectDto.targetCloseDate ? new Date(createDefectDto.targetCloseDate) : null,
         actualCloseDate: createDefectDto.actualCloseDate ? new Date(createDefectDto.actualCloseDate) : null,
-        sparesAvailable: createDefectDto.sparesAvailable ?? false,
-        shoreAssist: createDefectDto.shoreAssist ?? false,
       };
 
       const newDefect = await this.prisma.defect.create({
-        data: sanitizedDto,
+        data: defectData,
         include: {
           company: true,
           vessel: true,
@@ -128,8 +154,11 @@ export class DefectService {
       const where: any = {
         companyId,
         OR: [
+          { defectNumber: { contains: search, mode: 'insensitive' } },
+          { title: { contains: search, mode: 'insensitive' } },
           { equipmentName: { contains: search, mode: 'insensitive' } },
-          { description: { contains: search, mode: 'insensitive' } },
+          { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
+          { vesselName: { contains: search, mode: 'insensitive' } },
         ],
       };
 
@@ -286,7 +315,7 @@ export class DefectService {
   // ----------------------------------------------
   // UPDATE DEFECT
   // ----------------------------------------------
-  async update(id: string, companyId: string, updateDefectDto: UpdateDefectDto) {
+  async update(id: string, companyId: string, updateDefectDto: UpdateDefectDto, changedByUserId?: string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -301,13 +330,19 @@ export class DefectService {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Check vessel exists if vesselId is being updated
+      const updateData: any = { ...updateDefectDto };
+
+      // Check vessel exists if vesselId is being updated and update vesselName
       if (updateDefectDto.vesselId) {
         const vessel = await this.prisma.vessel.findFirst({
           where: { id: updateDefectDto.vesselId, companyId },
         });
         if (!vessel) {
           throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+        }
+        // Auto-update vesselName if vesselId changes and vesselName not explicitly provided
+        if (!updateDefectDto.vesselName) {
+          updateData.vesselName = vessel.vesselName;
         }
       }
 
@@ -319,32 +354,55 @@ export class DefectService {
         }
       }
 
-      const updateData: any = { ...updateDefectDto };
-
       // Handle string fields
+      if (updateDefectDto.title) {
+        updateData.title = updateDefectDto.title.trim();
+      }
+      if (updateDefectDto.vesselName) {
+        updateData.vesselName = updateDefectDto.vesselName.trim();
+      }
       if (updateDefectDto.equipmentName) {
         updateData.equipmentName = updateDefectDto.equipmentName.trim();
       }
-      if (updateDefectDto.description) {
-        updateData.description = updateDefectDto.description.trim();
+      if (updateDefectDto.descriptionOfDefect !== undefined) {
+        updateData.descriptionOfDefect = updateDefectDto.descriptionOfDefect?.trim() || null;
       }
-      if (updateDefectDto.rootCause) {
-        updateData.rootCause = updateDefectDto.rootCause.trim();
+      if (updateDefectDto.scopeOfRepair !== undefined) {
+        updateData.scopeOfRepair = updateDefectDto.scopeOfRepair?.trim() || null;
       }
-      if (updateDefectDto.correctiveAction) {
-        updateData.correctiveAction = updateDefectDto.correctiveAction.trim();
+      if (updateDefectDto.immediateActionTaken !== undefined) {
+        updateData.immediateActionTaken = updateDefectDto.immediateActionTaken?.trim() || null;
+      }
+      if (updateDefectDto.rootCauseAnalysis !== undefined) {
+        updateData.rootCauseAnalysis = updateDefectDto.rootCauseAnalysis?.trim() || null;
+      }
+      if (updateDefectDto.actionToPreventRecurrence !== undefined) {
+        updateData.actionToPreventRecurrence = updateDefectDto.actionToPreventRecurrence?.trim() || null;
+      }
+      if (updateDefectDto.shoreRemarks !== undefined) {
+        updateData.shoreRemarks = updateDefectDto.shoreRemarks?.trim() || null;
+      }
+      if (updateDefectDto.vrnNumber !== undefined) {
+        updateData.vrnNumber = updateDefectDto.vrnNumber?.trim() || null;
       }
 
       // Handle date fields
-      if (updateDefectDto.targetCloseDate) {
-        updateData.targetCloseDate = new Date(updateDefectDto.targetCloseDate);
+      if (updateDefectDto.reportedAt) {
+        updateData.reportedAt = new Date(updateDefectDto.reportedAt);
       }
-      if (updateDefectDto.actualCloseDate) {
-        updateData.actualCloseDate = new Date(updateDefectDto.actualCloseDate);
+      if (updateDefectDto.defectActualDate !== undefined) {
+        updateData.defectActualDate = updateDefectDto.defectActualDate ? new Date(updateDefectDto.defectActualDate) : null;
+      }
+      if (updateDefectDto.targetCloseDate !== undefined) {
+        updateData.targetCloseDate = updateDefectDto.targetCloseDate ? new Date(updateDefectDto.targetCloseDate) : null;
+      }
+      if (updateDefectDto.actualCloseDate !== undefined) {
+        updateData.actualCloseDate = updateDefectDto.actualCloseDate ? new Date(updateDefectDto.actualCloseDate) : null;
       }
 
-      // Remove companyId from update data as it shouldn't be changed
+      // Remove fields that shouldn't be changed
       delete updateData.companyId;
+      delete updateData.defectNumber; // Defect number should never change
 
       // Track status change for history
       const statusChanged = updateDefectDto.status && updateDefectDto.status !== defect.status;
@@ -385,12 +443,11 @@ export class DefectService {
 
       // Create status history entry if status changed
       if (statusChanged && updateDefectDto.status) {
-        // Note: changedBy should come from the authenticated user, but for now using createdById
         await this.prisma.defectStatusHistory.create({
           data: {
             defectId: id,
             status: updateDefectDto.status,
-            changedBy: defect.createdById,
+            changedBy: changedByUserId || defect.createdById,
           },
         });
       }
