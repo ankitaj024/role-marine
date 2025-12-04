@@ -260,7 +260,7 @@ model defect {
   companyId               String
   vesselId                String
 
-  defectNumber            String        @unique   // Auto-generated Defect ID
+  defectNumber            String        @unique   
   title                   String
   vesselName              String?
 
