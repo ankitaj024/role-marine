@@ -54,15 +54,40 @@ export class CreateDefectDto {
     @IsOptional()
     severity?: DefectSeverity;
 
-    @ApiProperty({ example: 'OPEN', description: 'Defect status', enum: DefectStatus, required: false })
-    @IsEnum(DefectStatus)
+    @ApiProperty({ example: 'John Doe', description: 'Reported by name', required: false })
+    @IsString()
     @IsOptional()
-    status?: DefectStatus;
+    reportedByName?: string;
 
     @ApiProperty({ example: 'CHIEF_ENGINEER', description: 'Rank of reporter', enum: Rank, required: false })
     @IsEnum(Rank)
     @IsOptional()
     rank?: Rank;
+
+    @ApiProperty({ example: 'OPEN', description: 'Defect status', enum: DefectStatus, required: false })
+    @IsEnum(DefectStatus)
+    @IsOptional()
+    status?: DefectStatus;
+
+    @ApiProperty({ example: 'Client ABC Corp', description: 'Client name', required: false })
+    @IsString()
+    @IsOptional()
+    clientName?: string;
+
+    @ApiProperty({ example: 'Superintendent Name', description: 'Superintendent name', required: false })
+    @IsString()
+    @IsOptional()
+    superintendentName?: string;
+
+    @ApiProperty({ example: 'Master Name', description: 'Master name', required: false })
+    @IsString()
+    @IsOptional()
+    masterName?: string;
+
+    @ApiProperty({ example: 'Chief Engineer Name', description: 'Chief engineer name', required: false })
+    @IsString()
+    @IsOptional()
+    chiefEngineerName?: string;
 
     @ApiProperty({ example: 'TECHNICAL', description: 'Department', enum: Department, required: false })
     @IsEnum(Department)
