@@ -10,6 +10,7 @@ import {
   CreateAuthSuperAdminDto,
   ForgotPasswordDto,
   ResetPasswordDto,
+  UpdatePasswordDto,
 } from './dto/create-auth.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import * as argon2 from 'argon2';
@@ -24,6 +25,9 @@ import {
   passwordResetSuccess,
   passwordResetPasswordNotMatch,
   otpInvalid,
+  passwordUpdateSuccess,
+  pleaseProvideValidId,
+  pleaseProvideValidToken,
 } from '../utils/constant';
 import { response, errorResponse } from '../utils/common';
 import { Response } from 'express';
@@ -261,6 +265,47 @@ export class AuthService {
       }
 
       return errorResponse(HttpStatus.BAD_REQUEST, userNotFound);
+    } catch (error) {
+      return errorResponse(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        internalServerError,
+      );
+    }
+  }
+
+  async updatePassword(updatePasswordDto: UpdatePasswordDto) {
+    try {
+      const { password, confirmPassword, token } = updatePasswordDto;
+      if (!password || !confirmPassword) {
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      if (password !== confirmPassword) {
+        throw new HttpException(
+          passwordResetPasswordNotMatch,
+          HttpStatus.BAD_REQUEST,
+        );
+      }
+      const hashedPassword = await argon2.hash(password);
+
+      // Decode token to get user info
+      let decoded: any;
+      try {
+        decoded = this.jwtService.verify(token);
+      } catch (e) {
+        throw new HttpException(pleaseProvideValidToken, HttpStatus.UNAUTHORIZED);
+      }
+      const userId = decoded.id;
+      const user = await this.prisma.user.update({
+        where: { id: userId },
+        data: { password: hashedPassword },
+      });
+      return response(HttpStatus.OK, passwordUpdateSuccess, {
+        name: user.name,
+        email: user.email,
+      });
     } catch (error) {
       return errorResponse(
         HttpStatus.INTERNAL_SERVER_ERROR,

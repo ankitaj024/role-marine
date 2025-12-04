@@ -15,6 +15,7 @@ import {
   CreateAuthSuperAdminDto,
   ForgotPasswordDto,
   ResetPasswordDto,
+  UpdatePasswordDto,
 } from './dto/create-auth.dto';
 import { Response } from 'express';
 
@@ -83,6 +84,11 @@ export class AuthController {
   @ApiResponse({ status: 200, description: 'User logged out' })
   async logout(@Res({ passthrough: true }) res: Response) {
     return this.authService.logout(res);
+  }
+
+  @Patch('update-password')
+  async updatePassword( @Body() updatePasswordDto:UpdatePasswordDto ) {
+    return this.authService.updatePassword(updatePasswordDto);
   }
 }
 
