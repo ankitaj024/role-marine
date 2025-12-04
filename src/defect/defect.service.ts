@@ -107,8 +107,6 @@ export class DefectService {
         ...createDefectDto,
         defectNumber,
         vesselName,
-        severity: createDefectDto.severity || DefectSeverity.MEDIUM,
-        status: createDefectDto.status || DefectStatus.OPEN,
         reportedAt: new Date(createDefectDto.reportedAt),
         defectActualDate: createDefectDto.defectActualDate
           ? new Date(createDefectDto.defectActualDate)
