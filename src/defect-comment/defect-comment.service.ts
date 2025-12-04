@@ -60,7 +60,7 @@ export class DefectCommentService {
           defect: {
             select: {
               id: true,
-              equipmentName: true,
+             
               status: true,
             },
           },
@@ -144,7 +144,6 @@ export class DefectCommentService {
           defect: {
             select: {
               id: true,
-              equipmentName: true,
               status: true,
               companyId: true,
             },
@@ -163,10 +162,6 @@ export class DefectCommentService {
         throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Check if defect belongs to company if companyId provided
-      if (companyId && comment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-      }
 
       return response(HttpStatus.OK, defectCommentfoundSuccessfully, comment);
     } catch (error) {
@@ -229,7 +224,7 @@ export class DefectCommentService {
           defect: {
             select: {
               id: true,
-              equipmentName: true,
+              
               status: true,
             },
           },
