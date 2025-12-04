@@ -1,3 +1,7 @@
+// --------------------------
+// PRISMA SETUP
+// --------------------------
+
 generator client {
   provider = "prisma-client-js"
 }
@@ -7,9 +11,9 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-//
+// --------------------------
 // ENUMS
-//
+// --------------------------
 
 enum UserStatus {
   ACTIVE
@@ -26,15 +30,21 @@ enum VesselStatus {
   INACTIVE
 }
 
+// --------------------------------
+// NEW ENUMS BASED ON YOUR TABLE
+// --------------------------------
+
+// Defect lifecycle statuses
 enum DefectStatus {
   OPEN
   IN_PROGRESS
-  PENDING_SPARES
-  PENDING_SHORE_ASSIST
-  COMPLETED
+  UNDER_REVIEW
+  DEFERRED
+  CANCELLED
   CLOSED
 }
 
+// Severity level
 enum DefectSeverity {
   LOW
   MEDIUM
@@ -42,11 +52,117 @@ enum DefectSeverity {
   CRITICAL
 }
 
-//
-// MODELS
-//
+// Equipment Categories
+enum EquipmentCategory {
+  ACCOMMODATION_AND_GALLEY
+  AH_TOW_WINCH
+  AIR_CONDITIONING
+  AUX_ENGINES
+  BOW_THRUSTER
+  DECK_CRANES
+  DP_SYSTEM
+  ELECTRICAL_CONTROLS
+  GYROS
+  MAIN_ENGINES
+  MAIN_PROPULSION
+  BRIDGE_EQUIPMENT
+  DECK_EQUIPMENT
+  ENGINE_ROOM_EQUIPMENT
+  STEERING_GEAR
+  STERN_THRUSTER
+  OTHERS
+}
 
-// Admin table
+// Rank of reporter
+enum Rank {
+  MASTER
+  CHIEF_OFFICER
+  SECOND_OFFICER
+  THIRD_OFFICER
+  BOSUN
+  AB
+  CHIEF_ENGINEER
+  SECOND_ENGINEER
+  THIRD_ENGINEER
+  FOURTH_ENGINEER
+  ETO
+  FITTER
+  COOK
+  OTHERS
+}
+
+// Department
+enum Department {
+  TECHNICAL
+  MARINE
+  CATERING
+  CREWING
+  HSSEQ
+  DIVING
+  CONSTRUCTION
+  OTHERS
+}
+
+// Fleet Number
+enum FleetNumber {
+  FLEET_A
+  FLEET_B
+  FLEET_C
+  FLEET_D
+  FLEET_1
+  FLEET_2
+  FLEET_3
+  FLEET_4
+}
+
+// Defect Category
+enum DefectCategory {
+  TECHNICAL_ISSUE
+  LACK_OF_SPARES
+  PMS_COMPLIANCE
+  ELECTRICAL_ISSUES
+  BRIDGE_NAVIGATION_ISSUES
+  BRIDGE_COMMUNICATION_ISSUES
+  DP_RELATED
+  ADVERSE_WEATHER
+  UNDERWATER_ISSUES
+  CLIENT_RELATED
+  HUMAN_ERROR
+  MATERIAL_FAILURE
+  OTHERS
+}
+
+// Shore assistance required?
+enum ShoreAssistRequired {
+  NO_ASSISTANCE
+  YES_TECHNICAL_SUPPORT
+}
+
+// Spares availability onboard
+enum SparesAvailability {
+  AVAILABLE
+  PARTIALLY_AVAILABLE
+  NOT_AVAILABLE
+}
+
+// Operation impact
+enum ImpactOnOperation {
+  NO_IMPACT
+  LIKELY_OFFHIRED
+  VESSEL_OFFHIRED
+}
+
+// PMS status
+enum PlannedMaintenanceStatus {
+  YES
+  NO
+}
+
+// -------------------------------
+// MODELS
+// -------------------------------
+
+// Admin
 model admin {
   id        String     @id @default(uuid())
   name      String
@@ -58,7 +174,7 @@ model admin {
   updatedAt DateTime   @updatedAt
 }
 
-// Company table
+// Company
 model company {
   id          String        @id @default(uuid())
   name        String
@@ -76,7 +192,7 @@ model company {
   defects     defect[]
 }
 
-// User table
+// User
 model user {
   id        String     @id @default(uuid())
   name      String
@@ -91,7 +207,6 @@ model user {
   role      role    @relation(fields: [roleId], references: [id])
   company   company @relation(fields: [companyId], references: [id])
 
-  // Defects
   createdDefects  defect[]         @relation("CreatedByUser")
   assignedDefects defect[]         @relation("AssignedToUser")
 
@@ -100,16 +215,15 @@ model user {
   history         defectStatusHistory[]
 }
 
-// Role table
+// Role
 model role {
   id        String   @id @default(uuid())
   name      String   @unique
   createdAt DateTime @default(now())
-
   users     user[]
 }
 
-// Vessel Table
+// Vessel
 model vessel {
   id                          String       @id @default(uuid())
   companyId                   String
@@ -137,60 +251,79 @@ model vessel {
   defects                     defect[]
 }
 
-//
-// DEFECT MODULE
-//
+// ----------------------------------------------
+// UPDATED DEFECT MODEL (BASED ON YOUR TABLE)
+// ----------------------------------------------
 
-// Main Defect Table
 model defect {
-  id                String        @id @default(uuid())
-  companyId         String
-  vesselId          String
-  equipmentName     String
-  description       String?
-  severity          DefectSeverity @default(MEDIUM)
-  status            DefectStatus   @default(OPEN)
+  id                      String        @id @default(uuid())
+  companyId               String
+  vesselId                String
 
-  targetCloseDate   DateTime?
-  actualCloseDate   DateTime?
+  defectNumber            String        @unique   
+  title                   String
+  vesselName              String?
 
-  sparesAvailable   Boolean? @default(false)
-  shoreAssist       Boolean? @default(false)
+  equipmentName           String
+  equipmentCategory       EquipmentCategory
 
-  rootCause         String?
-  correctiveAction  String?
+  severity                DefectSeverity   @default(MEDIUM)
+  status                  DefectStatus     @default(OPEN)
 
-  createdById       String
-  assignedToId      String?
+  rank                    Rank?
+  department              Department?
+  fleetNumber             FleetNumber?
 
-  createdAt         DateTime      @default(now())
-  updatedAt         DateTime      @updatedAt
+  defectCategory          DefectCategory?
+  shoreAssistRequired     ShoreAssistRequired?
+  sparesAvailableOnboard  SparesAvailability?
+  impactOnOperation       ImpactOnOperation?
+  plannedMaintenance      PlannedMaintenanceStatus?
 
-  // Relations
-  company           company        @relation(fields: [companyId], references: [id])
-  vessel            vessel         @relation(fields: [vesselId], references: [id])
-  createdBy         user           @relation("CreatedByUser", fields: [createdById], references: [id])
-  assignedTo        user?          @relation("AssignedToUser", fields: [assignedToId], references: [id])
+  vrnNumber               String?
 
-  comments          defectComment[]
-  attachments       defectAttachment[]
-  history           defectStatusHistory[]
+  reportedAt              DateTime
+  defectActualDate        DateTime?
+  targetCloseDate         DateTime?
+  actualCloseDate         DateTime?
+
+  descriptionOfDefect          String?
+  scopeOfRepair                String?
+  immediateActionTaken         String?
+  rootCauseAnalysis            String?
+  actionToPreventRecurrence    String?
+  shoreRemarks                 String?
+
+  createdById             String
+  assignedToId            String?
+
+  createdAt               DateTime      @default(now())
+  updatedAt               DateTime      @updatedAt
+
+  company                 company        @relation(fields: [companyId], references: [id])
+  vessel                  vessel         @relation(fields: [vesselId], references: [id])
+  createdBy               user           @relation("CreatedByUser", fields: [createdById], references: [id])
+  assignedTo              user?          @relation("AssignedToUser", fields: [assignedToId], references: [id])
+
+  comments                defectComment[]
+  attachments             defectAttachment[]
+  history                 defectStatusHistory[]
 }
 
-// Comments on Defects
+// Comments
 model defectComment {
-  id           String   @id @default(uuid())
-  defectId     String
-  authorId     String
-  comment      String
+  id            String   @id @default(uuid())
+  defectId      String
+  authorId      String
+  comment       String
   attachmentKey String?
-  createdAt    DateTime @default(now())
+  createdAt     DateTime @default(now())
 
-  defect       defect   @relation(fields: [defectId], references: [id])
-  author       user     @relation(fields: [authorId], references: [id])
+  defect        defect   @relation(fields: [defectId], references: [id])
+  author        user     @relation(fields: [authorId], references: [id])
 }
 
-// Attachments (S3)
+// Attachments
 model defectAttachment {
   id          String   @id @default(uuid())
   defectId    String
@@ -202,7 +335,7 @@ model defectAttachment {
   user        user    @relation(fields: [uploadedBy], references: [id])
 }
 
-// Status History Timeline
+// Status History
 model defectStatusHistory {
   id         String        @id @default(uuid())
   defectId   String
