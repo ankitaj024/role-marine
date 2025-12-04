@@ -98,7 +98,9 @@ export class DefectController {
     if (!companyId && req.user?.companyId) {
       companyId = req.user.companyId;
     }
-    return this.defectService.update(id, companyId, updateDefectDto);
+    // Pass the authenticated user ID for status history tracking
+    const changedByUserId = req.user?.id;
+    return this.defectService.update(id, companyId, updateDefectDto, changedByUserId);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator')
