@@ -187,9 +187,9 @@ model company {
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
 
-  users       user[]
-  vessels     vessel[]
-  defects     defect[]
+  users   user[]
+  vessels vessel[]
+  defects defect[]
 }
 
 // User
@@ -204,15 +204,15 @@ model user {
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
-  role      role    @relation(fields: [roleId], references: [id])
-  company   company @relation(fields: [companyId], references: [id])
+  role    role    @relation(fields: [roleId], references: [id])
+  company company @relation(fields: [companyId], references: [id])
 
-  createdDefects  defect[]         @relation("CreatedByUser")
-  assignedDefects defect[]         @relation("AssignedToUser")
+  createdDefects  defect[] @relation("CreatedByUser")
+  assignedDefects defect[] @relation("AssignedToUser")
 
-  comments        defectComment[]
-  attachments     defectAttachment[]
-  history         defectStatusHistory[]
+  comments    defectComment[]
+  attachments defectAttachment[]
+  history     defectStatusHistory[]
 }
 
 // Role
@@ -247,8 +247,8 @@ model vessel {
   createdAt                   DateTime     @default(now())
   updatedAt                   DateTime     @updatedAt
 
-  company                     company      @relation(fields: [companyId], references: [id])
-  defects                     defect[]
+  company company  @relation(fields: [companyId], references: [id])
+  defects defect[]
 }
 
 // ----------------------------------------------------------
@@ -256,122 +256,126 @@ model vessel {
 // ----------------------------------------------------------
 
 model defect {
-  id                      String        @id @default(uuid())
-  companyId               String
-  vesselId                String
+  id        String @id @default(uuid())
+  companyId String
+  vesselId  String
 
   // 1. Defect No.
-  defectNumber            String        @unique
+  defectNumber String @unique
 
   // 2. Title
-  title                   String
+  title String
 
   // 3. Vessel Name
-  vesselName              String?
+  vesselName String?
 
-  // 4. Equipment Name
-  equipmentName           String
 
   // 5. Equipment Category
-  equipmentCategory       EquipmentCategory
+  equipmentCategory EquipmentCategory
+
+  equipmentSubcatagory String?
+
+  equipmentTag String?
+
+  equipmentPriority String?
 
   // 6. Severity Level
-  severity                DefectSeverity   @default(MEDIUM)
+  severity DefectSeverity @default(MEDIUM)
 
   // 7. Reported By Name
-  reportedByName          String?
+  reportedByName String?
 
   // 8. Rank
-  rank                    Rank?
+  rank Rank?
 
   // 9. Reported Date
-  reportedAt              DateTime
+  reportedAt DateTime
 
   // 10. Defect Actual Date
-  defectActualDate        DateTime?
+  defectActualDate DateTime?
 
   // 11. Client Name
-  clientName              String?
+  clientName String?
 
   // 12. Target Closing Date
-  targetCloseDate         DateTime?
+  targetCloseDate DateTime?
 
   // 13. Actual Closed Date
-  actualCloseDate         DateTime?
+  actualCloseDate DateTime?
 
   // 14. Department
-  department              Department?
+  department Department?
 
   // 15. Fleet Number
-  fleetNumber             FleetNumber?
+  fleetNumber FleetNumber?
 
   // 16. Supdt. Name
-  superintendentName      String?
+  superintendentName String?
 
   // 17. Master Name
-  masterName              String?
+  masterName String?
 
   // 18. Chief Engineer Name
-  chiefEngineerName       String?
+  chiefEngineerName String?
 
   // 19. Defect Status
-  status                  DefectStatus     @default(OPEN)
+  status DefectStatus @default(OPEN)
 
   // 20. Shore Assistance Required
-  shoreAssistRequired     ShoreAssistRequired?
+  shoreAssistRequired ShoreAssistRequired?
 
   // 21. Spares Available Onboard
-  sparesAvailableOnboard  SparesAvailability?
+  sparesAvailableOnboard SparesAvailability?
 
   // 22. VRN Number
-  vrnNumber               String?
+  vrnNumber String?
 
   // 23. Defect Category
-  defectCategory          DefectCategory?
+  defectCategory DefectCategory?
 
   // 24. Impact on Operation
-  impactOnOperation       ImpactOnOperation?
+  impactOnOperation ImpactOnOperation?
 
   // 25. Planned Maintenance Overdue?
-  plannedMaintenance      PlannedMaintenanceStatus?
+  plannedMaintenance PlannedMaintenanceStatus?
 
   // 26. Description of Defect
-  descriptionOfDefect          String?
+  descriptionOfDefect String?
 
   // 27. Scope of Repair
-  scopeOfRepair                String?
+  scopeOfRepair String?
 
   // 28. Immediate Action Taken
-  immediateActionTaken         String?
+  immediateActionTaken String?
 
   // 29. Root Cause Analysis
-  rootCauseAnalysis            String?
+  rootCauseAnalysis String?
 
   // 30. Action to Prevent Recurrence
-  actionToPreventRecurrence    String?
+  actionToPreventRecurrence String?
 
   // 31. Shore Remarks
-  shoreRemarks                 String?
+  shoreRemarks String?
 
   // 32. Attachments handled separately
 
   // 33. Created By
-  createdById             String
+  createdById String
 
   // 34. Assigned To
-  assignedToId            String?
+  assignedToId String?
 
-  createdAt               DateTime      @default(now())
-  updatedAt               DateTime      @updatedAt
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
 
-  company                 company        @relation(fields: [companyId], references: [id])
-  vessel                  vessel         @relation(fields: [vesselId], references: [id])
-  createdBy               user           @relation("CreatedByUser", fields: [createdById], references: [id])
-  assignedTo              user?          @relation("AssignedToUser", fields: [assignedToId], references: [id])
+  company    company @relation(fields: [companyId], references: [id])
+  vessel     vessel  @relation(fields: [vesselId], references: [id])
+  createdBy  user    @relation("CreatedByUser", fields: [createdById], references: [id])
+  assignedTo user?   @relation("AssignedToUser", fields: [assignedToId], references: [id])
 
-  comments                defectComment[]
-  attachments             defectAttachment[]
-  history                 defectStatusHistory[]
+  comments    defectComment[]
+  attachments defectAttachment[]
+  history     defectStatusHistory[]
 }
 
 // -------------------------------------------------
@@ -386,8 +390,8 @@ model defectComment {
   attachmentKey String?
   createdAt     DateTime @default(now())
 
-  defect        defect   @relation(fields: [defectId], references: [id])
-  author        user     @relation(fields: [authorId], references: [id])
+  defect defect @relation(fields: [defectId], references: [id])
+  author user   @relation(fields: [authorId], references: [id])
 }
 
 // -------------------------------------------------
@@ -395,14 +399,14 @@ model defectComment {
 // -------------------------------------------------
 
 model defectAttachment {
-  id          String   @id @default(uuid())
-  defectId    String
-  fileUrl     String
-  uploadedBy  String
-  uploadedAt  DateTime @default(now())
+  id         String   @id @default(uuid())
+  defectId   String
+  fileUrl    String
+  uploadedBy String
+  uploadedAt DateTime @default(now())
 
-  defect      defect  @relation(fields: [defectId], references: [id])
-  user        user    @relation(fields: [uploadedBy], references: [id])
+  defect defect @relation(fields: [defectId], references: [id])
+  user   user   @relation(fields: [uploadedBy], references: [id])
 }
 
 // -------------------------------------------------
@@ -410,12 +414,12 @@ model defectAttachment {
 // -------------------------------------------------
 
 model defectStatusHistory {
-  id         String        @id @default(uuid())
-  defectId   String
-  status     DefectStatus
-  changedBy  String
-  changedAt  DateTime      @default(now())
+  id        String       @id @default(uuid())
+  defectId  String
+  status    DefectStatus
+  changedBy String
+  changedAt DateTime     @default(now())
 
-  defect     defect        @relation(fields: [defectId], references: [id])
-  user       user          @relation(fields: [changedBy], references: [id])
+  defect defect @relation(fields: [defectId], references: [id])
+  user   user   @relation(fields: [changedBy], references: [id])
 }

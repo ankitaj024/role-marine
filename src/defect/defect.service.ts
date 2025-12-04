@@ -171,7 +171,9 @@ export class DefectService {
         OR: [
           { defectNumber: { contains: search, mode: 'insensitive' } },
           { title: { contains: search, mode: 'insensitive' } },
-          { equipmentName: { contains: search, mode: 'insensitive' } },
+          { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
+          { equipmentTag: { contains: search, mode: 'insensitive' } },
+          { equipmentPriority: { contains: search, mode: 'insensitive' } },
           { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
           { vesselName: { contains: search, mode: 'insensitive' } },
           { reportedByName: { contains: search, mode: 'insensitive' } },
@@ -398,9 +400,6 @@ export class DefectService {
       }
       if (updateDefectDto.vesselName) {
         updateData.vesselName = updateDefectDto.vesselName.trim();
-      }
-      if (updateDefectDto.equipmentName) {
-        updateData.equipmentName = updateDefectDto.equipmentName.trim();
       }
       if (updateDefectDto.descriptionOfDefect !== undefined) {
         updateData.descriptionOfDefect =

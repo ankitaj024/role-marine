@@ -35,11 +35,6 @@ export class CreateDefectDto {
     @IsOptional()
     vesselName?: string;
 
-    @ApiProperty({ example: 'Main Engine', description: 'Equipment name' })
-    @IsString()
-    @IsNotEmpty()
-    equipmentName: string;
-
     @ApiProperty({ 
       example: 'MAIN_ENGINES', 
       description: 'Equipment category',
@@ -48,6 +43,21 @@ export class CreateDefectDto {
     @IsEnum(EquipmentCategory)
     @IsNotEmpty()
     equipmentCategory: EquipmentCategory;
+
+    @ApiProperty({ example: 'Subcategory Name', description: 'Equipment subcategory', required: false })
+    @IsString()
+    @IsOptional()
+    equipmentSubcatagory?: string;
+
+    @ApiProperty({ example: 'TAG-001', description: 'Equipment tag', required: false })
+    @IsString()
+    @IsOptional()
+    equipmentTag?: string;
+
+    @ApiProperty({ example: 'HIGH', description: 'Equipment priority', required: false })
+    @IsString()
+    @IsOptional()
+    equipmentPriority?: string;
 
     @ApiProperty({ example: 'MEDIUM', description: 'Defect severity', enum: DefectSeverity, required: false })
     @IsEnum(DefectSeverity)
