@@ -107,8 +107,6 @@ export class DefectService {
         ...createDefectDto,
         defectNumber,
         vesselName,
-        severity: createDefectDto.severity || DefectSeverity.MEDIUM,
-        status: createDefectDto.status || DefectStatus.OPEN,
         reportedAt: new Date(createDefectDto.reportedAt),
         defectActualDate: createDefectDto.defectActualDate
           ? new Date(createDefectDto.defectActualDate)
@@ -176,6 +174,11 @@ export class DefectService {
           { equipmentName: { contains: search, mode: 'insensitive' } },
           { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
           { vesselName: { contains: search, mode: 'insensitive' } },
+          { reportedByName: { contains: search, mode: 'insensitive' } },
+          { clientName: { contains: search, mode: 'insensitive' } },
+          { superintendentName: { contains: search, mode: 'insensitive' } },
+          { masterName: { contains: search, mode: 'insensitive' } },
+          { chiefEngineerName: { contains: search, mode: 'insensitive' } },
         ],
       };
 
