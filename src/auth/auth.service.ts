@@ -150,8 +150,8 @@ export class AuthService {
       // ⭐ HttpOnly cookie
       res.cookie('access_token', access_token, {
         httpOnly: true,
-        secure: false,
-        sameSite: 'lax',
+        secure: process.env.COOKIE_SECURE === 'true',
+        sameSite: process.env.COOKIE_SAMESITE as 'lax' | 'none' | 'strict',
         path: '/',
         maxAge: 24 * 60 * 60 * 1000,
       });
