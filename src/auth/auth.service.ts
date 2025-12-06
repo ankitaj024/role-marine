@@ -184,8 +184,8 @@ export class AuthService {
     try {
       res.cookie('access_token', '', {
         httpOnly: true,
-        secure: true,
-        sameSite: 'strict',
+        secure: process.env.COOKIE_SECURE === 'true',
+        sameSite: process.env.COOKIE_SAMESITE as 'lax' | 'none' | 'strict',
         expires: new Date(0), // <- expire immediately
         path: '/',
       });
@@ -295,7 +295,10 @@ export class AuthService {
       try {
         decoded = this.jwtService.verify(token);
       } catch (e) {
-        throw new HttpException(pleaseProvideValidToken, HttpStatus.UNAUTHORIZED);
+        throw new HttpException(
+          pleaseProvideValidToken,
+          HttpStatus.UNAUTHORIZED,
+        );
       }
       const userId = decoded.id;
       const user = await this.prisma.user.update({
