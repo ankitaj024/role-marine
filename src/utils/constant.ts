@@ -2,6 +2,7 @@
 export const internalServerError = "Internal server error";
 export const pleaseProvideValidId = "Please provide valid id";
 export const inActiveAccount = "Inactive account , please contact admin"
+export const pleaseProvideValidToken = "Please provide valid token";
 //roles
 export const pleaseProvideRequireFields = "Please provide required fields";
 export const roleAlreadyExists = "Role already exists";
@@ -22,6 +23,7 @@ export const invalidEmail = "Please provide valid email";
 export const loginSuccessful = "Login successful";
 export const invalidCredentials = "Invalid email or password";
 export const userNotFoundForLogin = "User not found";
+export const passwordUpdateSuccess = "Password updated successfully";
 //superadmin
 export const superAdminAlreadyExists = "Super admin already exists";
 export const superAdminNotFound = "Super admin not found";

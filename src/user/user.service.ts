@@ -12,24 +12,32 @@ import {
   userNotFound,
   userUpdatedSuccessfully,
   invalidEmail,
-  companyNotFound
+  companyNotFound,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
 import * as argon2 from 'argon2';
 import { UserStatus } from '@prisma/client';
-import * as crypto from 'crypto'; 
+import * as crypto from 'crypto';
 import { EmailService } from 'src/email/email.service';
+import { JwtService } from '@nestjs/jwt';
 
 @Injectable()
 export class UserService {
-  constructor(private readonly prisma: PrismaService, private readonly emailService: EmailService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly emailService: EmailService,
+    private readonly jwtService: JwtService,
+  ) {}
 
   async create(createUserDto: CreateUserDto) {
     try {
       if (!createUserDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       const companyCheck = await this.prisma.company.findUnique({
@@ -38,8 +46,8 @@ export class UserService {
         },
       });
 
-      if(!companyCheck){
-        throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST)
+      if (!companyCheck) {
+        throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST);
       }
 
       // Validate email format
@@ -86,22 +94,46 @@ export class UserService {
 
       // Remove password from response
       const { password, ...userWithoutPassword } = newUser;
-      const token = crypto.randomBytes(5).toString('hex');
-      const activationLink = `https://pulsemarine.ai/set-password?token=${token}`
-      this.emailService.sendWelcomeEmail(createUserDto.email, newUser.name, activationLink, companyCheck.name)
-      return response(HttpStatus.CREATED, userCreatedSuccessfully, userWithoutPassword);
+      // const token = crypto.randomBytes(5).toString('hex');
+      const payload = {
+        id: newUser.id,
+        email: newUser.email,
+      };
+      const access_token = this.jwtService.sign(payload);
+      const activationLink = `${process.env.SET_PASSWORD_URL}?token=${access_token}`;
+      this.emailService.sendWelcomeEmail(
+        createUserDto.email,
+        newUser.name,
+        activationLink,
+        companyCheck.name,
+      );
+      return response(
+        HttpStatus.CREATED,
+        userCreatedSuccessfully,
+        userWithoutPassword,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
-  async findAllUsers(companyId: string, page: number, limit: number, search: string) {
+  async findAllUsers(
+    companyId: string,
+    page: number,
+    limit: number,
+    search: string,
+  ) {
     try {
       if (!companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       // Check if company exists
-      const company = await this.prisma.company.findUnique({ where: { id: companyId } });
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
       if (!company) {
         throw new HttpException('Company not found', HttpStatus.NOT_FOUND);
       }
@@ -136,12 +168,18 @@ export class UserService {
       // Remove passwords from response
       const usersWithoutPasswords = users.map(({ password, ...user }) => user);
 
-      return response(HttpStatus.OK, userfoundSuccessfully, usersWithoutPasswords);
+      return response(
+        HttpStatus.OK,
+        userfoundSuccessfully,
+        usersWithoutPasswords,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
-
 
   async findUserByIdAndCompany(id: string, companyId: string) {
     try {
@@ -161,22 +199,37 @@ export class UserService {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
       const { password, ...userWithoutPassword } = user;
-      return response(HttpStatus.OK, userfoundSuccessfully, userWithoutPassword);
+      return response(
+        HttpStatus.OK,
+        userfoundSuccessfully,
+        userWithoutPassword,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
-
-  async updateUserByIdAndCompany(id: string, companyId: string, updateUserDto: UpdateUserDto) {
+  async updateUserByIdAndCompany(
+    id: string,
+    companyId: string,
+    updateUserDto: UpdateUserDto,
+  ) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateUserDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
-      const user = await this.prisma.user.findFirst({ where: { id, companyId } });
+      const user = await this.prisma.user.findFirst({
+        where: { id, companyId },
+      });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
@@ -186,7 +239,9 @@ export class UserService {
           throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
         }
         updateUserDto.email = updateUserDto.email.toLowerCase().trim();
-        const existingUser = await this.prisma.user.findUnique({ where: { email: updateUserDto.email } });
+        const existingUser = await this.prisma.user.findUnique({
+          where: { email: updateUserDto.email },
+        });
         if (existingUser && existingUser.id !== id) {
           throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
         }
@@ -211,29 +266,43 @@ export class UserService {
         },
       });
       const { password, ...userWithoutPassword } = updatedUser;
-      
-      return response(HttpStatus.OK, userUpdatedSuccessfully, userWithoutPassword);
+
+      return response(
+        HttpStatus.OK,
+        userUpdatedSuccessfully,
+        userWithoutPassword,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
-
 
   async deleteUserByIdAndCompany(id: string, companyId: string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const user = await this.prisma.user.findFirst({ where: { id, companyId } });
+      const user = await this.prisma.user.findFirst({
+        where: { id, companyId },
+      });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
       const deletedUser = await this.prisma.user.delete({ where: { id } });
       const { password, ...userWithoutPassword } = deletedUser;
-      return response(HttpStatus.OK, userDeletedSuccessfully, userWithoutPassword);
+      return response(
+        HttpStatus.OK,
+        userDeletedSuccessfully,
+        userWithoutPassword,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 }
-

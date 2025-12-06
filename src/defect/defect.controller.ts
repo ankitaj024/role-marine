@@ -40,7 +40,7 @@ export class DefectController {
   @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term (equipment name or description)' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term (defect number, title, equipment name, equipment subcategory, equipment tag, equipment priority, description, vessel name, reported by, client name, superintendent, master, or chief engineer)' })
   @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
   @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
   @ApiResponse({ status: 200, description: 'List of defects retrieved successfully' })
@@ -98,7 +98,9 @@ export class DefectController {
     if (!companyId && req.user?.companyId) {
       companyId = req.user.companyId;
     }
-    return this.defectService.update(id, companyId, updateDefectDto);
+    // Pass the authenticated user ID for status history tracking
+    const changedByUserId = req.user?.id;
+    return this.defectService.update(id, companyId, updateDefectDto, changedByUserId);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator')
