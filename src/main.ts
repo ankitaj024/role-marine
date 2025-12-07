@@ -57,5 +57,6 @@ async function bootstrap() {
       process.env.PORT || 3001
     }/documentation`,
   );
+  console.log(process.env.COOKIE_SECURE, process.env.COOKIE_SAMESITE);
 }
 bootstrap();
