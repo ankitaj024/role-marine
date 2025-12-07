@@ -75,7 +75,7 @@ export class AuthService {
       };
 
       const access_token = this.jwtService.sign(payload);
-      console.log(process.env.COOKIE_SECURE, process.env.COOKIE_SAMESITE);
+
       // ⭐ Set HttpOnly Cookie
       res.cookie('access_token', access_token, {
         httpOnly: true,
@@ -146,7 +146,7 @@ export class AuthService {
       };
 
       const access_token = this.jwtService.sign(payload);
-      console.log(process.env.COOKIE_SECURE, process.env.COOKIE_SAMESITE);
+
       // ⭐ HttpOnly cookie
       res.cookie('access_token', access_token, {
         httpOnly: true,
