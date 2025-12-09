@@ -358,6 +358,7 @@ model defect {
   shoreRemarks String?
 
   // 32. Attachments handled separately
+  attachmentKey String?
 
   // 33. Created By
   createdById String
@@ -388,11 +389,17 @@ model defectComment {
   authorId      String
   comment       String
   attachmentKey String?
+  commentType CommentType @default(INTERNAL)
   createdAt     DateTime @default(now())
-
   defect defect @relation(fields: [defectId], references: [id])
   author user   @relation(fields: [authorId], references: [id])
 }
+
+enum CommentType {
+  INTERNAL
+  EXTERNAL
+}
+
 
 // -------------------------------------------------
 // DEFECT ATTACHMENTS
@@ -423,3 +430,5 @@ model defectStatusHistory {
   defect defect @relation(fields: [defectId], references: [id])
   user   user   @relation(fields: [changedBy], references: [id])
 }
+
+
