@@ -29,7 +29,7 @@ export class DefectCommentService {
       if (!createDefectCommentDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
       }
-      console.log(createDefectCommentDto);
+      
 
       // Check defect exists
       const defect = await this.prisma.defect.findUnique({ 
@@ -47,12 +47,16 @@ export class DefectCommentService {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
 
-      const sanitizedDto = {
+      const sanitizedDto: any = {
         defectId: createDefectCommentDto.defectId,
         authorId: authorId,
         comment: createDefectCommentDto.comment.trim(),
         attachmentKey: createDefectCommentDto.attachmentKey?.trim() || null,
       };
+      
+      if (createDefectCommentDto.commentType !== undefined) {
+        sanitizedDto.commentType = createDefectCommentDto.commentType;
+      }
 
       const newComment = await this.prisma.defectComment.create({
         data: sanitizedDto,
@@ -215,6 +219,9 @@ export class DefectCommentService {
       }
       if (updateDefectCommentDto.attachmentKey !== undefined) {
         updateData.attachmentKey = updateDefectCommentDto.attachmentKey?.trim() || null;
+      }
+      if (updateDefectCommentDto.commentType !== undefined) {
+        updateData.commentType = updateDefectCommentDto.commentType;
       }
 
       const updatedComment = await this.prisma.defectComment.update({
