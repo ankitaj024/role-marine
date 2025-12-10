@@ -1,5 +1,6 @@
-import { IsNotEmpty, IsOptional, IsString, IsUUID } from "class-validator";
+import { IsEnum, IsNotEmpty, IsOptional, IsString, IsUUID } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
+import { CommentType } from "@prisma/client";
 
 export class CreateDefectCommentDto {
     @ApiProperty({ example: 'uuid-defect-id', description: 'Defect ID' })
@@ -22,5 +23,10 @@ export class CreateDefectCommentDto {
     @IsString()
     @IsOptional()
     attachmentKey?: string;
+
+    @ApiProperty({ example: 'INTERNAL', description: 'Comment type', required: false })
+    @IsEnum(CommentType)
+    @IsOptional()
+    commentType?: CommentType;
 }
 
