@@ -10,6 +10,7 @@ import { CompanyModule } from './company/company.module';
 import { VesselModule } from './vessel/vessel.module';
 import { DefectModule } from './defect/defect.module';
 import { DefectCommentModule } from './defect-comment/defect-comment.module';
+import { DefectAttachmentModule } from './defect-attachment/defect-attachment.module';
 import { MailerModule } from '@nestjs-modules/mailer';
 import { ConfigModule } from '@nestjs/config';
 import { UploadModule } from './upload/upload.module';
@@ -46,6 +47,7 @@ import { UploadModule } from './upload/upload.module';
     VesselModule, 
     DefectModule, 
     DefectCommentModule, 
+    DefectAttachmentModule,
     UploadModule
   ],
   controllers: [AppController],
