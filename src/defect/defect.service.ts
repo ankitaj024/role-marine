@@ -17,6 +17,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { DefectStatus, DefectSeverity } from '@prisma/client';
+import { fileURLToPath } from 'url';
 
 @Injectable()
 export class DefectService {
@@ -228,6 +229,19 @@ export class DefectService {
               email: true,
             },
           },
+          attachments: {
+            select: {
+              id: true,
+              fileUrl: true,
+              uploadedAt: true,
+            },
+          },
+          comments: {
+            select: {
+              id: true,
+              comment: true,
+            },
+          }
         },
         orderBy: {
           createdAt: 'desc',
