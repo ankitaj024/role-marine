@@ -199,11 +199,5 @@ export class CreateDefectDto {
     @IsOptional()
     assignedToId?: string;
 
-
-    @ApiProperty({ example: 'attachment key ', description: 'attachament key for this defect', required: false })
-    @IsUUID()
-    @IsOptional()
-    attachmentKey?: string;
-
 }
 
