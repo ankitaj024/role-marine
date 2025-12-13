@@ -269,7 +269,6 @@ model defect {
   // 3. Vessel Name
   vesselName String?
 
-
   // 5. Equipment Category
   equipmentCategory EquipmentCategory
 
@@ -357,8 +356,7 @@ model defect {
   // 31. Shore Remarks
   shoreRemarks String?
 
-  // 32. Attachments handled separately
-  attachmentKey String?
+  // 32. Attachments handled separately via defectAttachment table (see attachments relation below)
 
   // 33. Created By
   createdById String
@@ -384,22 +382,21 @@ model defect {
 // -------------------------------------------------
 
 model defectComment {
-  id            String   @id @default(uuid())
+  id            String      @id @default(uuid())
   defectId      String
   authorId      String
   comment       String
   attachmentKey String?
-  commentType CommentType @default(INTERNAL)
-  createdAt     DateTime @default(now())
-  defect defect @relation(fields: [defectId], references: [id])
-  author user   @relation(fields: [authorId], references: [id])
+  commentType   CommentType @default(INTERNAL)
+  createdAt     DateTime    @default(now())
+  defect        defect      @relation(fields: [defectId], references: [id])
+  author        user        @relation(fields: [authorId], references: [id])
 }
 
 enum CommentType {
   INTERNAL
   EXTERNAL
 }
-
 
 // -------------------------------------------------
 // DEFECT ATTACHMENTS
@@ -430,5 +427,3 @@ model defectStatusHistory {
   defect defect @relation(fields: [defectId], references: [id])
   user   user   @relation(fields: [changedBy], references: [id])
 }
-
-
