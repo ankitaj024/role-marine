@@ -168,9 +168,9 @@ export class CompanyService {
         throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      const deletedCompany = await this.prisma.company.delete({ where: { id } });
+      const softDeletedCompany = await this.prisma.company.update({where: { id }, data: { isDeleted: true }});
 
-      return response(HttpStatus.OK, companyDeletedSuccessfully, deletedCompany);
+      return response(HttpStatus.OK, companyDeletedSuccessfully, softDeletedCompany);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
