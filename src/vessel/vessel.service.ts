@@ -45,12 +45,15 @@ export class VesselService {
         localMobileNumber: createVesselDto.localMobileNumber ? String(createVesselDto.localMobileNumber) : undefined,
         satellitePhoneNumber: createVesselDto.satellitePhoneNumber ? String(createVesselDto.satellitePhoneNumber) : undefined,
         reportStatDate: createVesselDto.reportStatDate,
+        isAssigned: createVesselDto.isAssigned ? createVesselDto.isAssigned === 'true' : undefined,
       };
+      const { isAssigned, ...restDto } = sanitizedDto;
       const newVessel = await this.prisma.vessel.create({
         data: {
-          ...sanitizedDto,
+          ...restDto,
           status: (createVesselDto.status as any) || 'ACTIVE',
-        },
+          ...(isAssigned !== undefined && { isAssigned }),
+        } as any,
       });
       return response(HttpStatus.CREATED, vesselCreatedSuccessfully, newVessel);
     } catch (error) {
@@ -103,7 +106,7 @@ export class VesselService {
           }
 
           // Extract fields
-          const { status,  ...dataPayload } = dto;
+          const { status, isAssigned, ...dataPayload } = dto;
 
           // Enum
           let vesselStatus: VesselStatus = VesselStatus.ACTIVE;
@@ -111,12 +114,18 @@ export class VesselService {
             vesselStatus = VesselStatus.INACTIVE;
           }
 
+          // Convert isAssigned from string to boolean if present
+          const isAssignedBool = isAssigned !== undefined 
+            ? (typeof isAssigned === 'string' ? isAssigned === 'true' : Boolean(isAssigned))
+            : undefined;
+
           // Create vessel (companyId comes from query)
           const vessel = await this.prisma.vessel.create({
             data: {
               ...dataPayload,
               status: vesselStatus,
-            },
+              ...(isAssignedBool !== undefined && { isAssigned: isAssignedBool }),
+            } as any,
           });
 
           success.push(vessel);
