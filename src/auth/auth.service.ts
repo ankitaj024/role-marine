@@ -129,7 +129,7 @@ export class AuthService {
         include: { role: true },
       });
 
-      if (!user) {
+      if (!user || user.isDeleted === true) {
         throw new UnauthorizedException(invalidCredentials);
       }
 

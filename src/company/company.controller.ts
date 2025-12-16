@@ -20,11 +20,11 @@ export class CompanyController {
   @ApiResponse({ status: 200, description: 'Company found successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
   findOne(@Query('id') id: string, @Request() req: any) {
-
+    const role = req.user.role
     if (!id && req.user.companyId) {
        id = req.user.companyId
     }
-    return this.companyService.findCompanyById(id);
+    return this.companyService.findCompanyById(id, role);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator')
@@ -35,11 +35,11 @@ export class CompanyController {
   @ApiResponse({ status: 200, description: 'Company updated successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
   updateCompany(@Param('id') id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any ) {
-    
+    const role = req.user.role
     if (!id && req.user.companyId) {
       id = req.user.companyId
    }
-    return this.companyService.updateCompany(id, updateCompanyDto);
+    return this.companyService.updateCompany(id, updateCompanyDto, role);
   }
 }
 

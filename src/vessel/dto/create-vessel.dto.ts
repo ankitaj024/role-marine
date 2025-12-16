@@ -159,4 +159,13 @@ export class CreateVesselDto {
   @IsString()
   @IsOptional()
   attachmentKey?: string;
+
+  @ApiProperty({
+    example: "true || false",
+    description: 'is assigned to anybody',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  isAssigned : string
 }

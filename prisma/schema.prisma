@@ -205,6 +205,7 @@ model user {
   otpExpiry DateTime?
   status    UserStatus @default(ACTIVE)
   isDeleted Boolean?    @default(false)
+  fleetName  String?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
@@ -249,6 +250,7 @@ model vessel {
   summerDraft                 Float?
   attachmentKey               String?
   isDeleted                   Boolean?     @default(false)
+  isAssigned                  Boolean?     @default(false)
   status                      VesselStatus @default(ACTIVE)
   createdAt                   DateTime     @default(now())
   updatedAt                   DateTime     @updatedAt
