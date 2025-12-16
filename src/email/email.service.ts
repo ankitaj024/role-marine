@@ -102,4 +102,85 @@ export class EmailService {
       return false;
     }
   }
+
+  async sendOtpEmail(email: string, username: string, otp: string, company: string) {
+    const year = new Date().getFullYear();
+
+    const emailConfig = {
+      to: email,
+      from: `"${company} Team" <feedback@pulsemarine.ai>`,
+      subject: `${company} - Password Reset Verification`,
+      text: `Hello ${username}, your verification code is ${otp}. It is valid for 10 minutes.`,
+      html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>Reset Password OTP</title>
+      </head>
+      <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; background-color: #f4f5f7; color: #333;">
+          
+          <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f4f5f7; padding: 40px 0;">
+              <tr>
+                  <td align="center">
+                      
+                      <table border="0" cellpadding="0" cellspacing="0" width="600" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+                          
+                          <tr>
+                              <td bgcolor="#27293d" align="center" style="padding: 30px 40px;">
+                                  <h1 style="color: #ffffff; font-size: 24px; margin: 0; font-weight: 600; letter-spacing: 1px;">${company.toUpperCase()}</h1>
+                              </td>
+                          </tr>
+
+                          <tr>
+                              <td style="padding: 40px;">
+                                  <h2 style="color: #27293d; font-size: 20px; margin-top: 0; margin-bottom: 20px;">Hello, ${username}!</h2>
+                                  
+                                  <p style="font-size: 16px; line-height: 1.6; color: #555555; margin-bottom: 24px;">
+                                      We received a request to reset the password for your account. Please use the verification code below to complete the process.
+                                  </p>
+
+                                  <div style="background-color: #f0f4f8; border: 1px dashed #007bff; border-radius: 8px; padding: 25px; margin: 30px 0; text-align: center;">
+                                      <span style="font-size: 14px; color: #6c757d; text-transform: uppercase; letter-spacing: 1px; display: block; margin-bottom: 10px;">Verification Code</span>
+                                      <span style="font-family: 'Courier New', Courier, monospace; font-size: 32px; font-weight: 700; color: #27293d; letter-spacing: 5px;">${otp}</span>
+                                  </div>
+
+                                  <p style="font-size: 14px; color: #dc3545; margin-bottom: 30px; text-align: center; font-weight: 500;">
+                                      This code will expire in 10 minutes.
+                                  </p>
+
+                                  <p style="font-size: 15px; line-height: 1.6; color: #555555;">
+                                      If you did not request this change, please ignore this email. No changes have been made to your account.
+                                  </p>
+                              </td>
+                          </tr>
+
+                          <tr>
+                              <td bgcolor="#f8f9fa" style="padding: 20px 40px; border-top: 1px solid #eeeeee; text-align: center;">
+                                  <p style="font-size: 12px; color: #999999; margin: 0; line-height: 1.4;">
+                                      &copy; ${year} ${company}. All rights reserved.<br>
+                                      <span style="color: #bbbbbb;">This is an automated message, please do not reply.</span>
+                                  </p>
+                              </td>
+                          </tr>
+
+                      </table>
+
+                  </td>
+              </tr>
+          </table>
+      </body>
+      </html>
+      `,
+    };
+
+    try {
+      await this.sendEmail(emailConfig);
+      return true;
+    } catch (error) {
+      console.error("Error sending OTP email:", error);
+      return false;
+    }
+  }
 }
