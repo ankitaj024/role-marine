@@ -31,10 +31,16 @@ import {
 } from '../utils/constant';
 import { response, errorResponse } from '../utils/common';
 import { Response } from 'express';
+import { randomInt } from 'crypto';
+import { EmailService } from 'src/email/email.service';
 
 @Injectable()
 export class AuthService {
-  constructor(private prisma: PrismaService, private jwtService: JwtService) {}
+  constructor(
+    private prisma: PrismaService,
+    private jwtService: JwtService,
+    private emailService: EmailService,
+  ) {}
 
   // ==========================================
   // SUPER ADMIN LOGIN WITH HTTP ONLY COOKIE
@@ -123,7 +129,7 @@ export class AuthService {
         include: { role: true },
       });
 
-      if (!user) {
+      if (!user || user.isDeleted === true) {
         throw new UnauthorizedException(invalidCredentials);
       }
 
@@ -204,67 +210,95 @@ export class AuthService {
   // FORGOT PASSWORD (Unchanged)
   // ==========================================
   async forgotPassword(forgotPasswordDto: ForgotPasswordDto) {
-    const email = forgotPasswordDto.email?.toLowerCase().trim();
-    if (!email) {
-      return errorResponse(HttpStatus.BAD_REQUEST, pleaseProvideRequireFields);
+    try {
+      const email = forgotPasswordDto.email?.toLowerCase().trim();
+      const userCheck = await this.prisma.user.findUnique({
+        where: { email },
+        include: { company: true },
+      });
+      if (!userCheck) {
+        throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
+      }
+      const otp = randomInt(100000, 999999).toString();
+      const otpExpiry = new Date();
+      otpExpiry.setMinutes(otpExpiry.getMinutes() + 10);
+      await this.prisma.user.update({
+        where: { email },
+        data: {
+          otp,
+          otpExpiry,
+        },
+      });
+      this.emailService.sendOtpEmail(
+        forgotPasswordDto.email,
+        userCheck.name,
+        otp,
+        userCheck.company.name,
+      );
+      return response(HttpStatus.OK, otpSent, {});
+    } catch (error) {
+      return errorResponse(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        internalServerError,
+      );
     }
-    return response(HttpStatus.OK, otpSent, {});
   }
 
   // ==========================================
-  // RESET PASSWORD (Unchanged)
+  // RESET PASSWORD
   // ==========================================
   async resetPassword(resetPasswordDto: ResetPasswordDto) {
-    const { email, otp, password, confirmPassword } = resetPasswordDto;
-
-    if (!email || !otp || !password || !confirmPassword) {
-      return errorResponse(HttpStatus.BAD_REQUEST, pleaseProvideRequireFields);
-    }
-
-    if (otp !== '0552') {
-      return errorResponse(HttpStatus.BAD_REQUEST, otpInvalid);
-    }
-
-    if (password !== confirmPassword) {
-      return errorResponse(
-        HttpStatus.BAD_REQUEST,
-        passwordResetPasswordNotMatch,
-      );
-    }
-
     try {
+      const { email, otp, password, confirmPassword } = resetPasswordDto;
+
+      if (!email || !otp || !password || !confirmPassword) {
+        return errorResponse(
+          HttpStatus.BAD_REQUEST,
+          pleaseProvideRequireFields,
+        );
+      }
+
+      if (password !== confirmPassword) {
+        return errorResponse(
+          HttpStatus.BAD_REQUEST,
+          passwordResetPasswordNotMatch,
+        );
+      }
+
       const userEmail = email.toLowerCase().trim();
-      let updated = false;
 
-      const hashedPassword = await argon2.hash(password);
-
+      // 2. Find User
       const user = await this.prisma.user.findUnique({
         where: { email: userEmail },
       });
-      if (user) {
-        await this.prisma.user.update({
-          where: { email: userEmail },
-          data: { password: hashedPassword },
-        });
-        updated = true;
+
+      if (!user) {
+        return errorResponse(HttpStatus.BAD_REQUEST, userNotFound);
       }
 
-      const admin = await this.prisma.admin.findUnique({
-        where: { email: userEmail },
+      if (!user.otp || user.otp !== otp) {
+        return errorResponse(HttpStatus.BAD_REQUEST, otpInvalid);
+      }
+
+      if (!user.otpExpiry || new Date() > user.otpExpiry) {
+        return errorResponse(
+          HttpStatus.BAD_REQUEST,
+          'OTP has expired. Please request a new one.',
+        );
+      }
+
+      const hashedPassword = await argon2.hash(password);
+
+      await this.prisma.user.update({
+        where: { id: user.id },
+        data: {
+          password: hashedPassword,
+          otp: null,
+          otpExpiry: null,
+        },
       });
-      if (admin) {
-        await this.prisma.admin.update({
-          where: { email: userEmail },
-          data: { password: hashedPassword },
-        });
-        updated = true;
-      }
 
-      if (updated) {
-        return response(HttpStatus.OK, passwordResetSuccess, {});
-      }
-
-      return errorResponse(HttpStatus.BAD_REQUEST, userNotFound);
+      return response(HttpStatus.OK, passwordResetSuccess, {});
     } catch (error) {
       return errorResponse(
         HttpStatus.INTERNAL_SERVER_ERROR,

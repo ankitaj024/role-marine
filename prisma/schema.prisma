@@ -186,6 +186,7 @@ model company {
   status      CompanyStatus @default(ACTIVE)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
+  isDeleted   Boolean?       @default(false)
 
   users   user[]
   vessels vessel[]
@@ -200,7 +201,11 @@ model user {
   password  String?
   roleId    String
   companyId String
+  otp       String?
+  otpExpiry DateTime?
   status    UserStatus @default(ACTIVE)
+  isDeleted Boolean?    @default(false)
+  fleetName  String?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
@@ -243,6 +248,9 @@ model vessel {
   lengthOverall               Float?
   breadthMoulded              Float?
   summerDraft                 Float?
+  attachmentKey               String?
+  isDeleted                   Boolean?     @default(false)
+  isAssigned                  Boolean?     @default(false)
   status                      VesselStatus @default(ACTIVE)
   createdAt                   DateTime     @default(now())
   updatedAt                   DateTime     @updatedAt
@@ -363,6 +371,8 @@ model defect {
 
   // 34. Assigned To
   assignedToId String?
+
+  isDeleted Boolean? @default(false)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
