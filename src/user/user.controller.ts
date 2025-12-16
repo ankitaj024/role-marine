@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -36,9 +36,11 @@ export class UserController {
     @Query('companyId') companyId: string,
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
-    @Query('search') search: string = ''
+    @Query('search') search: string = '',
+    @Request() req: any 
   ) {
-    return this.userService.findAllUsers(companyId, page, limit, search);
+    const role = req.user.role
+    return this.userService.findAllUsers(companyId, page, limit, search, role);
   }
 
   @Roles('SUPER-ADMIN','system administrator')
@@ -50,9 +52,12 @@ export class UserController {
   @ApiResponse({ status: 404, description: 'User not found' })
   findOne(
     @Param('id') id: string,
-    @Query('companyId') companyId: string
+    @Query('companyId') companyId: string,
+    @Request() req: any 
   ) {
-    return this.userService.findUserByIdAndCompany(id, companyId);
+    const role = req.user.role
+
+    return this.userService.findUserByIdAndCompany(id, companyId, role);
   }
 
   @Roles('SUPER-ADMIN','system administrator')
@@ -66,9 +71,12 @@ export class UserController {
   updateUser(
     @Param('id') id: string,
     @Query('companyId') companyId: string,
-    @Body() updateUserDto: UpdateUserDto
+    @Body() updateUserDto: UpdateUserDto,
+    @Request() req: any 
+
   ) {
-    return this.userService.updateUserByIdAndCompany(id, companyId, updateUserDto);
+    const role = req.user.role
+    return this.userService.updateUserByIdAndCompany(id, companyId, updateUserDto, role);
   }
 
   @Roles('SUPER-ADMIN','system administrator')

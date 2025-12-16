@@ -87,14 +87,22 @@ export class CompanyService {
   // ----------------------------------------------
   // GET COMPANY BY ID
   // ----------------------------------------------
-  async findCompanyById(id: string) {
+  async findCompanyById(id: string, role: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
+      let company;
+      if (role === 'SUPER-ADMIN') {
+        company = await this.prisma.company.findUnique({ where: { id } });
 
-      const company = await this.prisma.company.findUnique({ where: { id } });
-
+      }
+      else {
+        company = await this.prisma.company.findUnique({ where: { id } });
+        if (company.isDeleted === true) {
+          throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
+        }
+      }
       if (!company) {
         throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
       }
@@ -108,13 +116,23 @@ export class CompanyService {
   // ----------------------------------------------
   // UPDATE COMPANY
   // ----------------------------------------------
-  async updateCompany(id: string, updateCompanyDto: UpdateCompanyDto) {
+  async updateCompany(id: string, updateCompanyDto: UpdateCompanyDto, role:string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const company = await this.prisma.company.findUnique({ where: { id } });
+      let company;
+      if (role === 'SUPER-ADMIN') {
+        company = await this.prisma.company.findUnique({ where: { id } });
+
+      }
+      else {
+        company = await this.prisma.company.findUnique({ where: { id } });
+        if (company.isDeleted === true) {
+          throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
+        }
+      }
 
       if (!company) {
         throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
@@ -168,7 +186,7 @@ export class CompanyService {
         throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      const softDeletedCompany = await this.prisma.company.update({where: { id }, data: { isDeleted: true }});
+      const softDeletedCompany = await this.prisma.company.update({ where: { id }, data: { isDeleted: true } });
 
       return response(HttpStatus.OK, companyDeletedSuccessfully, softDeletedCompany);
     } catch (error) {
