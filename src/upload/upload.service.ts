@@ -1,6 +1,7 @@
-import { Injectable, Inject } from '@nestjs/common';
+import { Injectable, Inject, HttpStatus } from '@nestjs/common';
 import { PutObjectCommand, DeleteObjectCommand } from '@aws-sdk/client-s3';
 import * as crypto from 'crypto';
+import { response } from 'src/utils/common';
 
 @Injectable()
 export class UploadService {
@@ -18,7 +19,7 @@ export class UploadService {
     const name = this.randomId();
 
     // ALWAYS upload inside "testing" folder
-    const key = `${type}/${id}/${name}.${ext}`;
+    const key =`${type}/${id}/${name}.${ext}`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -29,11 +30,12 @@ export class UploadService {
         ACL: 'public-read', // remove if private
       }),
     );
-
-    return {
+    return response(HttpStatus.OK, 'File uploaded successfully', {
       key,
       url: `${process.env.DO_SPACES_ENDPOINT}/${bucket}/${key}`,
-    };
+    })
+
+
   }
 
   async deleteFile(fileUrl: string) {
