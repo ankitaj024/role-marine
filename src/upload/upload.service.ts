@@ -11,14 +11,14 @@ export class UploadService {
     return crypto.randomBytes(6).toString('hex'); // 12 chars
   }
 
-  async uploadFile(file: Express.Multer.File) {
+  async uploadFile(file: Express.Multer.File, type: string, id: string) {
     const bucket = process.env.DO_SPACES_BUCKET;
 
     const ext = file.originalname.split('.').pop() || 'bin';
-    const id = this.randomId();
+    const name = this.randomId();
 
     // ALWAYS upload inside "testing" folder
-    const key = `testing/${id}.${ext}`;
+    const key = `${type}/${id}/${name}.${ext}`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -45,14 +45,20 @@ export class UploadService {
     let key: string;
 
     // Try format: https://endpoint/bucket/key (path-style)
-    const pathStylePattern = new RegExp(`${endpoint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/${bucket}/(.+)`);
+    const pathStylePattern = new RegExp(
+      `${endpoint.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/${bucket}/(.+)`,
+    );
     const pathMatch = fileUrl.match(pathStylePattern);
 
     if (pathMatch && pathMatch[1]) {
       key = pathMatch[1];
     } else {
       // Try format: https://bucket.endpoint/key (virtual-hosted-style)
-      const virtualHostStylePattern = new RegExp(`${bucket}\\.${endpoint.replace(/^https?:\/\//, '').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/(.+)`);
+      const virtualHostStylePattern = new RegExp(
+        `${bucket}\\.${endpoint
+          .replace(/^https?:\/\//, '')
+          .replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}/(.+)`,
+      );
       const virtualMatch = fileUrl.match(virtualHostStylePattern);
       if (virtualMatch && virtualMatch[1]) {
         key = virtualMatch[1];

@@ -16,7 +16,7 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-import { DefectStatus, DefectSeverity } from '@prisma/client';
+import { DefectStatus, DefectSeverity, Prisma } from '@prisma/client';
 import { fileURLToPath } from 'url';
 
 @Injectable()
@@ -153,6 +153,7 @@ export class DefectService {
     search: string = '',
     status?: DefectStatus,
     severity?: DefectSeverity,
+    role?: string,
   ) {
     try {
       if (!companyId) {
@@ -184,6 +185,10 @@ export class DefectService {
           { chiefEngineerName: { contains: search, mode: 'insensitive' } },
         ],
       };
+
+      if (role !== 'SUPER-ADMIN') {
+        where.isDeleted = false;
+      }
 
       if (vesselId) {
         where.vesselId = vesselId;
@@ -241,7 +246,7 @@ export class DefectService {
               id: true,
               comment: true,
             },
-          }
+          },
         },
         orderBy: {
           createdAt: 'desc',
@@ -260,14 +265,24 @@ export class DefectService {
   // ----------------------------------------------
   // GET DEFECT BY ID
   // ----------------------------------------------
-  async findOne(id: string, companyId: string) {
+  async findOne(id: string, companyId: string, role?: string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
+      const where: Prisma.defectWhereInput = {
+        id,
+        companyId,
+      };
+
+      // Non-super-admins should not see deleted records
+      if (role !== 'SUPER-ADMIN') {
+        where.isDeleted = false;
+      }
+
       const defect = await this.prisma.defect.findFirst({
-        where: { id, companyId },
+        where,
         include: {
           company: {
             select: {
@@ -362,6 +377,7 @@ export class DefectService {
     companyId: string,
     updateDefectDto: UpdateDefectDto,
     changedByUserId?: string,
+    role?: string,
   ) {
     try {
       if (!id || !companyId) {
@@ -374,10 +390,17 @@ export class DefectService {
           HttpStatus.BAD_REQUEST,
         );
       }
+      let defect;
+      if (role === 'SUPER-ADMIN') {
+        defect = await this.prisma.defect.findFirst({
+          where: { id, companyId },
+        });
+      } else {
+        defect = await this.prisma.defect.findFirst({
+          where: { id, companyId, isDeleted: false },
+        });
+      }
 
-      const defect = await this.prisma.defect.findFirst({
-        where: { id, companyId },
-      });
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
@@ -527,7 +550,7 @@ export class DefectService {
   // ----------------------------------------------
   // DELETE DEFECT
   // ----------------------------------------------
-  async delete(id: string, companyId: string) {
+  async delete(id: string, companyId: string, role?: string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -539,8 +562,15 @@ export class DefectService {
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.BAD_REQUEST);
       }
-
-      const deletedDefect = await this.prisma.defect.delete({ where: { id } });
+      let deletedDefect;
+      if (role !== 'SUPER-ADMIN') {
+        deletedDefect = await this.prisma.defect.delete({ where: { id } });
+      } else {
+        deletedDefect = await this.prisma.defect.update({
+          where: { id },
+          data: { isDeleted: true },
+        });
+      }
 
       return response(HttpStatus.OK, defectDeletedSuccessfully, deletedDefect);
     } catch (error) {
