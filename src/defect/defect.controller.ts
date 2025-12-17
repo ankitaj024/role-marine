@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { DefectService } from './defect.service';
 import { CreateDefectDto } from './dto/create-defect.dto';
@@ -69,8 +69,8 @@ export class DefectController {
   @ApiResponse({ status: 200, description: 'Defect found successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findOne(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
@@ -89,8 +89,8 @@ export class DefectController {
   @ApiResponse({ status: 200, description: 'Defect updated successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   update(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectDto: UpdateDefectDto,
     @Request() req: any
   ) {
@@ -111,8 +111,8 @@ export class DefectController {
   @ApiResponse({ status: 200, description: 'Defect deleted successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   delete(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
