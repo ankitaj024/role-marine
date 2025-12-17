@@ -88,9 +88,11 @@ export class UserController {
   @ApiResponse({ status: 404, description: 'User not found' })
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Request() req:any
   ) {
-    return this.userService.deleteUserByIdAndCompany(id, companyId);
+    const role = req.user.role
+    return this.userService.deleteUserByIdAndCompany(id, companyId, role);
   }
 }
 

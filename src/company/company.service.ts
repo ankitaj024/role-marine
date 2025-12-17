@@ -116,7 +116,7 @@ export class CompanyService {
   // ----------------------------------------------
   // UPDATE COMPANY
   // ----------------------------------------------
-  async updateCompany(id: string, updateCompanyDto: UpdateCompanyDto, role:string) {
+  async updateCompany(id: string, updateCompanyDto: UpdateCompanyDto, role: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -186,7 +186,7 @@ export class CompanyService {
         throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      const softDeletedCompany = await this.prisma.company.update({ where: { id }, data: { isDeleted: true } });
+      const softDeletedCompany = await this.prisma.company.delete({ where: { id }});
 
       return response(HttpStatus.OK, companyDeletedSuccessfully, softDeletedCompany);
     } catch (error) {

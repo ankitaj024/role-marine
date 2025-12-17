@@ -11,6 +11,7 @@ import {
   UseInterceptors,
   UploadedFile,
   ParseUUIDPipe,
+  Request,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -181,7 +182,9 @@ export class VesselController {
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Request() req: any,
   ) {
-    return this.vesselService.delete(id, companyId);
+    const role = req.user.role;
+    return this.vesselService.delete(id, companyId, role);
   }
 }

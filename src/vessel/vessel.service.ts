@@ -316,7 +316,7 @@ export class VesselService {
     }
   }
 
-  async delete(id: string, companyId: string) {
+  async delete(id: string, companyId: string, role?:string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -327,10 +327,17 @@ export class VesselService {
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.BAD_REQUEST);
       }
-      const deletedVessel = await this.prisma.vessel.update({
-        where: { id },
-        data: { isDeleted: true },
-      });
+      let deletedVessel;
+      if(role === 'SUPER-ADMIN'){
+        deletedVessel = await this.prisma.vessel.delete({ where: { id } });
+      }
+      else{
+        deletedVessel = await this.prisma.vessel.update({
+          where: { id },
+          data: { isDeleted: true },
+        });
+      }
+     
       return response(HttpStatus.OK, vesselDeletedSuccessfully, deletedVessel);
     } catch (error) {
       return errorResponse(
