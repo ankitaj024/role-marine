@@ -163,6 +163,11 @@ export class UserService {
           },
           include: {
             role: true,
+            company:{
+              select:{
+                name:true
+              }
+            }
           },
           orderBy: {
             createdAt: 'desc',
@@ -241,6 +246,11 @@ export class UserService {
           },
           include: {
             role: true,
+            company:{
+              select:{
+                name:true
+              }
+            }
           },
         });
         if(user.isDeleted === true){

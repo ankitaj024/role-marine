@@ -126,7 +126,7 @@ export class AuthService {
 
       const user = await this.prisma.user.findUnique({
         where: { email: createAuthDto.email },
-        include: { role: true },
+        include: { role: true, company:{select:{name:true}} },
       });
 
       if (!user || user.isDeleted === true) {
