@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { SuperAdminService } from './superadmin.service';
 import { CreateSuperAdminDto } from './dto/create-superadmin.dto';
@@ -63,7 +63,7 @@ export class SuperAdminController {
   @ApiParam({ name: 'id', type: String, description: 'Role ID' })
   @ApiResponse({ status: 200, description: 'Role found successfully' })
   @ApiResponse({ status: 404, description: 'Role not found' })
-  findRoleById(@Param('id') id: string) {
+  findRoleById(@Param('id' , new ParseUUIDPipe()) id: string) {
     return this.roleService.findRoleById(id);
   }
 
@@ -73,7 +73,7 @@ export class SuperAdminController {
   @ApiBody({ type: UpdateRoleDto })
   @ApiResponse({ status: 200, description: 'Role updated successfully' })
   @ApiResponse({ status: 404, description: 'Role not found' })
-  updateRole(@Param('id') id: string, @Body() updateRoleDto: UpdateRoleDto) {
+  updateRole(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateRoleDto: UpdateRoleDto) {
     return this.roleService.updateRole(id, updateRoleDto);
   }
 
@@ -82,7 +82,7 @@ export class SuperAdminController {
   @ApiParam({ name: 'id', type: String, description: 'Role ID' })
   @ApiResponse({ status: 200, description: 'Role deleted successfully' })
   @ApiResponse({ status: 404, description: 'Role not found' })
-  deleteRole(@Param('id') id: string) {
+  deleteRole(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.roleService.deleteRole(id);
   }
 
@@ -110,7 +110,7 @@ export class SuperAdminController {
   @ApiParam({ name: 'id', type: String, description: 'Company ID' })
   @ApiResponse({ status: 200, description: 'Company deleted successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
-  deleteCompany(@Param('id') id: string) {
+  deleteCompany(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.companyService.deleteCompany(id);
   }
 }

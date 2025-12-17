@@ -1,5 +1,27 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, UseInterceptors, UploadedFile } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody, ApiConsumes } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  UseInterceptors,
+  UploadedFile,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+  ApiConsumes,
+} from '@nestjs/swagger';
 import { VesselService } from './vessel.service';
 import { CreateVesselDto } from './dto/create-vessel.dto';
 import { UpdateVesselDto } from './dto/update-vessel.dto';
@@ -15,7 +37,7 @@ import { errorResponse } from 'src/utils/common';
 @Roles('SUPER-ADMIN', 'system administrator')
 @Controller('vessel')
 export class VesselController {
-  constructor(private readonly vesselService: VesselService) { }
+  constructor(private readonly vesselService: VesselService) {}
   @Post()
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })
@@ -32,7 +54,7 @@ export class VesselController {
     name: 'companyId',
     type: String,
     required: true,
-    description: 'Company ID to assign all vessels'
+    description: 'Company ID to assign all vessels',
   })
   @ApiBody({
     schema: {
@@ -40,85 +62,125 @@ export class VesselController {
       properties: {
         file: {
           type: 'string',
-          format: 'binary'
-        }
-      }
-    }
+          format: 'binary',
+        },
+      },
+    },
   })
   @ApiOperation({ summary: 'Upload CSV to bulk create vessels' })
   async uploadCsv(
     @UploadedFile() file: any,
-    @Query('companyId') companyId: string
+    @Query('companyId') companyId: string,
   ) {
     if (!companyId) {
       return errorResponse(400, 'companyId is required');
     }
 
-    if (!file || !['text/csv', 'application/vnd.ms-excel'].includes(file.mimetype)) {
+    if (
+      !file ||
+      !['text/csv', 'application/vnd.ms-excel'].includes(file.mimetype)
+    ) {
       return errorResponse(400, 'Only CSV files are accepted');
     }
 
     return this.vesselService.createFromCsv(file, companyId);
   }
 
-
-
   @Get()
-  @ApiOperation({ summary: 'Get all vessels for a company (pagination & search)' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to filter vessels by' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term (name or imo)' })
-  @ApiResponse({ status: 200, description: 'List of vessels retrieved successfully' })
+  @ApiOperation({
+    summary: 'Get all vessels for a company (pagination & search)',
+  })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID to filter vessels by',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term (name or imo)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of vessels retrieved successfully',
+  })
   findAll(
     @Query('companyId') companyId: string,
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
-    @Query('search') search: string = ''
+    @Query('search') search: string = '',
   ) {
     return this.vesselService.findAll(companyId, page, limit, search);
   }
 
-
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check vessel belongs to' })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID to check vessel belongs to',
+  })
   @ApiResponse({ status: 200, description: 'Vessel found successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   findOne(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
   ) {
     return this.vesselService.findOne(id, companyId);
   }
 
-
   @Patch(':id')
   @ApiOperation({ summary: 'Update vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check vessel belongs to' })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID to check vessel belongs to',
+  })
   @ApiBody({ type: UpdateVesselDto })
   @ApiResponse({ status: 200, description: 'Vessel updated successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   update(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
-    @Body() updateVesselDto: UpdateVesselDto
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Body() updateVesselDto: UpdateVesselDto,
   ) {
     return this.vesselService.update(id, companyId, updateVesselDto);
   }
 
-
   @Delete(':id')
   @ApiOperation({ summary: 'Delete vessel by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check vessel belongs to' })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID to check vessel belongs to',
+  })
   @ApiResponse({ status: 200, description: 'Vessel deleted successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   delete(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
   ) {
     return this.vesselService.delete(id, companyId);
   }
