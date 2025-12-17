@@ -181,7 +181,6 @@ export class VesselService {
   mapRowToDto(row: any): CreateVesselDto {
     // Use class-validator and property transformation as in DTO/production code
     const dtoObj = {
-      companyId: row.companyId,
       vesselName: row.vesselName,
       imoNumber: row.imoNumber,
       vesselType: row.vesselType,
