@@ -1,6 +1,22 @@
-import { Controller, Post, UploadedFile, UseInterceptors, UseGuards, Request } from '@nestjs/common';
+import {
+  Controller,
+  Post,
+  UploadedFile,
+  UseInterceptors,
+  UseGuards,
+  Request,
+  Query,
+} from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiConsumes, ApiBody } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiConsumes,
+  ApiBody,
+  ApiQuery,
+} from '@nestjs/swagger';
 import { UploadService } from './upload.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -11,46 +27,78 @@ import { Roles } from '../auth/decorator/roles.decorator';
 export class UploadController {
   constructor(private readonly uploadService: UploadService) {}
 
-  @Post()
+ @Post()
   @UseInterceptors(FileInterceptor('file'))
-  @ApiOperation({ summary: 'Upload a file to DigitalOcean Spaces' })
+  @ApiOperation({
+    summary: 'Upload a file',
+    description:
+      'Uploads a file to DigitalOcean Spaces and returns the file key and public URL.',
+  })
   @ApiConsumes('multipart/form-data')
+  @ApiQuery({
+    name: 'type',
+    required: true,
+    type: String,
+    example: 'USER_PROFILE | CHEF_MENU | DOCUMENT',
+    description: 'Upload category / usage type',
+  })
+  @ApiQuery({
+    name: 'id',
+    required: true,
+    type: String,
+    example: '550e8400-e29b-41d4-a716-446655440000',
+    description: 'Related entity ID (userId, chefId, orderId, etc.)',
+  })
   @ApiBody({
     schema: {
       type: 'object',
+      required: ['file'],
       properties: {
         file: {
           type: 'string',
           format: 'binary',
-          description: 'File to upload'
-        }
+          description: 'File to upload',
+        },
       },
-      required: ['file']
-    }
+    },
   })
-  @ApiResponse({ 
-    status: 200, 
+  @ApiResponse({
+    status: 200,
     description: 'File uploaded successfully',
     schema: {
       type: 'object',
       properties: {
         key: {
           type: 'string',
-          example: 'testing/abc123def456.jpg',
-          description: 'S3 key/path of the uploaded file'
+          example: 'uploads/users/abc123def456.jpg',
+          description: 'S3 object key/path',
         },
         url: {
           type: 'string',
-          example: 'https://endpoint.com/bucket/testing/abc123def456.jpg',
-          description: 'Public URL of the uploaded file'
-        }
-      }
-    }
+          example:
+            'https://your-space-name.region.digitaloceanspaces.com/uploads/users/abc123def456.jpg',
+          description: 'Publicly accessible file URL',
+        },
+      },
+    },
   })
-  @ApiResponse({ status: 400, description: 'Bad request - file is required' })
-  @ApiResponse({ status: 401, description: 'Unauthorized' })
-  @ApiResponse({ status: 500, description: 'Internal server error' })
-  async uploadToSpaces(@UploadedFile() file: Express.Multer.File) {
-    return this.uploadService.uploadFile(file);
+  @ApiResponse({
+    status: 400,
+    description: 'Bad Request - file or query params missing',
+  })
+  @ApiResponse({
+    status: 401,
+    description: 'Unauthorized',
+  })
+  @ApiResponse({
+    status: 500,
+    description: 'Internal server error',
+  })
+  async uploadToSpaces(
+    @UploadedFile() file: Express.Multer.File,
+    @Query('type') type: string,
+    @Query('id') id?: string,
+  ) {
+    return this.uploadService.uploadFile(file, type, id);
   }
 }

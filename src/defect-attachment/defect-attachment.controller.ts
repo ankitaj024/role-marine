@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request, HttpException, HttpStatus } from '@nestjs/common';
+import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request, HttpException, HttpStatus, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { DefectAttachmentService } from './defect-attachment.service';
 import { CreateDefectAttachmentDto } from './dto/create-defect-attachment.dto';
@@ -34,8 +34,8 @@ export class DefectAttachmentController {
   @ApiResponse({ status: 200, description: 'List of attachments retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findAll(
-    @Param('defectId') defectId: string,
-    @Query('companyId') companyId: string,
+    @Param('defectId', new ParseUUIDPipe()) defectId: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
@@ -53,7 +53,7 @@ export class DefectAttachmentController {
   @ApiResponse({ status: 200, description: 'Attachment found successfully' })
   @ApiResponse({ status: 404, description: 'Attachment not found' })
   findOne(
-    @Param('id') id: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Query('companyId') companyId: string,
     @Request() req: any
   ) {
@@ -65,7 +65,7 @@ export class DefectAttachmentController {
   }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
-  @Patch(':id')
+  @Patch(':id',)
   @ApiOperation({ summary: 'Update defect attachment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
   @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
@@ -74,8 +74,8 @@ export class DefectAttachmentController {
   @ApiResponse({ status: 404, description: 'Attachment not found' })
   @ApiResponse({ status: 403, description: 'Forbidden - can only update your own attachments' })
   update(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectAttachmentDto: UpdateDefectAttachmentDto,
     @Request() req: any
   ) {
@@ -99,8 +99,8 @@ export class DefectAttachmentController {
   @ApiResponse({ status: 404, description: 'Attachment not found' })
   @ApiResponse({ status: 403, description: 'Forbidden - can only delete your own attachments' })
   delete(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe() ) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
