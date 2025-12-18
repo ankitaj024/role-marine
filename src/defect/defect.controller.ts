@@ -1,5 +1,25 @@
-import { Controller, Get, Post, Patch, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Request,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+} from '@nestjs/swagger';
 import { DefectService } from './defect.service';
 import { CreateDefectDto } from './dto/create-defect.dto';
 import { UpdateDefectDto } from './dto/update-defect.dto';
@@ -13,7 +33,7 @@ import { DefectStatus, DefectSeverity } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('defect')
 export class DefectController {
-  constructor(private readonly defectService: DefectService) { }
+  constructor(private readonly defectService: DefectService) {}
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Post()
@@ -35,15 +55,58 @@ export class DefectController {
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Get()
-  @ApiOperation({ summary: 'Get all defects for a company (pagination & search)' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to filter defects by' })
-  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term (defect number, title, equipment name, equipment subcategory, equipment tag, equipment priority, description, vessel name, reported by, client name, superintendent, master, or chief engineer)' })
-  @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
-  @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
-  @ApiResponse({ status: 200, description: 'List of defects retrieved successfully' })
+  @ApiOperation({
+    summary: 'Get all defects for a company (pagination & search)',
+  })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Company ID to filter defects by',
+  })
+  @ApiQuery({
+    name: 'vesselId',
+    required: false,
+    type: String,
+    description: 'Vessel ID to filter defects by',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description:
+      'Search term (defect number, title, equipment name, equipment subcategory, equipment tag, equipment priority, description, vessel name, reported by, client name, superintendent, master, or chief engineer)',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: DefectStatus,
+    description: 'Filter by defect status',
+  })
+  @ApiQuery({
+    name: 'severity',
+    required: false,
+    enum: DefectSeverity,
+    description: 'Filter by defect severity',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of defects retrieved successfully',
+  })
   findAll(
     @Request() req: any,
     @Query('companyId') companyId?: string,
@@ -52,74 +115,107 @@ export class DefectController {
     @Query('limit') limit: number = 10,
     @Query('search') search: string = '',
     @Query('status') status?: DefectStatus,
-    @Query('severity') severity?: DefectSeverity
+    @Query('severity') severity?: DefectSeverity,
   ) {
+    const role = req.user.role;
     // Use companyId from authenticated user if not provided
     if (!companyId && req.user?.companyId) {
       companyId = req.user.companyId;
     }
-    return this.defectService.findAll(companyId || '', vesselId, page, limit, search, status, severity);
+    return this.defectService.findAll(
+      companyId || '',
+      vesselId,
+      page,
+      limit,
+      search,
+      status,
+      severity,
+      role,
+    );
   }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Get(':id')
   @ApiOperation({ summary: 'Get defect by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to check defect belongs to' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Company ID to check defect belongs to',
+  })
   @ApiResponse({ status: 200, description: 'Defect found successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findOne(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
-    @Request() req: any
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Request() req: any,
   ) {
+    const role = req.user.role;
     // Use companyId from authenticated user if not provided
     if (!companyId && req.user?.companyId) {
       companyId = req.user.companyId;
     }
-    return this.defectService.findOne(id, companyId);
+    return this.defectService.findOne(id, companyId, role);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Patch(':id')
   @ApiOperation({ summary: 'Update defect by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to check defect belongs to' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Company ID to check defect belongs to',
+  })
   @ApiBody({ type: UpdateDefectDto })
   @ApiResponse({ status: 200, description: 'Defect updated successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   update(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectDto: UpdateDefectDto,
-    @Request() req: any
+    @Request() req: any,
   ) {
+    const role = req.user.role;
     // Use companyId from authenticated user if not provided
     if (!companyId && req.user?.companyId) {
       companyId = req.user.companyId;
     }
     // Pass the authenticated user ID for status history tracking
     const changedByUserId = req.user?.id;
-    return this.defectService.update(id, companyId, updateDefectDto, changedByUserId);
+    return this.defectService.update(
+      id,
+      companyId,
+      updateDefectDto,
+      changedByUserId,
+      role,
+    );
   }
 
   @Roles('SUPER-ADMIN', 'system administrator')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete defect by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to check defect belongs to' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Company ID to check defect belongs to',
+  })
   @ApiResponse({ status: 200, description: 'Defect deleted successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   delete(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
-    @Request() req: any
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Request() req: any,
   ) {
+    const role = req.user.role;
     // Use companyId from authenticated user if not provided
     if (!companyId && req.user?.companyId) {
       companyId = req.user.companyId;
     }
-    return this.defectService.delete(id, companyId);
+    return this.defectService.delete(id, companyId, role);
   }
 }
-

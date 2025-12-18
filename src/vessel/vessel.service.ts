@@ -11,7 +11,7 @@ import {
   vesselfoundSuccessfully,
   vesselNotFound,
   vesselUpdatedSuccessfully,
-  companyNotFound
+  companyNotFound,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -23,29 +23,42 @@ import { validate } from 'class-validator';
 
 @Injectable()
 export class VesselService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(createVesselDto: CreateVesselDto) {
     try {
       if (!createVesselDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
       // Check company exists
-      const company = await this.prisma.company.findUnique({ where: { id: createVesselDto.companyId } });
+      const company = await this.prisma.company.findUnique({
+        where: { id: createVesselDto.companyId },
+      });
       if (!company) {
         throw new HttpException('Company not found', HttpStatus.NOT_FOUND);
       }
       // Check if vessel exists by IMO
-      const existingVessel = await this.prisma.vessel.findFirst({ where: { imoNumber: createVesselDto.imoNumber } });
+      const existingVessel = await this.prisma.vessel.findFirst({
+        where: { imoNumber: createVesselDto.imoNumber },
+      });
       if (existingVessel) {
         throw new HttpException(vesselAlreadyExists, HttpStatus.BAD_REQUEST);
       }
       const sanitizedDto = {
         ...createVesselDto,
-        localMobileNumber: createVesselDto.localMobileNumber ? String(createVesselDto.localMobileNumber) : undefined,
-        satellitePhoneNumber: createVesselDto.satellitePhoneNumber ? String(createVesselDto.satellitePhoneNumber) : undefined,
+        localMobileNumber: createVesselDto.localMobileNumber
+          ? String(createVesselDto.localMobileNumber)
+          : undefined,
+        satellitePhoneNumber: createVesselDto.satellitePhoneNumber
+          ? String(createVesselDto.satellitePhoneNumber)
+          : undefined,
         reportStatDate: createVesselDto.reportStatDate,
-        isAssigned: createVesselDto.isAssigned ? createVesselDto.isAssigned === 'true' : undefined,
+        isAssigned: createVesselDto.isAssigned
+          ? createVesselDto.isAssigned === 'true'
+          : undefined,
       };
       const { isAssigned, ...restDto } = sanitizedDto;
       const newVessel = await this.prisma.vessel.create({
@@ -57,7 +70,10 @@ export class VesselService {
       });
       return response(HttpStatus.CREATED, vesselCreatedSuccessfully, newVessel);
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -84,12 +100,12 @@ export class VesselService {
         try {
           // Map row → DTO (without companyId)
           const dto = this.mapRowToDto(row);
-          dto.companyId = companyId
+          dto.companyId = companyId;
           // Validate DTO
           const errors = await validate(dto);
           if (errors.length > 0) {
             const msg = errors
-              .map(e => Object.values(e.constraints || {}).join(', '))
+              .map((e) => Object.values(e.constraints || {}).join(', '))
               .join('; ');
 
             failed.push({ row, reason: msg });
@@ -115,21 +131,25 @@ export class VesselService {
           }
 
           // Convert isAssigned from string to boolean if present
-          const isAssignedBool = isAssigned !== undefined 
-            ? (typeof isAssigned === 'string' ? isAssigned === 'true' : Boolean(isAssigned))
-            : undefined;
+          const isAssignedBool =
+            isAssigned !== undefined
+              ? typeof isAssigned === 'string'
+                ? isAssigned === 'true'
+                : Boolean(isAssigned)
+              : undefined;
 
           // Create vessel (companyId comes from query)
           const vessel = await this.prisma.vessel.create({
             data: {
               ...dataPayload,
               status: vesselStatus,
-              ...(isAssignedBool !== undefined && { isAssigned: isAssignedBool }),
+              ...(isAssignedBool !== undefined && {
+                isAssigned: isAssignedBool,
+              }),
             } as any,
           });
 
           success.push(vessel);
-
         } catch (err) {
           failed.push({ row, reason: err.message });
         }
@@ -141,13 +161,10 @@ export class VesselService {
         success,
         failed,
       });
-
     } catch (error) {
       return errorResponse(500, internalServerError);
     }
   }
-
-
 
   async parseCSV(buffer: Buffer): Promise<any[]> {
     return new Promise((resolve, reject) => {
@@ -164,22 +181,31 @@ export class VesselService {
   mapRowToDto(row: any): CreateVesselDto {
     // Use class-validator and property transformation as in DTO/production code
     const dtoObj = {
-      companyId: row.companyId,
       vesselName: row.vesselName,
       imoNumber: row.imoNumber,
       vesselType: row.vesselType,
       vesselCatagory: row.vesselCatagory,
       vesselFlag: row.vesselFlag,
-      localMobileNumber: row.localMobileNumber ? String(row.localMobileNumber) : undefined,
-      satellitePhoneNumber: row.satellitePhoneNumber ? String(row.satellitePhoneNumber) : undefined,
+      localMobileNumber: row.localMobileNumber
+        ? String(row.localMobileNumber)
+        : undefined,
+      satellitePhoneNumber: row.satellitePhoneNumber
+        ? String(row.satellitePhoneNumber)
+        : undefined,
       reportStatDate: row.reportStatDate,
       yearOfBuild: row.yearOfBuild ? Number(row.yearOfBuild) : undefined,
       vesselClassificationSociety: row.vesselClassificationSociety,
-      grossRegisterTonnage: row.grossRegisterTonnage ? Number(row.grossRegisterTonnage) : undefined,
-      netRegisterTonnage: row.netRegisterTonnage ? Number(row.netRegisterTonnage) : undefined,
+      grossRegisterTonnage: row.grossRegisterTonnage
+        ? Number(row.grossRegisterTonnage)
+        : undefined,
+      netRegisterTonnage: row.netRegisterTonnage
+        ? Number(row.netRegisterTonnage)
+        : undefined,
       deadWeight: row.deadWeight ? Number(row.deadWeight) : undefined,
       lengthOverall: row.lengthOverall ? Number(row.lengthOverall) : undefined,
-      breadthMoulded: row.breadthMoulded ? Number(row.breadthMoulded) : undefined,
+      breadthMoulded: row.breadthMoulded
+        ? Number(row.breadthMoulded)
+        : undefined,
       summerDraft: row.summerDraft ? Number(row.summerDraft) : undefined,
       status: row.status || 'ACTIVE',
     };
@@ -188,13 +214,15 @@ export class VesselService {
     return instance;
   }
 
-  async findAll(companyId: string, page = 1, limit = 10, search = "") {
+  async findAll(companyId: string, page = 1, limit = 10, search = '') {
     try {
       if (!companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       // Check company exists
-      const company = await this.prisma.company.findUnique({ where: { id: companyId } });
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
       if (!company) {
         throw new HttpException('Company not found', HttpStatus.NOT_FOUND);
       }
@@ -204,15 +232,18 @@ export class VesselService {
         where: {
           companyId,
           OR: [
-            { vesselName: { contains: search, mode: "insensitive" } },
-            { imoNumber: { contains: search, mode: "insensitive" } },
+            { vesselName: { contains: search, mode: 'insensitive' } },
+            { imoNumber: { contains: search, mode: 'insensitive' } },
           ],
         },
         orderBy: { createdAt: 'desc' },
       });
       return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -221,25 +252,39 @@ export class VesselService {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const vessel = await this.prisma.vessel.findFirst({ where: { id, companyId } });
+      const vessel = await this.prisma.vessel.findFirst({
+        where: { id, companyId },
+      });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
       }
       return response(HttpStatus.OK, vesselfoundSuccessfully, vessel);
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
-  async update(id: string, companyId: string, updateVesselDto: UpdateVesselDto) {
+  async update(
+    id: string,
+    companyId: string,
+    updateVesselDto: UpdateVesselDto,
+  ) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateVesselDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
-      const vessel = await this.prisma.vessel.findFirst({ where: { id, companyId } });
+      const vessel = await this.prisma.vessel.findFirst({
+        where: { id, companyId },
+      });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
       }
@@ -263,23 +308,41 @@ export class VesselService {
       });
       return response(HttpStatus.OK, vesselUpdatedSuccessfully, updatedVessel);
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
-  async delete(id: string, companyId: string) {
+  async delete(id: string, companyId: string, role?:string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const vessel = await this.prisma.vessel.findFirst({ where: { id, companyId } });
+      const vessel = await this.prisma.vessel.findFirst({
+        where: { id, companyId },
+      });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.BAD_REQUEST);
       }
-      const deletedVessel = await this.prisma.vessel.delete({ where: { id } });
+      let deletedVessel;
+      if(role === 'SUPER-ADMIN'){
+        deletedVessel = await this.prisma.vessel.delete({ where: { id } });
+      }
+      else{
+        deletedVessel = await this.prisma.vessel.update({
+          where: { id },
+          data: { isDeleted: true },
+        });
+      }
+     
       return response(HttpStatus.OK, vesselDeletedSuccessfully, deletedVessel);
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 }

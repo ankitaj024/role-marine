@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -33,7 +33,7 @@ export class UserController {
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
   @ApiResponse({ status: 200, description: 'List of users retrieved successfully' })
   findAllUsers(
-    @Query('companyId') companyId: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Query('page') page: number = 1,
     @Query('limit') limit: number = 10,
     @Query('search') search: string = '',
@@ -51,8 +51,8 @@ export class UserController {
   @ApiResponse({ status: 200, description: 'User found successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
   findOne(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any 
   ) {
     const role = req.user.role
@@ -69,8 +69,8 @@ export class UserController {
   @ApiResponse({ status: 200, description: "User updated successfully" })
   @ApiResponse({ status: 404, description: "User not found" })
   updateUser(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateUserDto: UpdateUserDto,
     @Request() req: any 
 
@@ -87,10 +87,12 @@ export class UserController {
   @ApiResponse({ status: 200, description: 'User deleted successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
   delete(
-    @Param('id') id: string,
-    @Query('companyId') companyId: string
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Request() req:any
   ) {
-    return this.userService.deleteUserByIdAndCompany(id, companyId);
+    const role = req.user.role
+    return this.userService.deleteUserByIdAndCompany(id, companyId, role);
   }
 }
 

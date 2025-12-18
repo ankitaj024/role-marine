@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards, Request } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards, Request, ParseUUIDPipe } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { CompanyService } from './company.service';
 import { UpdateCompanyDto } from './dto/update-company.dto';
@@ -19,7 +19,7 @@ export class CompanyController {
   @ApiQuery({ name: 'id', type: String, description: 'Company ID', required: false })
   @ApiResponse({ status: 200, description: 'Company found successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
-  findOne(@Query('id') id: string, @Request() req: any) {
+  findOne(@Query('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
     const role = req.user.role
     if (!id && req.user.companyId) {
        id = req.user.companyId
@@ -34,7 +34,7 @@ export class CompanyController {
   @ApiBody({ type: UpdateCompanyDto })
   @ApiResponse({ status: 200, description: 'Company updated successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
-  updateCompany(@Param('id') id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any ) {
+  updateCompany(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any ) {
     const role = req.user.role
     if (!id && req.user.companyId) {
       id = req.user.companyId
