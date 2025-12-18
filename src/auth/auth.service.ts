@@ -249,22 +249,7 @@ export class AuthService {
   // ==========================================
   async resetPassword(resetPasswordDto: ResetPasswordDto) {
     try {
-      const { email, otp, password, confirmPassword } = resetPasswordDto;
-
-      if (!email || !otp || !password || !confirmPassword) {
-        return errorResponse(
-          HttpStatus.BAD_REQUEST,
-          pleaseProvideRequireFields,
-        );
-      }
-
-      if (password !== confirmPassword) {
-        return errorResponse(
-          HttpStatus.BAD_REQUEST,
-          passwordResetPasswordNotMatch,
-        );
-      }
-
+      const { email, otp, password } = resetPasswordDto;
       const userEmail = email.toLowerCase().trim();
 
       // 2. Find User
