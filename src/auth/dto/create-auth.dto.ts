@@ -48,10 +48,6 @@ export class ResetPasswordDto {
     @IsNotEmpty()
     password: string;
 
-    @ApiProperty({ example: 'newPassword123', description: 'Confirm new password', minLength: 6 })
-    @IsString()
-    @IsNotEmpty()
-    confirmPassword: string;
 }
 
 
