@@ -246,7 +246,7 @@ model vessel {
   netRegisterTonnage          Int?
   deadWeight                  Int?
   lengthOverall               Float?
-  lengthBetweenPerpendiculars String?
+  lengthBetweenPerpendiculars Float?
   depthMoulded                Float?
   breadthMoulded              Float?
   summerDraft                 Float?
