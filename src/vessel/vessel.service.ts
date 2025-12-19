@@ -57,7 +57,7 @@ export class VesselService {
           : undefined,
         reportStatDate: createVesselDto.reportStatDate,
         isAssigned: createVesselDto.isAssigned
-          ? createVesselDto.isAssigned === 'true'
+          ? createVesselDto.isAssigned === true
           : undefined,
       };
       const { isAssigned, ...restDto } = sanitizedDto;
@@ -134,7 +134,7 @@ export class VesselService {
           const isAssignedBool =
             isAssigned !== undefined
               ? typeof isAssigned === 'string'
-                ? isAssigned === 'true'
+                ? isAssigned === true
                 : Boolean(isAssigned)
               : undefined;
 

@@ -6,6 +6,7 @@ import {
   IsDateString,
   IsUUID,
   IsNumber,
+  IsBoolean,
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -125,6 +126,24 @@ export class CreateVesselDto {
   lengthOverall?: number;
 
   @ApiProperty({
+    example: 34.3,
+    description: 'Length Between Perpendiculars',
+    required: false,
+  })
+  @IsNumber()
+  @IsOptional()
+  lengthBetweenPerpendiculars?: number;
+
+  @ApiProperty({
+    example: 35.3,
+    description: 'Depth moulded (m)',
+    required: false,
+  })
+  @IsNumber()
+  @IsOptional()
+  depthMoulded?: number;
+
+  @ApiProperty({
     example: 32.3,
     description: 'Breadth moulded (m)',
     required: false,
@@ -165,7 +184,7 @@ export class CreateVesselDto {
     description: 'is assigned to anybody',
     required: false,
   })
-  @IsString()
+  @IsBoolean()
   @IsOptional()
-  isAssigned : string
+  isAssigned: boolean = false;
 }
