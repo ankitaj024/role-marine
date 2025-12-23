@@ -19,11 +19,14 @@ export const userDeletedSuccessfully = "User deleted successfully";
 export const userCreatedSuccessfully = "User created successfully";
 export const userfoundSuccessfully = "User found successfully";
 export const invalidEmail = "Please provide valid email";
+export const userNotFoundWithId = 'User not found with user id provided in created by field'
+export const userNotFoundWithIdAssign = 'User not found with user id provided in assigned to field'
 //auth
 export const loginSuccessful = "Login successful";
 export const invalidCredentials = "Invalid email or password";
 export const userNotFoundForLogin = "User not found";
 export const passwordUpdateSuccess = "Password updated successfully";
+export const otpExpired = 'OTP has expired. Please request a new one.'
 //superadmin
 export const superAdminAlreadyExists = "Super admin already exists";
 export const superAdminNotFound = "Super admin not found";
@@ -38,6 +41,7 @@ export const companyUpdatedSuccessfully = "Company updated successfully";
 export const companyDeletedSuccessfully = "Company deleted successfully";
 export const companyCreatedSuccessfully = "Company created successfully";
 export const companyfoundSuccessfully = "Company found successfully";
+export const companyNotFoundWithId = 'Company not found with company id provided'
 //vessels
 export const vesselAlreadyExists = "Vessel already exists";
 export const vesselNotFound = "Vessel not found";
@@ -45,6 +49,9 @@ export const vesselUpdatedSuccessfully = "Vessel updated successfully";
 export const vesselDeletedSuccessfully = "Vessel deleted successfully";
 export const vesselCreatedSuccessfully = "Vessel created successfully";
 export const vesselfoundSuccessfully = "Vessel found successfully";
+export const vesselNotFoundWithId = 'Vessel not found with vessel id provided'
+
+//auth-password
 export const otpSent = "OTP send successfully";
 export const otpInvalid = "Invalid OTP";
 export const passwordResetSuccess = "Password reset successfully";
@@ -72,3 +79,10 @@ export const defectAttachmentDeletedSuccessfully = "Defect attachment deleted su
 export const defectAttachmentCreatedSuccessfully = "Defect attachment created successfully";
 export const defectAttachmentfoundSuccessfully = "Defect attachment found successfully";
 export const pleaseProvideValidCompanyId = "Please provide valid company id";
+//charterers
+export const chartererAlreadyExists = "Charterer already exists";
+export const chartererNotFound = "Charterer not found";
+export const chartererUpdatedSuccessfully = "Charterer updated successfully";
+export const chartererDeletedSuccessfully = "Charterer deleted successfully";
+export const chartererCreatedSuccessfully = "Charterer created successfully";
+export const chartererfoundSuccessfully = "Charterer found successfully";

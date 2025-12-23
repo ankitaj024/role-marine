@@ -14,6 +14,7 @@ import { DefectAttachmentModule } from './defect-attachment/defect-attachment.mo
 import { MailerModule } from '@nestjs-modules/mailer';
 import { ConfigModule } from '@nestjs/config';
 import { UploadModule } from './upload/upload.module';
+import { ChartererModule } from './charterer/charterer.module';
 
 
 
@@ -48,7 +49,8 @@ import { UploadModule } from './upload/upload.module';
     DefectModule, 
     DefectCommentModule, 
     DefectAttachmentModule,
-    UploadModule
+    UploadModule,
+    ChartererModule
   ],
   controllers: [AppController],
   providers: [AppService],

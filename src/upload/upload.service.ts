@@ -34,9 +34,37 @@ export class UploadService {
       key,
       url: `${process.env.DO_SPACES_ENDPOINT}/${bucket}/${key}`,
     })
-
-
   }
+
+  async uploadCommonFile(file: Express.Multer.File) {
+    const bucket = process.env.DO_SPACES_BUCKET;
+  
+    if (!file) {
+      return response(HttpStatus.BAD_REQUEST, 'File is required', {});
+    }
+  
+    const ext = file.originalname.split('.').pop() || 'bin';
+    const name = this.randomId();
+  
+    // Common upload path
+    const key = `uploads/common/${name}.${ext}`;
+  
+    await this.s3.send(
+      new PutObjectCommand({
+        Bucket: bucket,
+        Key: key,
+        Body: file.buffer,
+        ContentType: file.mimetype,
+        ACL: 'public-read', // remove if private
+      }),
+    );
+  
+    return response(HttpStatus.OK, 'File uploaded successfully', {
+      key,
+      url: `${process.env.DO_SPACES_ENDPOINT}/${bucket}/${key}`,
+    });
+  }
+  
 
   async deleteFile(fileUrl: string) {
     const bucket = process.env.DO_SPACES_BUCKET;

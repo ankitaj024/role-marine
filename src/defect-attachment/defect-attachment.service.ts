@@ -12,7 +12,8 @@ import {
   defectAttachmentUpdatedSuccessfully,
   defectNotFound,
   userNotFound,
-  pleaseProvideValidCompanyId
+  pleaseProvideValidCompanyId,
+  userNotFoundWithId
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
@@ -42,25 +43,19 @@ export class DefectAttachmentService {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Use uploadedBy from DTO if provided, otherwise use authenticated user
-      if (createDefectAttachmentDto.uploadedBy) {
-        uploadedById = createDefectAttachmentDto.uploadedBy;
-      }
 
       // Check user exists
-      const user = await this.prisma.user.findUnique({ where: { id: uploadedById } });
-      if (!user) {
-        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+      if (uploadedById) {
+        const user = await this.prisma.user.findUnique({ where: { id: uploadedById } });
+        if (!user) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
       }
 
-      const sanitizedDto: any = {
-        defectId: createDefectAttachmentDto.defectId,
-        uploadedBy: uploadedById,
-        fileUrl: createDefectAttachmentDto.fileUrl.trim(),
-      };
+
 
       const newAttachment = await this.prisma.defectAttachment.create({
-        data: sanitizedDto,
+        data: {...createDefectAttachmentDto, uploadedBy: uploadedById || null},
         include: {
           defect: {
             select: {

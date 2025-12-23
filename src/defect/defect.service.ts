@@ -13,6 +13,10 @@ import {
   companyNotFound,
   vesselNotFound,
   userNotFound,
+  companyNotFoundWithId,
+  vesselNotFoundWithId,
+  userNotFoundWithId,
+  userNotFoundWithIdAssign,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -63,7 +67,7 @@ export class DefectService {
         where: { id: createDefectDto.companyId },
       });
       if (!company) {
-        throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       // Check vessel exists and get vessel name
@@ -75,7 +79,7 @@ export class DefectService {
         select: { id: true, vesselName: true },
       });
       if (!vessel) {
-        throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+        throw new HttpException(vesselNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       // Check createdBy user exists
@@ -83,7 +87,7 @@ export class DefectService {
         where: { id: createDefectDto.createdById },
       });
       if (!createdByUser) {
-        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+        throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       // Check assignedTo user exists if provided
@@ -92,36 +96,19 @@ export class DefectService {
           where: { id: createDefectDto.assignedToId },
         });
         if (!assignedToUser) {
-          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+          throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
         }
       }
 
       // Generate unique defect number
       const defectNumber = await this.generateDefectNumber();
 
-      // Use provided vesselName or get from vessel
-      const vesselName =
-        createDefectDto.vesselName || vessel.vesselName || null;
-
-      // Prepare data with minimal transformations
-      const defectData = {
-        ...createDefectDto,
-        defectNumber,
-        vesselName,
-        reportedAt: new Date(createDefectDto.reportedAt),
-        defectActualDate: createDefectDto.defectActualDate
-          ? new Date(createDefectDto.defectActualDate)
-          : null,
-        targetCloseDate: createDefectDto.targetCloseDate
-          ? new Date(createDefectDto.targetCloseDate)
-          : null,
-        actualCloseDate: createDefectDto.actualCloseDate
-          ? new Date(createDefectDto.actualCloseDate)
-          : null,
-      };
-
       const newDefect = await this.prisma.defect.create({
-        data: defectData,
+        data: {
+          ...createDefectDto,
+          defectNumber,
+          reportedAt: new Date(createDefectDto.reportedAt),
+        },
       });
 
       // Create initial status history
@@ -165,7 +152,7 @@ export class DefectService {
         where: { id: companyId },
       });
       if (!company) {
-        throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       const where: any = {
@@ -413,7 +400,7 @@ export class DefectService {
           where: { id: updateDefectDto.vesselId, companyId },
         });
         if (!vessel) {
-          throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+          throw new HttpException(vesselNotFoundWithId, HttpStatus.NOT_FOUND);
         }
         // Auto-update vesselName if vesselId changes and vesselName not explicitly provided
         if (!updateDefectDto.vesselName) {
@@ -427,42 +414,8 @@ export class DefectService {
           where: { id: updateDefectDto.assignedToId },
         });
         if (!assignedToUser) {
-          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+          throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
         }
-      }
-
-      // Handle string fields
-      if (updateDefectDto.title) {
-        updateData.title = updateDefectDto.title.trim();
-      }
-      if (updateDefectDto.vesselName) {
-        updateData.vesselName = updateDefectDto.vesselName.trim();
-      }
-      if (updateDefectDto.descriptionOfDefect !== undefined) {
-        updateData.descriptionOfDefect =
-          updateDefectDto.descriptionOfDefect?.trim() || null;
-      }
-      if (updateDefectDto.scopeOfRepair !== undefined) {
-        updateData.scopeOfRepair =
-          updateDefectDto.scopeOfRepair?.trim() || null;
-      }
-      if (updateDefectDto.immediateActionTaken !== undefined) {
-        updateData.immediateActionTaken =
-          updateDefectDto.immediateActionTaken?.trim() || null;
-      }
-      if (updateDefectDto.rootCauseAnalysis !== undefined) {
-        updateData.rootCauseAnalysis =
-          updateDefectDto.rootCauseAnalysis?.trim() || null;
-      }
-      if (updateDefectDto.actionToPreventRecurrence !== undefined) {
-        updateData.actionToPreventRecurrence =
-          updateDefectDto.actionToPreventRecurrence?.trim() || null;
-      }
-      if (updateDefectDto.shoreRemarks !== undefined) {
-        updateData.shoreRemarks = updateDefectDto.shoreRemarks?.trim() || null;
-      }
-      if (updateDefectDto.vrnNumber !== undefined) {
-        updateData.vrnNumber = updateDefectDto.vrnNumber?.trim() || null;
       }
 
       // Handle date fields
