@@ -13,6 +13,7 @@ import {
   userUpdatedSuccessfully,
   invalidEmail,
   companyNotFound,
+  companyNotFoundWithId,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -47,13 +48,7 @@ export class UserService {
       });
 
       if (!companyCheck) {
-        throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST);
-      }
-
-      // Validate email format
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(createUserDto.email)) {
-        throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
+        throw new HttpException(companyNotFoundWithId, HttpStatus.BAD_REQUEST);
       }
 
       createUserDto.email = createUserDto.email.toLowerCase().trim();
@@ -136,7 +131,7 @@ export class UserService {
         where: { id: companyId },
       });
       if (!company) {
-        throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       let users;
@@ -301,11 +296,6 @@ export class UserService {
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-      if (updateUserDto.email) {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(updateUserDto.email)) {
-          throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
-        }
         updateUserDto.email = updateUserDto.email.toLowerCase().trim();
         const existingUser = await this.prisma.user.findUnique({
           where: { email: updateUserDto.email },
@@ -313,9 +303,9 @@ export class UserService {
         if (existingUser && existingUser.id !== id) {
           throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
         }
-      }
+
       if (updateUserDto.password) {
-        updateUserDto.password = await bcrypt.hash(updateUserDto.password, 10);
+        throw new HttpException("Password can't update", HttpStatus.BAD_REQUEST)
       }
       if (updateUserDto.name) {
         updateUserDto.name = updateUserDto.name.trim();
