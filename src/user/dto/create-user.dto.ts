@@ -28,6 +28,7 @@ export class CreateUserDto {
 
     @ApiProperty({ example: 'ACTIVE', description: 'User status (ACTIVE, INACTIVE, SUSPENDED)', required: false })
     @IsString()
+    @IsOptional()
     status?: string;
 
     @ApiProperty({ example: 'fleet Name', description: 'Fleet name of user', required: false })

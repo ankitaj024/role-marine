@@ -35,6 +35,7 @@ export class CreateCompanyDto {
 
     @ApiProperty({ example: 'ACTIVE', description: 'Company status (ACTIVE, INACTIVE, SUSPENDED)', required: false })
     @IsString()
+    @IsOptional()
     status?: CompanyStatus;
 }
 

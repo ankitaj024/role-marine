@@ -21,10 +21,10 @@ export class CreateVesselDto {
   @IsNotEmpty()
   vesselName: string;
 
-  @ApiProperty({ example: 'IMO1234567', description: 'Vessel IMO number' })
+  @ApiProperty({ example: 98786674, description: 'Vessel IMO number' })
   @IsString()
   @IsNotEmpty()
-  imoNumber: string;
+  imoNumber: number;
 
   @ApiProperty({
     example: 'Bulk Carrier',
@@ -187,4 +187,6 @@ export class CreateVesselDto {
   @IsBoolean()
   @IsOptional()
   isAssigned: boolean = false;
+
+  // add two new fields   
 }

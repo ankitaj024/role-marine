@@ -28,6 +28,7 @@ import {
   passwordUpdateSuccess,
   pleaseProvideValidId,
   pleaseProvideValidToken,
+  otpExpired,
 } from '../utils/constant';
 import { response, errorResponse } from '../utils/common';
 import { Response } from 'express';
@@ -40,7 +41,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private emailService: EmailService,
-  ) {}
+  ) { }
 
   // ==========================================
   // SUPER ADMIN LOGIN WITH HTTP ONLY COOKIE
@@ -63,7 +64,7 @@ export class AuthService {
       });
 
       if (!user) {
-        throw new UnauthorizedException(invalidCredentials);
+        throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
 
       const isPasswordValid = await argon2.verify(
@@ -71,7 +72,7 @@ export class AuthService {
         createAuthSuperAdminDto.password,
       );
       if (!isPasswordValid) {
-        throw new UnauthorizedException(invalidCredentials);
+        throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
 
       const payload = {
@@ -101,18 +102,12 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
-
-      return res
-        .status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .json(
-          errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError),
-        );
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
-
   // ==========================================
   // USER LOGIN WITH HTTP ONLY COOKIE
   // ==========================================
@@ -126,11 +121,11 @@ export class AuthService {
 
       const user = await this.prisma.user.findUnique({
         where: { email: createAuthDto.email },
-        include: { role: true, company:true },
+        include: { role: true, company: true },
       });
 
       if (!user || user.isDeleted === true) {
-        throw new UnauthorizedException(invalidCredentials);
+        throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
 
       if (user.status === 'INACTIVE') {
@@ -142,7 +137,7 @@ export class AuthService {
         createAuthDto.password,
       );
       if (!isPasswordValid) {
-        throw new UnauthorizedException(invalidCredentials);
+        throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
 
       const payload = {
@@ -171,15 +166,10 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      if (error instanceof UnauthorizedException) {
-        throw error;
-      }
-
-      return res
-        .status(HttpStatus.INTERNAL_SERVER_ERROR)
-        .json(
-          errorResponse(HttpStatus.INTERNAL_SERVER_ERROR, internalServerError),
-        );
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -238,8 +228,8 @@ export class AuthService {
       return response(HttpStatus.OK, otpSent, {});
     } catch (error) {
       return errorResponse(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        internalServerError,
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
       );
     }
   }
@@ -258,17 +248,17 @@ export class AuthService {
       });
 
       if (!user) {
-        return errorResponse(HttpStatus.BAD_REQUEST, userNotFound);
+        throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
 
       if (!user.otp || user.otp !== otp) {
-        return errorResponse(HttpStatus.BAD_REQUEST, otpInvalid);
+        throw new HttpException(otpInvalid, HttpStatus.BAD_REQUEST);
       }
 
       if (!user.otpExpiry || new Date() > user.otpExpiry) {
         return errorResponse(
           HttpStatus.BAD_REQUEST,
-          'OTP has expired. Please request a new one.',
+          otpExpired,
         );
       }
 
@@ -286,8 +276,8 @@ export class AuthService {
       return response(HttpStatus.OK, passwordResetSuccess, {});
     } catch (error) {
       return errorResponse(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        internalServerError,
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
       );
     }
   }
@@ -298,12 +288,6 @@ export class AuthService {
       if (!password || !confirmPassword) {
         throw new HttpException(
           pleaseProvideRequireFields,
-          HttpStatus.BAD_REQUEST,
-        );
-      }
-      if (password !== confirmPassword) {
-        throw new HttpException(
-          passwordResetPasswordNotMatch,
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -330,8 +314,8 @@ export class AuthService {
       });
     } catch (error) {
       return errorResponse(
-        HttpStatus.INTERNAL_SERVER_ERROR,
-        internalServerError,
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
       );
     }
   }

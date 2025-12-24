@@ -4,7 +4,6 @@ import { UpdateRoleDto } from './dto/update-role.dto';
 import { internalServerError, pleaseProvideRequireFields, pleaseProvideValidId, roleAlreadyExists, roleCreatedSuccessfully, roleDeletedSuccessfully, rolefoundSuccessfully, roleNotFound, roleUpdatedSuccessfully } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-
 @Injectable()
 export class RoleService {
   constructor(private readonly prisma: PrismaService) { }
