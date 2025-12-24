@@ -45,8 +45,8 @@ export class AuthController {
   @Post('user-login')
   @ApiOperation({ summary: 'User login' })
   @ApiBody({ type: CreateAuthUserDto })
-  async userLogin(@Body() dto: CreateAuthUserDto, @Res() res: Response) {
-    return this.authService.userLogin(dto, res);
+  async userLogin(@Body() createAuthDto: CreateAuthUserDto, @Res() res: Response) {
+    return this.authService.userLogin(createAuthDto, res);
   }
 
   @Post('forgot-password')

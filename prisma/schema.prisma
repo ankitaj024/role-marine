@@ -186,11 +186,23 @@ model company {
   status      CompanyStatus @default(ACTIVE)
   createdAt   DateTime      @default(now())
   updatedAt   DateTime      @updatedAt
-  isDeleted   Boolean?       @default(false)
+  isDeleted   Boolean?      @default(false)
 
-  users   user[]
-  vessels vessel[]
-  defects defect[]
+  users      user[]
+  vessels    vessel[]
+  defects    defect[]
+  charterers charterer[]
+}
+
+// Charterer
+model charterer {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company company @relation(fields: [companyId], references: [id])
 }
 
 // User
@@ -204,8 +216,8 @@ model user {
   otp       String?
   otpExpiry DateTime?
   status    UserStatus @default(ACTIVE)
-  isDeleted Boolean?    @default(false)
-  fleetName  String?
+  isDeleted Boolean?   @default(false)
+  fleetName String?
   createdAt DateTime   @default(now())
   updatedAt DateTime   @updatedAt
 
@@ -233,7 +245,7 @@ model vessel {
   id                          String       @id @default(uuid())
   companyId                   String
   vesselName                  String
-  imoNumber                   String
+  imoNumber                   BigInt
   vesselType                  String?
   vesselCatagory              String?
   vesselFlag                  String?
@@ -246,8 +258,8 @@ model vessel {
   netRegisterTonnage          Int?
   deadWeight                  Int?
   lengthOverall               Float?
-  lengthBetweenPerpendiculars Float?
-  depthMoulded                Float?
+  lengthBetweenPerpendiculars Float? 
+  depthMoulded                Float? 
   breadthMoulded              Float?
   summerDraft                 Float?
   attachmentKey               String?
@@ -439,3 +451,4 @@ model defectStatusHistory {
   defect defect @relation(fields: [defectId], references: [id])
   user   user   @relation(fields: [changedBy], references: [id])
 }
+

@@ -29,13 +29,6 @@ export class CompanyService {
       if (!createCompanyDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
       }
-
-      // Validate email
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-      if (!emailRegex.test(createCompanyDto.email)) {
-        throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
-      }
-
       createCompanyDto.email = createCompanyDto.email.toLowerCase().trim();
       createCompanyDto.name = createCompanyDto.name.trim();
 
@@ -51,7 +44,6 @@ export class CompanyService {
       const newCompany = await this.prisma.company.create({
         data: {
           ...createCompanyDto,
-          status: createCompanyDto.status || CompanyStatus.ACTIVE,
         },
       });
 
@@ -70,14 +62,15 @@ export class CompanyService {
         skip: (page - 1) * limit,
         take: limit,
         where: {
-          name: { contains: search, mode: 'insensitive' },
-          email: { contains: search, mode: 'insensitive' },
+          OR: [
+            { name: { contains: search, mode: 'insensitive' } },
+            { email: { contains: search, mode: 'insensitive' } },
+          ],
         },
         orderBy: {
           createdAt: 'desc',
         },
       });
-
       return response(HttpStatus.OK, companyfoundSuccessfully, companies);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
@@ -140,11 +133,6 @@ export class CompanyService {
 
       // Email validation and uniqueness
       if (updateCompanyDto.email) {
-        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-        if (!emailRegex.test(updateCompanyDto.email)) {
-          throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
-        }
-
         updateCompanyDto.email = updateCompanyDto.email.toLowerCase().trim();
 
         const existingCompany = await this.prisma.company.findUnique({
@@ -186,7 +174,7 @@ export class CompanyService {
         throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      const softDeletedCompany = await this.prisma.company.delete({ where: { id }});
+      const softDeletedCompany = await this.prisma.company.delete({ where: { id } });
 
       return response(HttpStatus.OK, companyDeletedSuccessfully, softDeletedCompany);
     } catch (error) {

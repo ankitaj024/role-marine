@@ -39,7 +39,7 @@ export class UploadController {
     name: 'type',
     required: true,
     type: String,
-    example: 'USER_PROFILE | CHEF_MENU | DOCUMENT',
+    example: 'USER|| VESSEL || DEFECT ',
     description: 'Upload category / usage type',
   })
   @ApiQuery({
@@ -47,7 +47,7 @@ export class UploadController {
     required: true,
     type: String,
     example: '550e8400-e29b-41d4-a716-446655440000',
-    description: 'Related entity ID (userId, chefId, orderId, etc.)',
+    description: 'Related entity ID (userId, vesselId, defectId, etc.)',
   })
   @ApiBody({
     schema: {
@@ -101,4 +101,36 @@ export class UploadController {
   ) {
     return this.uploadService.uploadFile(file, type, id);
   }
+
+  @Post('common')
+@UseInterceptors(FileInterceptor('file'))
+@ApiOperation({
+  summary: 'Upload a common file',
+  description:
+    'Uploads a file to DigitalOcean Spaces under a common folder without type or ID.',
+})
+@ApiConsumes('multipart/form-data')
+@ApiBody({
+  schema: {
+    type: 'object',
+    required: ['file'],
+    properties: {
+      file: {
+        type: 'string',
+        format: 'binary',
+        description: 'File to upload',
+      },
+    },
+  },
+})
+@ApiResponse({
+  status: 200,
+  description: 'File uploaded successfully',
+})
+async uploadCommon(
+  @UploadedFile() file: Express.Multer.File,
+) {
+  return this.uploadService.uploadCommonFile(file);
+}
+
 }
