@@ -258,7 +258,7 @@ export class DefectService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const where: Prisma.defectWhereInput = {
+      const where: Prisma.DefectWhereInput = {
         id,
         companyId,
       };
