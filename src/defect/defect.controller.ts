@@ -10,6 +10,8 @@ import {
   UseGuards,
   Request,
   ParseUUIDPipe,
+  ParseIntPipe,
+  DefaultValuePipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -109,10 +111,10 @@ export class DefectController {
   })
   findAll(
     @Request() req: any,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('companyId') companyId?: string,
     @Query('vesselId') vesselId?: string,
-    @Query('page') page: number = 1,
-    @Query('limit') limit: number = 10,
     @Query('search') search: string = '',
     @Query('status') status?: DefectStatus,
     @Query('severity') severity?: DefectSeverity,
