@@ -12,6 +12,8 @@ import {
   UploadedFile,
   ParseUUIDPipe,
   Request,
+  ParseIntPipe,
+  DefaultValuePipe,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -123,12 +125,13 @@ export class VesselController {
   })
   findAll(
     @Query('companyId') companyId: string,
-    @Query('page') page: number = 1,
-    @Query('limit') limit: number = 10,
-    @Query('search') search: string = '',
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search') search = '',
   ) {
     return this.vesselService.findAll(companyId, page, limit, search);
   }
+  
 
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID and company' })
