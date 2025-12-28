@@ -188,5 +188,14 @@ export class CreateVesselDto {
   @IsOptional()
   isAssigned: boolean = false;
 
+  @ApiProperty({
+    example: 'FLEET_A',
+    description: 'Fleet number',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  fleet?: string;
+
   // add two new fields   
 }
