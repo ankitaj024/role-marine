@@ -25,7 +25,7 @@ import { fileURLToPath } from 'url';
 
 @Injectable()
 export class DefectService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   // Generate unique defect number
   private async generateDefectNumber(): Promise<string> {
@@ -161,7 +161,6 @@ export class DefectService {
           { defectNumber: { contains: search, mode: 'insensitive' } },
           { title: { contains: search, mode: 'insensitive' } },
           { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
-          { equipmentTag: { contains: search, mode: 'insensitive' } },
           { equipmentPriority: { contains: search, mode: 'insensitive' } },
           { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
           { vesselName: { contains: search, mode: 'insensitive' } },
@@ -252,15 +251,11 @@ export class DefectService {
   // ----------------------------------------------
   // GET DEFECT BY ID
   // ----------------------------------------------
-  async findOne(id: string, companyId: string, role?: string) {
+  async findOne(id: string, role?: string) {
     try {
-      if (!id || !companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
 
       const where: Prisma.defectWhereInput = {
         id,
-        companyId,
       };
 
       // Non-super-admins should not see deleted records
@@ -395,17 +390,9 @@ export class DefectService {
       const updateData: any = { ...updateDefectDto };
 
       // Check vessel exists if vesselId is being updated and update vesselName
-      if (updateDefectDto.vesselId) {
-        const vessel = await this.prisma.vessel.findFirst({
-          where: { id: updateDefectDto.vesselId, companyId },
-        });
-        if (!vessel) {
-          throw new HttpException(vesselNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
-        // Auto-update vesselName if vesselId changes and vesselName not explicitly provided
-        if (!updateDefectDto.vesselName) {
-          updateData.vesselName = vessel.vesselName;
-        }
+      // Auto-update vesselName if vesselId changes and vesselName not explicitly provided
+      if (!updateDefectDto.vesselName) {
+        updateData.vesselName = defect.vesselName;
       }
 
       // Check assignedTo user exists if being updated
@@ -439,7 +426,6 @@ export class DefectService {
       }
 
       // Remove fields that shouldn't be changed
-      delete updateData.companyId;
       delete updateData.defectNumber; // Defect number should never change
 
       // Track status change for history
