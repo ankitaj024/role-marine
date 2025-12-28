@@ -258,10 +258,11 @@ model vessel {
   netRegisterTonnage          Int?
   deadWeight                  Int?
   lengthOverall               Float?
-  lengthBetweenPerpendiculars Float? 
-  depthMoulded                Float? 
+  lengthBetweenPerpendiculars Float?
+  depthMoulded                Float?
   breadthMoulded              Float?
   summerDraft                 Float?
+  fleet                       String?
   attachmentKey               String?
   isDeleted                   Boolean?     @default(false)
   isAssigned                  Boolean?     @default(false)
@@ -451,4 +452,3 @@ model defectStatusHistory {
   defect defect @relation(fields: [defectId], references: [id])
   user   user   @relation(fields: [changedBy], references: [id])
 }
-
