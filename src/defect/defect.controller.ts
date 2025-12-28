@@ -138,27 +138,16 @@ export class DefectController {
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Get(':id')
-  @ApiOperation({ summary: 'Get defect by ID and company' })
+  @ApiOperation({ summary: 'Get defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: false,
-    type: String,
-    description: 'Company ID to check defect belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Defect found successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any,
   ) {
     const role = req.user.role;
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
-    return this.defectService.findOne(id, companyId, role);
+    return this.defectService.findOne(id, role);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
