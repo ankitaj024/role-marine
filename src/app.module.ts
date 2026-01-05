@@ -1,6 +1,8 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
+import { APP_FILTER } from '@nestjs/core';
+import { SentryFilter } from './common/filters/sentry.filter';
 import { PrismaService } from './prisma/prisma.service';
 import { AuthModule } from './auth/auth.module';
 import { RoleModule } from './role/role.module';
@@ -17,6 +19,7 @@ import { UploadModule } from './upload/upload.module';
 import { ChartererModule } from './charterer/charterer.module';
 
 
+import { TagsModule } from './tags/tags.module';
 
 @Module({
   imports: [
@@ -39,20 +42,27 @@ import { ChartererModule } from './charterer/charterer.module';
           secureProtocol: 'TLSv1_method',
         },
       }),
-    }), 
-    AuthModule, 
-    RoleModule, 
-    UserModule, 
-    SuperAdminModule, 
-    CompanyModule, 
-    VesselModule, 
-    DefectModule, 
-    DefectCommentModule, 
+    }),
+    AuthModule,
+    RoleModule,
+    UserModule,
+    SuperAdminModule,
+    CompanyModule,
+    VesselModule,
+    DefectModule,
+    DefectCommentModule,
     DefectAttachmentModule,
     UploadModule,
-    ChartererModule
+    ChartererModule,
+    TagsModule
   ],
   controllers: [AppController],
-  providers: [AppService],
+  providers: [
+    AppService,
+    {
+      provide: APP_FILTER,
+      useClass: SentryFilter,
+    },
+  ],
 })
 export class AppModule { }

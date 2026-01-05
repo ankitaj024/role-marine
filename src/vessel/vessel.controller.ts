@@ -40,7 +40,7 @@ import { errorResponse } from 'src/utils/common';
 @Roles('SUPER-ADMIN', 'system administrator')
 @Controller('vessel')
 export class VesselController {
-  constructor(private readonly vesselService: VesselService) {}
+  constructor(private readonly vesselService: VesselService) { }
   @Post()
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })
@@ -124,14 +124,14 @@ export class VesselController {
     description: 'List of vessels retrieved successfully',
   })
   findAll(
-    @Query('companyId') companyId: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search = '',
   ) {
     return this.vesselService.findAll(companyId, page, limit, search);
   }
-  
+
 
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID and company' })
