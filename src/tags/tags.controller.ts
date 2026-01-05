@@ -5,11 +5,13 @@ import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from 'src/auth/decorator/roles.decorator';
 // import { Roles } from '../auth/decorator/roles.decorator'; // Not restricting roles for now, or maybe only logged in users.
 
 @ApiTags('Tags')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
+@Roles('SUPER-ADMIN', 'system administrator')
 @Controller('tags')
 export class TagsController {
     constructor(private readonly tagsService: TagsService) { }
