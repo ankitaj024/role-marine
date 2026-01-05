@@ -147,46 +147,7 @@ export class DefectService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      // Check company exists
-      const company = await this.prisma.company.findUnique({
-        where: { id: companyId },
-      });
-      if (!company) {
-        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-      }
-
-      const where: any = {
-        companyId,
-        OR: [
-          { defectNumber: { contains: search, mode: 'insensitive' } },
-          { title: { contains: search, mode: 'insensitive' } },
-          { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
-          { equipmentPriority: { contains: search, mode: 'insensitive' } },
-          { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
-          { vesselName: { contains: search, mode: 'insensitive' } },
-          { reportedByName: { contains: search, mode: 'insensitive' } },
-          { clientName: { contains: search, mode: 'insensitive' } },
-          { superintendentName: { contains: search, mode: 'insensitive' } },
-          { masterName: { contains: search, mode: 'insensitive' } },
-          { chiefEngineerName: { contains: search, mode: 'insensitive' } },
-        ],
-      };
-
-      if (role !== 'SUPER-ADMIN') {
-        where.isDeleted = false;
-      }
-
-      if (vesselId) {
-        where.vesselId = vesselId;
-      }
-
-      if (status) {
-        where.status = status;
-      }
-
-      if (severity) {
-        where.severity = severity;
-      }
+      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
 
       const defects = await this.prisma.defect.findMany({
         skip: (page - 1) * limit,
@@ -246,6 +207,153 @@ export class DefectService {
         error.message || internalServerError,
       );
     }
+  }
+
+  // Helper to build where clause
+  private buildWhereClause(
+    companyId: string,
+    vesselId?: string,
+    search: string = '',
+    status?: DefectStatus,
+    severity?: DefectSeverity,
+    role?: string
+  ): any {
+    const where: any = {
+      companyId,
+      OR: [
+        { defectNumber: { contains: search, mode: 'insensitive' } },
+        { title: { contains: search, mode: 'insensitive' } },
+        { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
+        { equipmentPriority: { contains: search, mode: 'insensitive' } },
+        { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
+        { vesselName: { contains: search, mode: 'insensitive' } },
+        { reportedByName: { contains: search, mode: 'insensitive' } },
+        { clientName: { contains: search, mode: 'insensitive' } },
+        { superintendentName: { contains: search, mode: 'insensitive' } },
+        { masterName: { contains: search, mode: 'insensitive' } },
+        { chiefEngineerName: { contains: search, mode: 'insensitive' } },
+      ],
+    };
+
+    if (role !== 'SUPER-ADMIN') {
+      where.isDeleted = false;
+    }
+
+    if (vesselId) {
+      where.vesselId = vesselId;
+    }
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (severity) {
+      where.severity = severity;
+    }
+
+    return where;
+  }
+
+  // ----------------------------------------------
+  // EXPORT DEFECTS
+  // ----------------------------------------------
+  async export(
+    companyId: string,
+    vesselId?: string,
+    search: string = '',
+    status?: DefectStatus,
+    severity?: DefectSeverity,
+    role?: string,
+  ) {
+    try {
+      if (!companyId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+
+      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
+
+      const defects = await this.prisma.defect.findMany({
+        where,
+        include: {
+          vessel: true,
+          createdBy: true,
+          assignedTo: true,
+          company: true
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+
+      // Headers
+      const headers = [
+        'Defect Number',
+        'Title',
+        'Status',
+        'Priority/Severity',
+        'Vessel Name',
+        'Vessel IMO',
+        'Reported By',
+        'Reported At',
+        'Equipment Category',
+        'Equipment Subcategory',
+        'Description',
+        'Created By',
+        'Assigned To',
+        'Created At'
+      ];
+
+      // Rows
+      const rows = defects.map(defect => [
+        this.escapeCsv(defect.defectNumber),
+        this.escapeCsv(defect.title),
+        this.escapeCsv(defect.status),
+        this.escapeCsv(defect.severity),
+        this.escapeCsv(defect.vesselName || defect.vessel?.vesselName),
+        this.escapeCsv(defect.vessel?.imoNumber ? defect.vessel.imoNumber.toString() : ''),
+        this.escapeCsv(defect.reportedByName),
+        this.escapeCsv(defect.reportedAt ? new Date(defect.reportedAt).toISOString() : ''),
+        this.escapeCsv(defect.equipmentCategory),
+        this.escapeCsv(defect.equipmentSubcatagory),
+        this.escapeCsv(defect.descriptionOfDefect),
+        this.escapeCsv(defect.createdBy?.name || defect.createdById),
+        this.escapeCsv(defect.assignedTo?.name || ''),
+        this.escapeCsv(defect.createdAt ? new Date(defect.createdAt).toISOString() : '')
+      ]);
+
+      // Combine
+      const csvContent = [
+        headers.join(','),
+        ...rows.map(row => row.join(','))
+      ].join('\\n');
+
+      return csvContent;
+    } catch (error) {
+      // Since this returns a string/stream usually, we might want to throw or return error differently
+      // But for now let's re-throw so controller handles it or return standard error if we want consistency?
+      // Controller expects string or standard response object? The plan said "Return the CSV string".
+      // If error, we should throw so controller can catch and send JSON error.
+      throw error;
+    }
+  }
+
+  private escapeCsv(field: any): string {
+    if (field === null || field === undefined) {
+      return '';
+    }
+    const stringField = String(field);
+    if (stringField.includes(',') || stringField.includes('"') || stringField.includes('\\n') || stringField.includes('\\r')) {
+      return `"\${stringField.replace(/"/g, '""')}"`;
+    }
+    return stringField;
   }
 
   // ----------------------------------------------

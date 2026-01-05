@@ -19,6 +19,7 @@ import { UploadModule } from './upload/upload.module';
 import { ChartererModule } from './charterer/charterer.module';
 
 
+import { TagsModule } from './tags/tags.module';
 
 @Module({
   imports: [
@@ -52,7 +53,8 @@ import { ChartererModule } from './charterer/charterer.module';
     DefectCommentModule,
     DefectAttachmentModule,
     UploadModule,
-    ChartererModule
+    ChartererModule,
+    TagsModule
   ],
   controllers: [AppController],
   providers: [

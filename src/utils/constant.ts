@@ -86,3 +86,11 @@ export const chartererUpdatedSuccessfully = "Charterer updated successfully";
 export const chartererDeletedSuccessfully = "Charterer deleted successfully";
 export const chartererCreatedSuccessfully = "Charterer created successfully";
 export const chartererfoundSuccessfully = "Charterer found successfully";
+
+//tags
+export const tagAlreadyExists = "Tag already exists";
+export const tagNotFound = "Tag not found";
+export const tagUpdatedSuccessfully = "Tag updated successfully";
+export const tagDeletedSuccessfully = "Tag deleted successfully";
+export const tagCreatedSuccessfully = "Tag created successfully";
+export const tagFoundSuccessfully = "Tag found successfully";
