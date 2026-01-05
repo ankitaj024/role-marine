@@ -12,6 +12,7 @@ import {
   ParseUUIDPipe,
   ParseIntPipe,
   DefaultValuePipe,
+  Header,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -35,7 +36,7 @@ import { DefectStatus, DefectSeverity } from '@prisma/client';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('defect')
 export class DefectController {
-  constructor(private readonly defectService: DefectService) {}
+  constructor(private readonly defectService: DefectService) { }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Post()
@@ -208,5 +209,63 @@ export class DefectController {
       companyId = req.user.companyId;
     }
     return this.defectService.delete(id, companyId, role);
+  }
+
+  @Roles('SUPER-ADMIN', 'system administrator', 'user')
+  @Get('export/csv')
+  @ApiOperation({ summary: 'Export defects to CSV' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Company ID to filter defects by',
+  })
+  @ApiQuery({
+    name: 'vesselId',
+    required: false,
+    type: String,
+    description: 'Vessel ID to filter defects by',
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: DefectStatus,
+    description: 'Filter by defect status',
+  })
+  @ApiQuery({
+    name: 'severity',
+    required: false,
+    enum: DefectSeverity,
+    description: 'Filter by defect severity',
+  })
+  @Header('Content-Type', 'text/csv')
+  @Header('Content-Disposition', 'attachment; filename="defects.csv"')
+  export(
+    @Request() req: any,
+    @Query('companyId') companyId?: string,
+    @Query('vesselId') vesselId?: string,
+    @Query('search') search: string = '',
+    @Query('status') status?: DefectStatus,
+    @Query('severity') severity?: DefectSeverity,
+  ) {
+    const role = req.user.role;
+    // Use companyId from authenticated user if not provided
+    if (!companyId && req.user?.companyId) {
+      companyId = req.user.companyId;
+    }
+    return this.defectService.export(
+      companyId || '',
+      vesselId,
+      search,
+      status,
+      severity,
+      role,
+    );
   }
 }
