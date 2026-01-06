@@ -299,7 +299,7 @@ model defect {
 
   equipmentSubcatagory String?
 
-  equipmentTag String[]
+  equipmentTags String[]
 
   equipmentPriority String?
 
