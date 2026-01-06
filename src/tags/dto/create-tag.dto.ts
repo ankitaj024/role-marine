@@ -7,6 +7,11 @@ export class CreateTagDto {
     @IsNotEmpty()
     title: string;
 
+    @ApiProperty({ example: '#FF0000', description: 'Tag color (hex)', required: false })
+    @IsString()
+    @IsOptional()
+    color?: string;
+
     @ApiProperty({ example: 'uuid-of-company', description: 'Company ID', required: false })
     @IsUUID()
     @IsOptional()

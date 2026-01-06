@@ -136,6 +136,7 @@ enum DefectCategory {
 enum ShoreAssistRequired {
   NO_ASSISTANCE
   YES_TECHNICAL_SUPPORT
+  STANDBY_TECHNICAL_SUPPORT
 }
 
 // Spares Availability On Board
@@ -298,7 +299,7 @@ model defect {
 
   equipmentSubcatagory String?
 
-  equipmentTag String[]
+  equipmentTags String[]
 
   equipmentPriority String?
 
@@ -461,6 +462,7 @@ model defectStatusHistory {
 model tag {
   id        String   @id @default(uuid())
   title     String
+  color     String?
   companyId String
   isDeleted Boolean? @default(false)
   createdAt DateTime @default(now())
