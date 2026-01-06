@@ -53,6 +53,7 @@ export class TagsService {
             const newTag = await this.prisma.tag.create({
                 data: {
                     title: createTagDto.title,
+                    color: createTagDto.color,
                     companyId: companyId,
                 },
             });
@@ -68,7 +69,7 @@ export class TagsService {
     // ----------------------------------------------
     async findAllTags(page: number, limit: number, search: string, companyId: string) {
         try {
-            
+
             const whereCondition: any = {
                 isDeleted: false
             };

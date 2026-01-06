@@ -53,7 +53,7 @@ export class CreateDefectDto {
   @IsArray()
   @IsString({ each: true })
   @IsOptional()
-  equipmentTag?: string[];
+  equipmentTags?: string[];
 
   @ApiProperty({ example: 'HIGH', description: 'Equipment priority', required: false })
   @IsString()
