@@ -12,6 +12,7 @@ import {
     tagFoundSuccessfully,
     tagNotFound,
     tagUpdatedSuccessfully,
+    tagColorAlreadyExists,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -40,14 +41,14 @@ export class TagsService {
             // Check if tag already exists for this company
             const existingTag = await this.prisma.tag.findFirst({
                 where: {
-                    title: createTagDto.title,
                     companyId: companyId,
+                    color: createTagDto.color,
                     isDeleted: false
                 },
             });
 
             if (existingTag) {
-                throw new HttpException(tagAlreadyExists, HttpStatus.BAD_REQUEST);
+                throw new HttpException(tagColorAlreadyExists, HttpStatus.BAD_REQUEST);
             }
 
             const newTag = await this.prisma.tag.create({
