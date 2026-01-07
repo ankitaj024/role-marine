@@ -94,3 +94,4 @@ export const tagUpdatedSuccessfully = "Tag updated successfully";
 export const tagDeletedSuccessfully = "Tag deleted successfully";
 export const tagCreatedSuccessfully = "Tag created successfully";
 export const tagFoundSuccessfully = "Tag found successfully";
+export const tagColorAlreadyExists = "Tag color already exists for this company";
