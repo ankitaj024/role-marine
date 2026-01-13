@@ -13,6 +13,8 @@ import {
   ParseIntPipe,
   DefaultValuePipe,
   Header,
+  UploadedFile,
+  UseInterceptors,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -22,6 +24,7 @@ import {
   ApiParam,
   ApiQuery,
   ApiBody,
+  ApiConsumes,
 } from '@nestjs/swagger';
 import { DefectService } from './defect.service';
 import { CreateDefectDto } from './dto/create-defect.dto';
@@ -30,6 +33,10 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { DefectStatus, DefectSeverity } from '@prisma/client';
+
+import { FileInterceptor } from '@nestjs/platform-express';
+import { errorResponse } from 'src/utils/common';
+import { ImportDefectDto } from './dto/import-defect.dto';
 
 @ApiTags('Defects')
 @ApiBearerAuth('JWT-auth')
@@ -54,6 +61,25 @@ export class DefectController {
       createDefectDto.companyId = req.user.companyId;
     }
     return this.defectService.create(createDefectDto);
+  }
+
+  @Post('upload-csv')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({ summary: 'Upload CSV to bulk create defects' })
+  @ApiBody({ type: ImportDefectDto })
+  @ApiResponse({ status: 201, description: 'Defects created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  async uploadCsv(
+    @UploadedFile() file: any,
+    @Body() importDefectDto: ImportDefectDto,
+    @Request() req: any,
+  ) {
+    if (!file || !['text/csv', 'application/vnd.ms-excel'].includes(file.mimetype)) {
+      return errorResponse(400, 'Only CSV files are accepted');
+    }
+    // Use authenticated user ID
+    return this.defectService.createFromCsv(file, importDefectDto.companyId, importDefectDto.vesselId);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
