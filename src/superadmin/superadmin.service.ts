@@ -1,17 +1,17 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateSuperAdminDto } from './dto/create-superadmin.dto';
 import { UpdateSuperAdminDto } from './dto/update-superadmin.dto';
-import { 
-  internalServerError, 
-  pleaseProvideRequireFields, 
-  pleaseProvideValidId, 
-  superAdminAlreadyExists, 
-  superAdminCreatedSuccessfully, 
-  superAdminDeletedSuccessfully, 
-  superAdminfoundSuccessfully, 
-  superAdminNotFound, 
+import {
+  internalServerError,
+  pleaseProvideRequireFields,
+  pleaseProvideValidId,
+  superAdminAlreadyExists,
+  superAdminCreatedSuccessfully,
+  superAdminDeletedSuccessfully,
+  superAdminfoundSuccessfully,
+  superAdminNotFound,
   superAdminUpdatedSuccessfully,
-  invalidEmail 
+  invalidEmail
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -23,7 +23,7 @@ import * as argon2 from 'argon2';
 @Injectable()
 export class SuperAdminService {
   constructor(private readonly prisma: PrismaService) { }
-  
+
   async create(createSuperAdminDto: CreateSuperAdminDto) {
     try {
       if (!createSuperAdminDto) {
@@ -207,7 +207,7 @@ export class SuperAdminService {
         throw new HttpException(superAdminNotFound, HttpStatus.BAD_REQUEST);
       }
       const deletedSuperAdmin = await this.prisma.admin.delete({ where: { id: id } });
-      
+
       // Remove password from response
       const { password, ...superAdminWithoutPassword } = deletedSuperAdmin;
 

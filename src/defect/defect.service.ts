@@ -22,6 +22,10 @@ import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { DefectStatus, DefectSeverity, Prisma } from '@prisma/client';
 import { fileURLToPath } from 'url';
+import * as csv from 'csv-parser';
+import { Readable } from 'stream';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
 @Injectable()
 export class DefectService {
@@ -127,6 +131,172 @@ export class DefectService {
         error.message || internalServerError,
       );
     }
+  }
+
+  // ----------------------------------------------
+  // CSV IMPORT
+  // ----------------------------------------------
+  async createFromCsv(file: any, companyId: string, vesselId: string) {
+    try {
+      if (!file) {
+        return errorResponse(400, 'Please provide a file');
+      }
+
+      
+      // Validate company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        return errorResponse(400, companyNotFoundWithId);
+      }
+
+      // Validate vessel exists
+      const vessel = await this.prisma.vessel.findFirst({
+        where: { id: vesselId, companyId },
+      });
+      if (!vessel) {
+        return errorResponse(400, vesselNotFoundWithId);
+      }
+
+      const rows = await this.parseCSV(file.buffer);
+      const success = [];
+      const failed = [];
+
+      for (const row of rows) {
+        try {
+          // Map row -> CreateDefectDto
+          const dto = this.mapRowToDto(row);
+          // Set manual fields
+          // Set manual fields
+          dto.companyId = companyId;
+          dto.vesselId = vesselId;
+          // Use CSV provided createdById or fallback to authenticated user
+          dto.createdById = dto.createdById;
+
+          // Set defaults if missing but required?
+          // The DTO has many optional fields, but some are required like reportedAt.
+          // mapRowToDto handles mapping, we will see validating next.
+
+          // Validate DTO
+          const errors = await validate(dto);
+          if (errors.length > 0) {
+            const msg = errors
+              .map((e) => Object.values(e.constraints || {}).join(', '))
+              .join('; ');
+
+            failed.push({ row, reason: msg });
+            continue;
+          }
+
+          // Generate unique defect number
+          const defectNumber = await this.generateDefectNumber();
+
+          // Create defect
+          // Note: using 'as any' to bypass specific type checks if needed, but best to type correctly.
+          const defect = await this.prisma.defect.create({
+            data: {
+              ...dto,
+              defectNumber,
+              reportedAt: new Date(dto.reportedAt),
+              // Optional dates
+              defectActualDate: dto.defectActualDate ? new Date(dto.defectActualDate) : null,
+              targetCloseDate: dto.targetCloseDate ? new Date(dto.targetCloseDate) : null,
+              actualCloseDate: dto.actualCloseDate ? new Date(dto.actualCloseDate) : null,
+            },
+          });
+
+          // Create status history
+          await this.prisma.defectStatusHistory.create({
+            data: {
+              defectId: defect.id,
+              status: defect.status,
+              changedBy: dto.createdById,
+            },
+          });
+
+          success.push(defect);
+        } catch (err) {
+          failed.push({ row, reason: err.message });
+        }
+      }
+
+      return response(201, 'Defects imported successfully (CSV bulk)', {
+        successCount: success.length,
+        failedCount: failed.length,
+        success,
+        failed,
+      });
+
+    } catch (error) {
+      return errorResponse(500, internalServerError);
+    }
+  }
+
+  async parseCSV(buffer: Buffer): Promise<any[]> {
+    return new Promise((resolve, reject) => {
+      const rows = [];
+      const stream = Readable.from(buffer.toString());
+      stream
+        .pipe(csv())
+        .on('data', (data) => rows.push(data))
+        .on('end', () => resolve(rows))
+        .on('error', reject);
+    });
+  }
+
+  mapRowToDto(row: any): CreateDefectDto {
+    const dtoObj: any = {
+      title: row.title,
+      equipmentCategory: row.equipmentCategory,
+      equipmentSubcatagory: row.equipmentSubcatagory,
+      equipmentPriority: row.equipmentPriority,
+      severity: row.severity,
+      reportedByName: row.reportedByName,
+      rank: row.rank,
+      status: row.status || 'OPEN',
+      clientName: row.clientName,
+      superintendentName: row.superintendentName,
+      masterName: row.masterName,
+      chiefEngineerName: row.chiefEngineerName,
+      department: row.department,
+      fleetNumber: row.fleetNumber,
+      defectCategory: row.defectCategory,
+      shoreAssistRequired: row.shoreAssistRequired,
+      sparesAvailableOnboard: row.sparesAvailableOnboard,
+      impactOnOperation: row.impactOnOperation,
+      plannedMaintenance: row.plannedMaintenance,
+      vrnNumber: row.vrnNumber,
+      reportedAt: row.reportedAt,
+      defectActualDate: row.defectActualDate,
+      targetCloseDate: row.targetCloseDate,
+      actualCloseDate: row.actualCloseDate,
+      descriptionOfDefect: row.descriptionOfDefect,
+      scopeOfRepair: row.scopeOfRepair,
+      immediateActionTaken: row.immediateActionTaken,
+      rootCauseAnalysis: row.rootCauseAnalysis,
+      actionToPreventRecurrence: row.actionToPreventRecurrence,
+      shoreRemarks: row.shoreRemarks,
+      assignedToId: row.assignedToId,
+      createdById: row.createdById,
+    };
+
+    // Handle Arrays (equipmentTags)
+    if (typeof row.equipmentTags === 'string' && row.equipmentTags.trim() !== '') {
+      dtoObj.equipmentTags = row.equipmentTags.split(';').map((t: string) => t.trim()).filter(Boolean);
+    } else {
+      delete dtoObj.equipmentTags;
+    }
+
+    // Clean empty strings (Critical Fix)
+    Object.keys(dtoObj).forEach((key) => {
+      if (dtoObj[key] === '' || dtoObj[key] === null || dtoObj[key] === undefined) {
+        delete dtoObj[key];
+      }
+    });
+
+    // Transform to DTO class
+    return plainToInstance(CreateDefectDto, dtoObj);
   }
 
   // ----------------------------------------------
