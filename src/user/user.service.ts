@@ -158,9 +158,9 @@ export class UserService {
           },
           include: {
             role: true,
-            company:{
-              select:{
-                name:true
+            company: {
+              select: {
+                name: true
               }
             }
           },
@@ -216,13 +216,13 @@ export class UserService {
     }
   }
 
-  async findUserByIdAndCompany(id: string, companyId: string, role:string) {
+  async findUserByIdAndCompany(id: string, companyId: string, role: string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       let user;
-      if(role === 'SUPER-ADMIN'){
+      if (role === 'SUPER-ADMIN') {
         user = await this.prisma.user.findFirst({
           where: {
             id,
@@ -233,7 +233,7 @@ export class UserService {
           },
         });
       }
-      else{
+      else {
         user = await this.prisma.user.findFirst({
           where: {
             id,
@@ -241,14 +241,14 @@ export class UserService {
           },
           include: {
             role: true,
-            company:{
-              select:{
-                name:true
+            company: {
+              select: {
+                name: true
               }
             }
           },
         });
-        if(user.isDeleted === true){
+        if (user.isDeleted === true) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
       }
@@ -273,7 +273,7 @@ export class UserService {
     id: string,
     companyId: string,
     updateUserDto: UpdateUserDto,
-    role:string
+    role: string
   ) {
     try {
       if (!id || !companyId) {
@@ -288,21 +288,21 @@ export class UserService {
       const user = await this.prisma.user.findFirst({
         where: { id, companyId },
       });
-      if(role !== 'SUPER-ADMIN'){
-        if (user.isDeleted === true){
+      if (role !== 'SUPER-ADMIN') {
+        if (user.isDeleted === true) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
       }
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-        updateUserDto.email = updateUserDto.email.toLowerCase().trim();
-        const existingUser = await this.prisma.user.findUnique({
-          where: { email: updateUserDto.email },
-        });
-        if (existingUser && existingUser.id !== id) {
-          throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
-        }
+      updateUserDto.email = updateUserDto.email.toLowerCase().trim();
+      const existingUser = await this.prisma.user.findUnique({
+        where: { email: updateUserDto.email },
+      });
+      if (existingUser && existingUser.id !== id) {
+        throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
+      }
 
       if (updateUserDto.password) {
         throw new HttpException("Password can't update", HttpStatus.BAD_REQUEST)
@@ -338,7 +338,7 @@ export class UserService {
     }
   }
 
-  async deleteUserByIdAndCompany(id: string, companyId: string, role?:string) {
+  async deleteUserByIdAndCompany(id: string, companyId: string, role?: string) {
     try {
       if (!id || !companyId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -350,11 +350,11 @@ export class UserService {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
       let deletedUser;
-      if(role === 'SUPER-ADMIN'){
+      if (role === 'SUPER-ADMIN') {
         deletedUser = await this.prisma.user.delete({ where: { id } });
       }
-      else{
-       deletedUser = await this.prisma.user.update({ where: { id }, data: { isDeleted: true } });
+      else {
+        deletedUser = await this.prisma.user.update({ where: { id }, data: { isDeleted: true } });
       }
       const { password, ...userWithoutPassword } = deletedUser;
       return response(
