@@ -206,3 +206,4 @@ export class CreateVesselDto {
   @IsOptional()
   assignedToId?: string;
 }
+
