@@ -95,3 +95,11 @@ export const tagDeletedSuccessfully = "Tag deleted successfully";
 export const tagCreatedSuccessfully = "Tag created successfully";
 export const tagFoundSuccessfully = "Tag found successfully";
 export const tagColorAlreadyExists = "Tag color already exists for this company";
+
+//fleets
+export const fleetAlreadyExists = "Fleet already exists";
+export const fleetNotFound = "Fleet not found";
+export const fleetUpdatedSuccessfully = "Fleet updated successfully";
+export const fleetDeletedSuccessfully = "Fleet deleted successfully";
+export const fleetCreatedSuccessfully = "Fleet created successfully";
+export const fleetFoundSuccessfully = "Fleet found successfully";

@@ -197,5 +197,12 @@ export class CreateVesselDto {
   @IsOptional()
   fleet?: string;
 
-  // add two new fields   
+  @ApiProperty({
+    example: 'uuid-user-id',
+    description: 'Assigned to user ID',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  assignedToId?: string;
 }
