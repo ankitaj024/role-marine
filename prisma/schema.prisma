@@ -30,6 +30,11 @@ enum VesselStatus {
   INACTIVE
 }
 
+enum FleetStatus {
+  ACTIVE
+  INACTIVE
+}
+
 // -------------------------------------------------
 // DEFECT ENUMS (Based on your Excel sheet)
 // -------------------------------------------------
@@ -196,6 +201,7 @@ model company {
   defects    defect[]
   charterers charterer[]
   tags       tag[]
+  fleets     fleet[]
 }
 
 // Charterer
@@ -234,6 +240,7 @@ model user {
   comments    defectComment[]
   attachments defectAttachment[]
   history     defectStatusHistory[]
+  vessels     vessel[]
 }
 
 // Role
@@ -270,6 +277,8 @@ model vessel {
   attachmentKey               String?
   isDeleted                   Boolean?     @default(false)
   isAssigned                  Boolean?     @default(false)
+  assignedToId                String?
+  assignedTo                  user?        @relation(fields: [assignedToId], references: [id])
   status                      VesselStatus @default(ACTIVE)
   createdAt                   DateTime     @default(now())
   updatedAt                   DateTime     @updatedAt
@@ -398,7 +407,7 @@ model defect {
 
   company    company @relation(fields: [companyId], references: [id])
   vessel     vessel  @relation(fields: [vesselId], references: [id])
-  createdBy  user?    @relation("CreatedByUser", fields: [createdById], references: [id])
+  createdBy  user?   @relation("CreatedByUser", fields: [createdById], references: [id])
   assignedTo user?   @relation("AssignedToUser", fields: [assignedToId], references: [id])
 
   comments    defectComment[]
@@ -469,6 +478,22 @@ model tag {
   isDeleted Boolean? @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
+
+  company company @relation(fields: [companyId], references: [id])
+}
+
+// -------------------------------------------------
+// FLEETS
+// -------------------------------------------------
+
+model fleet {
+  id        String      @id @default(uuid())
+  name      String
+  companyId String
+  status    FleetStatus @default(ACTIVE)
+  isDeleted Boolean?    @default(false)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
 
   company company @relation(fields: [companyId], references: [id])
 }

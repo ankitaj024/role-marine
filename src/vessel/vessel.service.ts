@@ -13,6 +13,7 @@ import {
   vesselUpdatedSuccessfully,
   companyNotFound,
   companyNotFoundWithId,
+  userNotFoundWithId,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -40,6 +41,14 @@ export class VesselService {
       });
       if (!company) {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+      if(createVesselDto.assignedToId){
+        const user = await this.prisma.user.findUnique({
+          where: { id: createVesselDto.assignedToId },
+        });
+        if (!user) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
       }
       // Check if vessel exists by IMO
       const existingVessel = await this.prisma.vessel.findFirst({
@@ -223,6 +232,15 @@ export class VesselService {
             { vesselName: { contains: search, mode: 'insensitive' } },],
         },
         orderBy: { createdAt: 'desc' },
+        include: {
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role:true
+            },
+          },
+        }
       });
       return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
     } catch (error) {
@@ -240,6 +258,15 @@ export class VesselService {
       }
       const vessel = await this.prisma.vessel.findFirst({
         where: { id, companyId },
+        include: {
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role:true
+            },
+          },
+        }
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
@@ -273,6 +300,14 @@ export class VesselService {
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+      }
+      if(updateVesselDto.assignedToId){
+        const user = await this.prisma.user.findUnique({
+          where: { id: updateVesselDto.assignedToId },
+        });
+        if (!user) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
       }
       const { companyId: _companyId, ...rest } = updateVesselDto;
       let vesselUpdateData: any = { ...rest };

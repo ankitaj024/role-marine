@@ -20,6 +20,7 @@ import { ChartererModule } from './charterer/charterer.module';
 
 
 import { TagsModule } from './tags/tags.module';
+import { FleetsModule } from './fleets/fleets.module';
 
 @Module({
   imports: [
@@ -54,7 +55,9 @@ import { TagsModule } from './tags/tags.module';
     DefectAttachmentModule,
     UploadModule,
     ChartererModule,
-    TagsModule
+    ChartererModule,
+    TagsModule,
+    FleetsModule
   ],
   controllers: [AppController],
   providers: [
