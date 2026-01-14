@@ -386,7 +386,7 @@ model defect {
   // 32. Attachments handled separately via defectAttachment table (see attachments relation below)
 
   // 33. Created By
-  createdById String
+  createdById String?
 
   // 34. Assigned To
   assignedToId String?
@@ -398,7 +398,7 @@ model defect {
 
   company    company @relation(fields: [companyId], references: [id])
   vessel     vessel  @relation(fields: [vesselId], references: [id])
-  createdBy  user    @relation("CreatedByUser", fields: [createdById], references: [id])
+  createdBy  user?    @relation("CreatedByUser", fields: [createdById], references: [id])
   assignedTo user?   @relation("AssignedToUser", fields: [assignedToId], references: [id])
 
   comments    defectComment[]
