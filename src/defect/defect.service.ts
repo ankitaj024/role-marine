@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateDefectDto } from './dto/create-defect.dto';
+import { CreateDefectCsvRowDto } from './dto/create-defect-csv.dto';
 import { UpdateDefectDto } from './dto/update-defect.dto';
 import {
   internalServerError,
@@ -142,7 +143,7 @@ export class DefectService {
         return errorResponse(400, 'Please provide a file');
       }
 
-      
+
       // Validate company exists
       const company = await this.prisma.company.findUnique({
         where: { id: companyId },
@@ -171,12 +172,7 @@ export class DefectService {
           // Set manual fields
           dto.companyId = companyId;
           dto.vesselId = vesselId;
-          // Use CSV provided createdById or fallback to authenticated user
-          dto.createdById = dto.createdById;
 
-          // Set defaults if missing but required?
-          // The DTO has many optional fields, but some are required like reportedAt.
-          // mapRowToDto handles mapping, we will see validating next.
 
           // Validate DTO
           const errors = await validate(dto);
@@ -207,13 +203,13 @@ export class DefectService {
           });
 
           // Create status history
-          await this.prisma.defectStatusHistory.create({
-            data: {
-              defectId: defect.id,
-              status: defect.status,
-              changedBy: dto.createdById,
-            },
-          });
+          // await this.prisma.defectStatusHistory.create({
+          //   data: {
+          //     defectId: defect.id,
+          //     status: defect.status,
+          //     changedBy: dto.createdById || null,
+          //   },
+          // });
 
           success.push(defect);
         } catch (err) {
@@ -245,7 +241,7 @@ export class DefectService {
     });
   }
 
-  mapRowToDto(row: any): CreateDefectDto {
+  mapRowToDto(row: any): CreateDefectCsvRowDto {
     const dtoObj: any = {
       title: row.title,
       equipmentCategory: row.equipmentCategory,
@@ -277,8 +273,8 @@ export class DefectService {
       rootCauseAnalysis: row.rootCauseAnalysis,
       actionToPreventRecurrence: row.actionToPreventRecurrence,
       shoreRemarks: row.shoreRemarks,
-      assignedToId: row.assignedToId,
-      createdById: row.createdById,
+      assignedToId: row.assignedToId || null,
+      createdById: row.createdById || null,
     };
 
     // Handle Arrays (equipmentTags)
@@ -296,7 +292,7 @@ export class DefectService {
     });
 
     // Transform to DTO class
-    return plainToInstance(CreateDefectDto, dtoObj);
+    return plainToInstance(CreateDefectCsvRowDto, dtoObj);
   }
 
   // ----------------------------------------------
