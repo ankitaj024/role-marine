@@ -360,6 +360,7 @@ export class UserService {
       }
       const { password, ...userWithoutPassword } = updatedUser;
 
+      
       return response(
         HttpStatus.OK,
         userUpdatedSuccessfully,
