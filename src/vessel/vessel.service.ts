@@ -14,6 +14,7 @@ import {
   companyNotFound,
   companyNotFoundWithId,
   userNotFoundWithId,
+  fleetNotFound,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -48,6 +49,15 @@ export class VesselService {
         });
         if (!user) {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      if(createVesselDto.fleetId){
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: createVesselDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
         }
       }
       // Check if vessel exists by IMO
@@ -233,6 +243,7 @@ export class VesselService {
         },
         orderBy: { createdAt: 'desc' },
         include: {
+          fleet: true,
           assignedTo: {
             select: {
               id: true,
@@ -259,6 +270,7 @@ export class VesselService {
       const vessel = await this.prisma.vessel.findFirst({
         where: { id, companyId },
         include: {
+          fleet: true,
           assignedTo: {
             select: {
               id: true,
@@ -307,6 +319,14 @@ export class VesselService {
         });
         if (!user) {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+      if(updateVesselDto.fleetId){
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: updateVesselDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
         }
       }
       const { companyId: _companyId, ...rest } = updateVesselDto;

@@ -193,9 +193,9 @@ export class CreateVesselDto {
     description: 'Fleet number',
     required: false,
   })
-  @IsString()
+  @IsUUID()
   @IsOptional()
-  fleet?: string;
+  fleetId?: string;
 
   @ApiProperty({
     example: 'uuid-user-id',
