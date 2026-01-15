@@ -273,7 +273,8 @@ model vessel {
   depthMoulded                Float?
   breadthMoulded              Float?
   summerDraft                 Float?
-  fleet                       String?
+  fleetId                     String?
+  fleet                       fleet?       @relation(fields: [fleetId], references: [id])
   attachmentKey               String?
   isDeleted                   Boolean?     @default(false)
   isAssigned                  Boolean?     @default(false)
@@ -495,5 +496,6 @@ model fleet {
   createdAt DateTime    @default(now())
   updatedAt DateTime    @updatedAt
 
-  company company @relation(fields: [companyId], references: [id])
+  company company  @relation(fields: [companyId], references: [id])
+  vessels vessel[]
 }
