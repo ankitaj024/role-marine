@@ -102,6 +102,22 @@ export class UserService {
         activationLink,
         companyCheck.name,
       );
+
+      // Assign vessels if provided
+      if (createUserDto.vesselIds && createUserDto.vesselIds.length > 0) {
+        await this.prisma.vessel.updateMany({
+          where: {
+            id: {
+              in: createUserDto.vesselIds,
+            },
+            companyId: createUserDto.companyId, // Ensure vessels belong to the same company
+          },
+          data: {
+            assignedToId: newUser.id,
+            isAssigned: true,
+          },
+        });
+      }
       return response(
         HttpStatus.CREATED,
         userCreatedSuccessfully,
@@ -296,7 +312,8 @@ export class UserService {
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-      updateUserDto.email = updateUserDto.email.toLowerCase().trim();
+      if(updateUserDto.email){
+        updateUserDto.email = updateUserDto.email.toLowerCase().trim();
       const existingUser = await this.prisma.user.findUnique({
         where: { email: updateUserDto.email },
       });
@@ -304,6 +321,8 @@ export class UserService {
         throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
       }
 
+      }
+      
       if (updateUserDto.password) {
         throw new HttpException("Password can't update", HttpStatus.BAD_REQUEST)
       }
@@ -323,6 +342,22 @@ export class UserService {
           role: true,
         },
       });
+
+      // Handle vessel assignment (Append/Overwrite ownership for provided IDs only)
+      if (updateUserDto.vesselIds && updateUserDto.vesselIds.length > 0) {
+        await this.prisma.vessel.updateMany({
+          where: {
+            id: {
+              in: updateUserDto.vesselIds,
+            },
+            companyId: companyId,
+          },
+          data: {
+            assignedToId: id,
+            isAssigned: true,
+          },
+        });
+      }
       const { password, ...userWithoutPassword } = updatedUser;
 
       return response(
