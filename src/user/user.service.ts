@@ -75,10 +75,12 @@ export class UserService {
         parallelism: 1,
       });
 
+      const { vesselIds, ...userData } = createUserDto;
+
       // Create user
       const newUser = await this.prisma.user.create({
         data: {
-          ...createUserDto,
+          ...userData,
           password: hashedPassword,
           status: (createUserDto.status as UserStatus) || UserStatus.ACTIVE,
         },
@@ -312,17 +314,17 @@ export class UserService {
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-      if(updateUserDto.email){
+      if (updateUserDto.email) {
         updateUserDto.email = updateUserDto.email.toLowerCase().trim();
-      const existingUser = await this.prisma.user.findUnique({
-        where: { email: updateUserDto.email },
-      });
-      if (existingUser && existingUser.id !== id) {
-        throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
-      }
+        const existingUser = await this.prisma.user.findUnique({
+          where: { email: updateUserDto.email },
+        });
+        if (existingUser && existingUser.id !== id) {
+          throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
+        }
 
       }
-      
+
       if (updateUserDto.password) {
         throw new HttpException("Password can't update", HttpStatus.BAD_REQUEST)
       }
@@ -360,7 +362,7 @@ export class UserService {
       }
       const { password, ...userWithoutPassword } = updatedUser;
 
-      
+
       return response(
         HttpStatus.OK,
         userUpdatedSuccessfully,
