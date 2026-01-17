@@ -343,7 +343,8 @@ model defect {
   department Department?
 
   // 15. Fleet Number
-  fleetNumber FleetNumber?
+  fleetId String?
+  fleet   fleet?  @relation(fields: [fleetId], references: [id])
 
   // 16. Supdt. Name
   superintendentName String?
@@ -498,4 +499,5 @@ model fleet {
 
   company company  @relation(fields: [companyId], references: [id])
   vessels vessel[]
+  defects defect[]
 }
