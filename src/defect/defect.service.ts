@@ -18,6 +18,7 @@ import {
   vesselNotFoundWithId,
   userNotFoundWithId,
   userNotFoundWithIdAssign,
+  fleetNotFound,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -102,6 +103,16 @@ export class DefectService {
         });
         if (!assignedToUser) {
           throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      // Check fleet exists if provided
+      if (createDefectDto.fleetId) {
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: createDefectDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
         }
       }
 
@@ -256,7 +267,7 @@ export class DefectService {
       masterName: row.masterName,
       chiefEngineerName: row.chiefEngineerName,
       department: row.department,
-      fleetNumber: row.fleetNumber,
+      fleetId: row.fleetId || null,
       defectCategory: row.defectCategory,
       shoreAssistRequired: row.shoreAssistRequired,
       sparesAvailableOnboard: row.sparesAvailableOnboard,
@@ -358,6 +369,12 @@ export class DefectService {
             select: {
               id: true,
               comment: true,
+            },
+          },
+          fleet: {
+            select: {
+              id: true,
+              name: true,
             },
           },
         },
@@ -567,6 +584,12 @@ export class DefectService {
               email: true,
             },
           },
+          fleet: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
           comments: {
             include: {
               author: {
@@ -676,6 +699,16 @@ export class DefectService {
         });
         if (!assignedToUser) {
           throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      // Check fleet exists if being updated
+      if (updateDefectDto.fleetId) {
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: updateDefectDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
         }
       }
 
