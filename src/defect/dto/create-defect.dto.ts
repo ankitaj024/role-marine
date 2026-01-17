@@ -6,7 +6,6 @@ import {
   EquipmentCategory,
   Rank,
   Department,
-  FleetNumber,
   DefectCategory,
   ShoreAssistRequired,
   SparesAvailability,
@@ -105,10 +104,10 @@ export class CreateDefectDto {
   @IsOptional()
   department?: Department;
 
-  @ApiProperty({ example: 'FLEET_A', description: 'Fleet number', enum: FleetNumber, required: false })
-  @IsEnum(FleetNumber)
+  @ApiProperty({ example: 'Fleet ID', description: 'Fleet ID', required: false })
+  @IsString()
   @IsOptional()
-  fleetNumber?: FleetNumber;
+  fleetId?: string;
 
   @ApiProperty({ example: 'TECHNICAL_ISSUE', description: 'Defect category', enum: DefectCategory, required: false })
   @IsEnum(DefectCategory)
