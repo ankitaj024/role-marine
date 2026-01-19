@@ -34,8 +34,10 @@ export class DefectService {
   constructor(private readonly prisma: PrismaService) { }
 
   // Generate unique defect number
-  private async generateDefectNumber(): Promise<string> {
-    const prefix = 'DEF';
+  private async generateDefectNumber(vesselName: string): Promise<string> {
+    const normalizedVesselName = vesselName.replace(/[^a-zA-Z0-9]/g, '');
+    const year = new Date().getFullYear();
+    const prefix = `DFT-${normalizedVesselName}-${year}`;
     const timestamp = Date.now().toString(36).toUpperCase();
     const randomSuffix = Math.random()
       .toString(36)
@@ -50,7 +52,7 @@ export class DefectService {
 
     if (existing) {
       // Retry with new random suffix
-      return this.generateDefectNumber();
+      return this.generateDefectNumber(vesselName);
     }
 
     return defectNumber;
@@ -117,7 +119,7 @@ export class DefectService {
       }
 
       // Generate unique defect number
-      const defectNumber = await this.generateDefectNumber();
+      const defectNumber = await this.generateDefectNumber(vessel.vesselName);
 
       const newDefect = await this.prisma.defect.create({
         data: {
@@ -197,7 +199,7 @@ export class DefectService {
           }
 
           // Generate unique defect number
-          const defectNumber = await this.generateDefectNumber();
+          const defectNumber = await this.generateDefectNumber(vessel.vesselName);
 
           // Create defect
           // Note: using 'as any' to bypass specific type checks if needed, but best to type correctly.
@@ -257,7 +259,6 @@ export class DefectService {
       title: row.title,
       equipmentCategory: row.equipmentCategory,
       equipmentSubcatagory: row.equipmentSubcatagory,
-      equipmentPriority: row.equipmentPriority,
       severity: row.severity,
       reportedByName: row.reportedByName,
       rank: row.rank,
@@ -407,7 +408,6 @@ export class DefectService {
         { defectNumber: { contains: search, mode: 'insensitive' } },
         { title: { contains: search, mode: 'insensitive' } },
         { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
-        { equipmentPriority: { contains: search, mode: 'insensitive' } },
         { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
         { vesselName: { contains: search, mode: 'insensitive' } },
         { reportedByName: { contains: search, mode: 'insensitive' } },
@@ -481,7 +481,7 @@ export class DefectService {
         'Defect Number',
         'Title',
         'Status',
-        'Priority/Severity',
+        'Severity',
         'Vessel Name',
         'Vessel IMO',
         'Reported By',
