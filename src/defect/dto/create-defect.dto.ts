@@ -10,8 +10,9 @@ import {
   ShoreAssistRequired,
   SparesAvailability,
   ImpactOnOperation,
-  PlannedMaintenanceStatus
+  PlannedMaintenanceStatus,
 } from "@prisma/client";
+import { MaxLength } from "class-validator";
 
 export class CreateDefectDto {
   @ApiProperty({ example: 'uuid-company-id', description: 'Company ID' })
@@ -27,6 +28,9 @@ export class CreateDefectDto {
   @ApiProperty({ example: 'Engine Overheating Issue', description: 'Defect title' })
   @IsString()
   @IsNotEmpty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(50)
   title: string;
 
   @ApiProperty({ example: 'Vessel Name', description: 'Vessel name', required: false })
@@ -54,10 +58,7 @@ export class CreateDefectDto {
   @IsOptional()
   equipmentTags?: string[];
 
-  @ApiProperty({ example: 'HIGH', description: 'Equipment priority', required: false })
-  @IsString()
-  @IsOptional()
-  equipmentPriority?: string;
+
 
   @ApiProperty({ example: 'MEDIUM', description: 'Defect severity', enum: DefectSeverity, required: false })
   @IsEnum(DefectSeverity)
