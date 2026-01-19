@@ -7,6 +7,7 @@ import {
   IsUUID,
   IsNumber,
   IsBoolean,
+  MaxLength
 } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
@@ -19,6 +20,9 @@ export class CreateVesselDto {
   @ApiProperty({ example: 'Ocean King', description: 'Vessel name' })
   @IsString()
   @IsNotEmpty()
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(25)
   vesselName: string;
 
   @ApiProperty({ example: 98786674, description: 'Vessel IMO number' })
