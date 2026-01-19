@@ -313,8 +313,6 @@ model defect {
 
   equipmentTags String[]
 
-  equipmentPriority String?
-
   // 6. Severity Level
   severity DefectSeverity @default(MEDIUM)
 

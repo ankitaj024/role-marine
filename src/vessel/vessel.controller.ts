@@ -132,6 +132,56 @@ export class VesselController {
     return this.vesselService.findAll(companyId, page, limit, search);
   }
 
+  @Get('assigned-to/:userId')
+  @ApiOperation({
+    summary: 'Get all vessels assigned to a specific user',
+  })
+  @ApiParam({
+    name: 'userId',
+    required: true,
+    type: String,
+    description: 'User ID to filter vessels by assignment',
+  })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID to filter vessels by',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term (name or imo)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of assigned vessels retrieved successfully',
+  })
+  findAssignedToUser(
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search') search = '',
+  ) {
+    return this.vesselService.findAssignedToUser(userId, companyId, page, limit, search);
+  }
+
 
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID and company' })

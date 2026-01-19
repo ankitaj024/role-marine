@@ -43,7 +43,7 @@ export class VesselService {
       if (!company) {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
-      if(createVesselDto.assignedToId){
+      if (createVesselDto.assignedToId) {
         const user = await this.prisma.user.findUnique({
           where: { id: createVesselDto.assignedToId },
         });
@@ -52,7 +52,7 @@ export class VesselService {
         }
       }
 
-      if(createVesselDto.fleetId){
+      if (createVesselDto.fleetId) {
         const fleet = await this.prisma.fleet.findUnique({
           where: { id: createVesselDto.fleetId },
         });
@@ -248,11 +248,65 @@ export class VesselService {
             select: {
               id: true,
               name: true,
-              role:true
+              role: true
             },
           },
         }
       });
+      return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async findAssignedToUser(userId: string, companyId: string, page = 1, limit = 10, search = '') {
+    try {
+      if (!userId || !companyId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+
+      // Check user exists
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+      });
+      if (!user) {
+        throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+
+      const vessels = await this.prisma.vessel.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: {
+          companyId,
+          assignedToId: userId,
+          OR: [
+            { vesselName: { contains: search, mode: 'insensitive' } },
+          ],
+        },
+        orderBy: { createdAt: 'desc' },
+        include: {
+          fleet: true,
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role: true
+            },
+          },
+        }
+      });
+
       return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
     } catch (error) {
       return errorResponse(
@@ -275,7 +329,7 @@ export class VesselService {
             select: {
               id: true,
               name: true,
-              role:true
+              role: true
             },
           },
         }
@@ -313,7 +367,7 @@ export class VesselService {
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
       }
-      if(updateVesselDto.assignedToId){
+      if (updateVesselDto.assignedToId) {
         const user = await this.prisma.user.findUnique({
           where: { id: updateVesselDto.assignedToId },
         });
@@ -321,7 +375,7 @@ export class VesselService {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
         }
       }
-      if(updateVesselDto.fleetId){
+      if (updateVesselDto.fleetId) {
         const fleet = await this.prisma.fleet.findUnique({
           where: { id: updateVesselDto.fleetId },
         });
