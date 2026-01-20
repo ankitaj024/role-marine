@@ -22,7 +22,10 @@ export class DefectAttachmentController {
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   create(@Body() createDefectAttachmentDto: CreateDefectAttachmentDto, @Request() req: any) {
-    const uploadedById = req.user?.id;
+    let uploadedById = req.user?.id;
+    if(createDefectAttachmentDto.uploadedBy){
+      uploadedById = createDefectAttachmentDto.uploadedBy;
+    }
     return this.defectAttachmentService.create(createDefectAttachmentDto, uploadedById);
   }
 
