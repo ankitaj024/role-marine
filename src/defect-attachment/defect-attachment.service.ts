@@ -43,7 +43,6 @@ export class DefectAttachmentService {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
-
       // Check user exists
       if (uploadedById) {
         const user = await this.prisma.user.findUnique({ where: { id: uploadedById } });
