@@ -21,6 +21,7 @@ import { ChartererModule } from './charterer/charterer.module';
 
 import { TagsModule } from './tags/tags.module';
 import { FleetsModule } from './fleets/fleets.module';
+import { NotificationModule } from './notification/notification.module';
 
 @Module({
   imports: [
@@ -57,7 +58,8 @@ import { FleetsModule } from './fleets/fleets.module';
     ChartererModule,
     ChartererModule,
     TagsModule,
-    FleetsModule
+    FleetsModule,
+    NotificationModule
   ],
   controllers: [AppController],
   providers: [
