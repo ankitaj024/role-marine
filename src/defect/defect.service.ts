@@ -1,5 +1,6 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateDefectDto } from './dto/create-defect.dto';
+import { NotificationService } from '../notification/notification.service';
 import { CreateDefectCsvRowDto } from './dto/create-defect-csv.dto';
 import { UpdateDefectDto } from './dto/update-defect.dto';
 import {
@@ -31,7 +32,10 @@ import { validate } from 'class-validator';
 
 @Injectable()
 export class DefectService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) { }
 
   // Generate unique defect number
   private async generateDefectNumber(vesselName: string): Promise<string> {
@@ -137,6 +141,17 @@ export class DefectService {
           changedBy: createDefectDto.createdById,
         },
       });
+
+      // Notify assigned user
+      if (createDefectDto.assignedToId) {
+        await this.notificationService.create({
+          userId: createDefectDto.assignedToId,
+          title: 'Defect Assigned',
+          message: `You have been assigned to defect ${newDefect.defectNumber}: ${newDefect.title}`,
+          type: 'DEFECT_ASSIGNED',
+          metadata: { defectId: newDefect.id, defectNumber: newDefect.defectNumber },
+        });
+      }
 
       return response(HttpStatus.CREATED, defectCreatedSuccessfully, newDefect);
     } catch (error) {
@@ -782,6 +797,46 @@ export class DefectService {
             changedBy: changedByUserId || defect.createdById,
           },
         });
+      }
+
+      // NOTIFICATIONS
+
+      // 1. Assignment Change
+      if (updateDefectDto.assignedToId && updateDefectDto.assignedToId !== defect.assignedToId) {
+        // Notify new assignee
+        if (updateDefectDto.assignedToId !== changedByUserId) {
+          await this.notificationService.create({
+            userId: updateDefectDto.assignedToId,
+            title: 'Defect Assigned',
+            message: `You have been assigned to defect ${updatedDefect.defectNumber}: ${updatedDefect.title}`,
+            type: 'DEFECT_ASSIGNED',
+            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
+          });
+        }
+      }
+
+      // 2. Status Change
+      if (statusChanged && updateDefectDto.status) {
+        // Notify Creator (if not the one changing)
+        if (updatedDefect.createdById && updatedDefect.createdById !== changedByUserId) {
+          await this.notificationService.create({
+            userId: updatedDefect.createdById,
+            title: 'Defect Status/Update',
+            message: `Defect ${updatedDefect.defectNumber} status changed to ${updateDefectDto.status}`,
+            type: 'DEFECT_STATUS_CHANGE',
+            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
+          });
+        }
+        // Notify Assignee (if not the one changing)
+        if (updatedDefect.assignedToId && updatedDefect.assignedToId !== changedByUserId) {
+          await this.notificationService.create({
+            userId: updatedDefect.assignedToId,
+            title: 'Defect Status/Update',
+            message: `Defect ${updatedDefect.defectNumber} status changed to ${updateDefectDto.status}`,
+            type: 'DEFECT_STATUS_CHANGE',
+            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
+          });
+        }
       }
 
       return response(HttpStatus.OK, defectUpdatedSuccessfully, updatedDefect);

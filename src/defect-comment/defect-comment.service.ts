@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateDefectCommentDto } from './dto/create-defect-comment.dto';
 import { UpdateDefectCommentDto } from './dto/update-defect-comment.dto';
+import { NotificationService } from '../notification/notification.service';
 import {
   internalServerError,
   pleaseProvideRequireFields,
@@ -19,7 +20,10 @@ import { errorResponse, response } from '../utils/common';
 
 @Injectable()
 export class DefectCommentService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService
+  ) { }
 
   // ----------------------------------------------
   // CREATE DEFECT COMMENT
@@ -29,16 +33,16 @@ export class DefectCommentService {
       if (!createDefectCommentDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
       }
-      
+
 
       // Check defect exists
-      const defect = await this.prisma.defect.findUnique({ 
-        where: { id: createDefectCommentDto.defectId } 
+      const defect = await this.prisma.defect.findUnique({
+        where: { id: createDefectCommentDto.defectId }
       });
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
-      if(createDefectCommentDto.authorId){
+      if (createDefectCommentDto.authorId) {
         authorId = createDefectCommentDto.authorId;
       }
       // Check author user exists
@@ -53,7 +57,7 @@ export class DefectCommentService {
         comment: createDefectCommentDto.comment.trim(),
         attachmentKey: createDefectCommentDto.attachmentKey?.trim() || null,
       };
-      
+
       if (createDefectCommentDto.commentType !== undefined) {
         sanitizedDto.commentType = createDefectCommentDto.commentType;
       }
@@ -64,8 +68,12 @@ export class DefectCommentService {
           defect: {
             select: {
               id: true,
-             
               status: true,
+              defectNumber: true,
+              title: true,
+              companyId: true,
+              createdById: true,
+              assignedToId: true,
             },
           },
           author: {
@@ -77,6 +85,29 @@ export class DefectCommentService {
           },
         },
       });
+
+      // Notify Participants
+      const defectData = newComment.defect;
+      // Notify Creator
+      if (defectData.createdById ) {
+        await this.notificationService.create({
+          userId: defectData.createdById,
+          title: 'New Comment on Defect',
+          message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
+          type: 'DEFECT_COMMENT',
+          metadata: { defectId: defectData.id, defectNumber: defectData.defectNumber },
+        });
+      }
+      // Notify Assignee
+      if (defectData.assignedToId) { // Avoid double notify if creator is assignee
+        await this.notificationService.create({
+          userId: defectData.assignedToId,
+          title: 'New Comment on Defect',
+          message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
+          type: 'DEFECT_COMMENT',
+          metadata: { defectId: defectData.id, defectNumber: defectData.defectNumber },
+        });
+      }
 
       return response(HttpStatus.CREATED, defectCommentCreatedSuccessfully, newComment);
     } catch (error) {
@@ -231,7 +262,7 @@ export class DefectCommentService {
           defect: {
             select: {
               id: true,
-              
+
               status: true,
             },
           },
