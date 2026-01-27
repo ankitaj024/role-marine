@@ -12,9 +12,6 @@ import {
   defectfoundSuccessfully,
   defectNotFound,
   defectUpdatedSuccessfully,
-  companyNotFound,
-  vesselNotFound,
-  userNotFound,
   companyNotFoundWithId,
   vesselNotFoundWithId,
   userNotFoundWithId,
@@ -269,49 +266,79 @@ export class DefectService {
     });
   }
 
-  mapRowToDto(row: any): CreateDefectCsvRowDto {
-    const dtoObj: any = {
-      title: row.title,
-      equipmentCategory: row.equipmentCategory,
-      equipmentSubcatagory: row.equipmentSubcatagory,
-      severity: row.severity,
-      reportedByName: row.reportedByName,
-      rank: row.rank,
-      status: row.status || 'OPEN',
-      clientName: row.clientName,
-      superintendentName: row.superintendentName,
-      masterName: row.masterName,
-      chiefEngineerName: row.chiefEngineerName,
-      department: row.department,
-      fleetId: row.fleetId || null,
-      defectCategory: row.defectCategory,
-      shoreAssistRequired: row.shoreAssistRequired,
-      sparesAvailableOnboard: row.sparesAvailableOnboard,
-      impactOnOperation: row.impactOnOperation,
-      plannedMaintenance: row.plannedMaintenance,
-      vrnNumber: row.vrnNumber,
-      reportedAt: row.reportedAt,
-      defectActualDate: row.defectActualDate,
-      targetCloseDate: row.targetCloseDate,
-      actualCloseDate: row.actualCloseDate,
-      descriptionOfDefect: row.descriptionOfDefect,
-      scopeOfRepair: row.scopeOfRepair,
-      immediateActionTaken: row.immediateActionTaken,
-      rootCauseAnalysis: row.rootCauseAnalysis,
-      actionToPreventRecurrence: row.actionToPreventRecurrence,
-      shoreRemarks: row.shoreRemarks,
-      assignedToId: row.assignedToId || null,
-      createdById: row.createdById || null,
-    };
+  // Mapping for Realistic CSV Headers -> DTO Properties
+  private readonly CSV_HEADER_MAPPING = {
+    'Defect Title': 'title',
+    'Equipment Category': 'equipmentCategory',
+    'Equipment Subcategory': 'equipmentSubcatagory',
+    'Severity': 'severity',
+    'Reported By': 'reportedByName',
+    'Rank': 'rank',
+    'Status': 'status',
+    'Client Name': 'clientName',
+    'Superintendent Name': 'superintendentName',
+    'Master Name': 'masterName',
+    'Chief Engineer Name': 'chiefEngineerName',
+    'Department': 'department',
+    'Fleet ID': 'fleetId',
+    'Defect Category': 'defectCategory',
+    'Shore Asst. Required': 'shoreAssistRequired',
+    'Spares Available': 'sparesAvailableOnboard',
+    'Impact on Ops': 'impactOnOperation',
+    'PMS Status': 'plannedMaintenance',
+    'VRN No': 'vrnNumber',
+    'Reported Date': 'reportedAt',
+    'Actual Date': 'defectActualDate',
+    'Target Close Date': 'targetCloseDate',
+    'Closed Date': 'actualCloseDate',
+    'Description': 'descriptionOfDefect',
+    'Scope Repair': 'scopeOfRepair',
+    'Immediate Action': 'immediateActionTaken',
+    'Root Cause': 'rootCauseAnalysis',
+    'Prevent Action': 'actionToPreventRecurrence',
+    'Shore Remarks': 'shoreRemarks',
+    'Assigned To ID': 'assignedToId',
+    'Created By ID': 'createdById',
+    'Vessel Report': 'vesselReport',
+    'Superintendent Report': 'superintendentReport',
+    'Equipment Tags': 'equipmentTags' // Special handling
+  };
 
-    // Handle Arrays (equipmentTags)
-    if (typeof row.equipmentTags === 'string' && row.equipmentTags.trim() !== '') {
-      dtoObj.equipmentTags = row.equipmentTags.split(';').map((t: string) => t.trim()).filter(Boolean);
-    } else {
+  mapRowToDto(row: any): CreateDefectCsvRowDto {
+    const dtoObj: any = {};
+
+    // Iterate over the mapping to extract values from the row using 'realistic' keys
+    for (const [csvHeader, dtoKey] of Object.entries(this.CSV_HEADER_MAPPING)) {
+      // Check if the CSV row has the header (case-insensitive check could be added if needed)
+      // For now, assuming exact match or user provides exact header.
+      // We check both the realistic header AND the original key for backward compatibility if desired,
+      // but the requirement is "change csv import name", so we prioritize the new one.
+
+      let value = row[csvHeader];
+
+      // If not found, fall back to the DTO key (legacy support)
+      if (value === undefined) {
+        value = row[dtoKey];
+      }
+
+      if (value !== undefined) {
+        dtoObj[dtoKey] = value;
+      }
+    }
+
+    // Default status if missing
+    if (!dtoObj.status) {
+      dtoObj.status = 'IN_PROGRESS'; // Updated default based on schema change
+    }
+
+    // Handle Arrays (equipmentTags) - check the DTO key because we already mapped it above
+    if (typeof dtoObj.equipmentTags === 'string' && dtoObj.equipmentTags.trim() !== '') {
+      dtoObj.equipmentTags = dtoObj.equipmentTags.split(';').map((t: string) => t.trim()).filter(Boolean);
+    } else if (!Array.isArray(dtoObj.equipmentTags)) {
       delete dtoObj.equipmentTags;
     }
 
-    // Clean empty strings (Critical Fix)
+    // Clean empty strings and nulls
     Object.keys(dtoObj).forEach((key) => {
       if (dtoObj[key] === '' || dtoObj[key] === null || dtoObj[key] === undefined) {
         delete dtoObj[key];
@@ -851,14 +878,14 @@ export class DefectService {
   // ----------------------------------------------
   // DELETE DEFECT
   // ----------------------------------------------
-  async delete(id: string, companyId: string, role?: string) {
+  async delete(id: string, role?: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const defect = await this.prisma.defect.findFirst({
-        where: { id, companyId },
+      const defect = await this.prisma.defect.findUnique({
+        where: { id },
       });
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.BAD_REQUEST);

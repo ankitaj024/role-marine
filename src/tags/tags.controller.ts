@@ -30,18 +30,14 @@ export class TagsController {
     @ApiQuery({ name: 'page', type: Number, required: false, description: 'Page number' })
     @ApiQuery({ name: 'limit', type: Number, required: false, description: 'Items per page' })
     @ApiQuery({ name: 'search', type: String, required: false, description: 'Search term' })
-    @ApiQuery({ name: 'companyId', type: String, required: false, description: 'Company ID' })
+    @ApiQuery({ name: 'companyId', type: String, required: true, description: 'Company ID' })
     @ApiResponse({ status: 200, description: 'Tags found successfully' })
     findAll(
         @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
         @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
         @Query('search') search: string = '',
-        @Query('companyId') companyId: string,
-        @Request() req: any
+        @Query('companyId', new ParseUUIDPipe()) companyId: string,
     ) {
-        if (!companyId && req.user.companyId) {
-            companyId = req.user.companyId
-        }
         return this.tagsService.findAllTags(page, limit, search, companyId);
     }
 

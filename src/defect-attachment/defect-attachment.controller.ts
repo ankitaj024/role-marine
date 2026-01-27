@@ -23,7 +23,7 @@ export class DefectAttachmentController {
   @ApiResponse({ status: 404, description: 'Defect not found' })
   create(@Body() createDefectAttachmentDto: CreateDefectAttachmentDto, @Request() req: any) {
     let uploadedById = req.user?.id;
-    if(createDefectAttachmentDto.uploadedBy){
+    if (createDefectAttachmentDto.uploadedBy) {
       uploadedById = createDefectAttachmentDto.uploadedBy;
     }
     return this.defectAttachmentService.create(createDefectAttachmentDto, uploadedById);
@@ -52,19 +52,13 @@ export class DefectAttachmentController {
   @Get(':id')
   @ApiOperation({ summary: 'Get defect attachment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
   @ApiResponse({ status: 200, description: 'Attachment found successfully' })
   @ApiResponse({ status: 404, description: 'Attachment not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId') companyId: string,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
-    return this.defectAttachmentService.findOne(id, companyId);
+    return this.defectAttachmentService.findOne(id);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
@@ -97,24 +91,18 @@ export class DefectAttachmentController {
   @Delete(':id')
   @ApiOperation({ summary: 'Delete defect attachment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
   @ApiResponse({ status: 200, description: 'Attachment deleted successfully' })
   @ApiResponse({ status: 404, description: 'Attachment not found' })
   @ApiResponse({ status: 403, description: 'Forbidden - can only delete your own attachments' })
   delete(
-    @Param('id', new ParseUUIDPipe() ) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
     const userId = req.user?.id;
     if (!userId) {
       throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
     }
-    return this.defectAttachmentService.delete(id, companyId, userId);
+    return this.defectAttachmentService.delete(id, userId);
   }
 }
 

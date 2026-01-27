@@ -18,7 +18,7 @@ import { errorResponse, response } from '../utils/common';
 
 @Injectable()
 export class ChartererService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async create(createChartererDto: CreateChartererDto) {
     try {
@@ -124,16 +124,15 @@ export class ChartererService {
     }
   }
 
-  async findOne(id: string, companyId: string) {
+  async findOne(id: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const charterer = await this.prisma.charterer.findFirst({
+      const charterer = await this.prisma.charterer.findUnique({
         where: {
           id,
-          companyId,
         },
         include: {
           company: {
@@ -247,14 +246,14 @@ export class ChartererService {
     }
   }
 
-  async delete(id: string, companyId: string) {
+  async delete(id: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const charterer = await this.prisma.charterer.findFirst({
-        where: { id, companyId },
+      const charterer = await this.prisma.charterer.findUnique({
+        where: { id },
       });
 
       if (!charterer) {

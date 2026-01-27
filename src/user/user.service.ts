@@ -234,17 +234,16 @@ export class UserService {
     }
   }
 
-  async findUserByIdAndCompany(id: string, companyId: string, role: string) {
+  async findUserById(id: string, role: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       let user;
       if (role === 'SUPER-ADMIN') {
-        user = await this.prisma.user.findFirst({
+        user = await this.prisma.user.findUnique({
           where: {
             id,
-            companyId,
           },
           include: {
             role: true,
@@ -252,10 +251,9 @@ export class UserService {
         });
       }
       else {
-        user = await this.prisma.user.findFirst({
+        user = await this.prisma.user.findUnique({
           where: {
             id,
-            companyId,
           },
           include: {
             role: true,
@@ -266,7 +264,7 @@ export class UserService {
             }
           },
         });
-        if (user.isDeleted === true) {
+        if (user && user.isDeleted === true) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
       }
@@ -376,13 +374,13 @@ export class UserService {
     }
   }
 
-  async deleteUserByIdAndCompany(id: string, companyId: string, role?: string) {
+  async deleteUserById(id: string, role?: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const user = await this.prisma.user.findFirst({
-        where: { id, companyId },
+      const user = await this.prisma.user.findUnique({
+        where: { id },
       });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
