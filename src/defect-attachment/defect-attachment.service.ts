@@ -54,7 +54,7 @@ export class DefectAttachmentService {
 
 
       const newAttachment = await this.prisma.defectAttachment.create({
-        data: {...createDefectAttachmentDto, uploadedBy: uploadedById || null},
+        data: { ...createDefectAttachmentDto, uploadedBy: uploadedById || null },
         include: {
           defect: {
             select: {
@@ -131,7 +131,10 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // GET ATTACHMENT BY ID
   // ----------------------------------------------
-  async findOne(id: string, companyId?: string) {
+  // ----------------------------------------------
+  // GET ATTACHMENT BY ID
+  // ----------------------------------------------
+  async findOne(id: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -161,11 +164,6 @@ export class DefectAttachmentService {
 
       if (!attachment) {
         throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Verify defect belongs to company if companyId provided
-      if (companyId && attachment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachment);
@@ -250,13 +248,13 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // DELETE ATTACHMENT
   // ----------------------------------------------
-  async delete(id: string, companyId: string, userId: string) {
+  async delete(id: string, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      // Check attachment exists and belongs to defect in company
+      // Check attachment exists
       const attachment = await this.prisma.defectAttachment.findUnique({
         where: { id },
         include: {
@@ -271,11 +269,6 @@ export class DefectAttachmentService {
 
       if (!attachment) {
         throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Verify defect belongs to company
-      if (attachment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       // Only allow uploader to delete their own attachment (or admin roles)

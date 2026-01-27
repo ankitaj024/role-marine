@@ -70,13 +70,13 @@ export class TagsService {
     // ----------------------------------------------
     async findAllTags(page: number, limit: number, search: string, companyId: string) {
         try {
+            if (!companyId) {
+                throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
+            }
 
             const whereCondition: any = {
-                isDeleted: false
-            };
-
-            if (companyId) {
-                whereCondition.companyId = companyId;
+                isDeleted: false,
+                companyId: companyId
             }
 
             if (search) {

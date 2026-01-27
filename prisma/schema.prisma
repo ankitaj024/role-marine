@@ -43,6 +43,7 @@ enum FleetStatus {
 enum DefectStatus {
   OPEN
   IN_PROGRESS
+  PENDING_CLOSER
   UNDER_REVIEW
   DEFERRED
   CANCELLED
@@ -357,7 +358,10 @@ model defect {
   chiefEngineerName String?
 
   // 19. Defect Status
-  status DefectStatus @default(OPEN)
+  status DefectStatus @default(IN_PROGRESS)
+
+  vesselReport         String?
+  superintendentReport String?
 
   // 20. Shore Assistance Required
   shoreAssistRequired ShoreAssistRequired?
