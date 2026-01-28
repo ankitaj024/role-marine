@@ -21,6 +21,7 @@ export class CreateNotificationDto {
     @IsNotEmpty()
     @IsString()
     type: string;
+    
 
     @ApiProperty({ description: 'Additional metadata', required: false })
     @IsOptional()

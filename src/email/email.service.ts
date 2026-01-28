@@ -3,21 +3,21 @@ import { Injectable } from "@nestjs/common";
 
 @Injectable()
 export class EmailService {
-  constructor(private mailerService: MailerService) {}
+    constructor(private mailerService: MailerService) { }
 
-  private sendEmail(config) {
-    return this.mailerService.sendMail(config);
-  }
+    private sendEmail(config) {
+        return this.mailerService.sendMail(config);
+    }
 
-  async sendWelcomeEmail(email: string, username: string, activationLink: string, company: string) {
-    const year = new Date().getFullYear();
+    async sendWelcomeEmail(email: string, username: string, activationLink: string, company: string) {
+        const year = new Date().getFullYear();
 
-    const emailConfig = {
-      to: email,
-      from: `"${company} Team" <feedback@pulsemarine.ai>`,
-      subject: `Welcome to ${company} - Set Password`,
-      text: `Welcome to ${company}! Your email is ${email}. Please verify your account here: ${activationLink}`,
-      html: `
+        const emailConfig = {
+            to: email,
+            from: `"${company} Team" <feedback@pulsemarine.ai>`,
+            subject: `Welcome to ${company} - Set Password`,
+            text: `Welcome to ${company}! Your email is ${email}. Please verify your account here: ${activationLink}`,
+            html: `
       <!DOCTYPE html>
       <html>
       <head>
@@ -92,26 +92,26 @@ export class EmailService {
       </body>
       </html>
       `,
-    };
+        };
 
-    try {
-      await this.sendEmail(emailConfig);
-      return true;
-    } catch (error) {
-      console.error("Error sending welcome email:", error);
-      return false;
+        try {
+            await this.sendEmail(emailConfig);
+            return true;
+        } catch (error) {
+            console.error("Error sending welcome email:", error);
+            return false;
+        }
     }
-  }
 
-  async sendOtpEmail(email: string, username: string, otp: string, company: string) {
-    const year = new Date().getFullYear();
+    async sendOtpEmail(email: string, username: string, otp: string, company: string) {
+        const year = new Date().getFullYear();
 
-    const emailConfig = {
-      to: email,
-      from: `"${company} Team" <feedback@pulsemarine.ai>`,
-      subject: `${company} - Password Reset Verification`,
-      text: `Hello ${username}, your verification code is ${otp}. It is valid for 10 minutes.`,
-      html: `
+        const emailConfig = {
+            to: email,
+            from: `"${company} Team" <feedback@pulsemarine.ai>`,
+            subject: `${company} - Password Reset Verification`,
+            text: `Hello ${username}, your verification code is ${otp}. It is valid for 10 minutes.`,
+            html: `
       <!DOCTYPE html>
       <html>
       <head>
@@ -173,14 +173,89 @@ export class EmailService {
       </body>
       </html>
       `,
-    };
+        };
 
-    try {
-      await this.sendEmail(emailConfig);
-      return true;
-    } catch (error) {
-      console.error("Error sending OTP email:", error);
-      return false;
+        try {
+            await this.sendEmail(emailConfig);
+            return true;
+        } catch (error) {
+            console.error("Error sending OTP email:", error);
+            return false;
+        }
     }
-  }
+    async sendNotificationEmail(email: string, title: string, message: string, company: string = 'Pulse Marine') {
+        const year = new Date().getFullYear();
+
+        const emailConfig = {
+            to: email,
+            from: `"${company} Team" <feedback@pulsemarine.ai>`,
+            subject: `New Notification: ${title}`,
+            text: `Hello, you have a new notification: ${title}. ${message}`,
+            html: `
+      <!DOCTYPE html>
+      <html>
+      <head>
+          <meta charset="UTF-8">
+          <meta name="viewport" content="width=device-width, initial-scale=1.0">
+          <title>New Notification</title>
+      </head>
+      <body style="margin: 0; padding: 0; font-family: 'Segoe UI', Helvetica, Arial, sans-serif; background-color: #f4f5f7; color: #333;">
+          
+          <table border="0" cellpadding="0" cellspacing="0" width="100%" style="background-color: #f4f5f7; padding: 40px 0;">
+              <tr>
+                  <td align="center">
+                      
+                      <table border="0" cellpadding="0" cellspacing="0" width="600" style="background-color: #ffffff; border-radius: 8px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.05);">
+                          
+                          <tr>
+                              <td bgcolor="#27293d" align="center" style="padding: 20px 40px;">
+                                  <h1 style="color: #ffffff; font-size: 20px; margin: 0; font-weight: 600; letter-spacing: 1px;">${company.toUpperCase()}</h1>
+                              </td>
+                          </tr>
+
+                          <tr>
+                              <td style="padding: 40px;">
+                                  <h2 style="color: #27293d; font-size: 18px; margin-top: 0; margin-bottom: 20px;">New Notification</h2>
+                                  
+                                  <div style="background-color: #f8f9fa; border-left: 4px solid #007bff; padding: 15px; margin-bottom: 20px;">
+                                      <h3 style="margin: 0 0 10px 0; font-size: 16px; color: #27293d;">${title}</h3>
+                                      <p style="margin: 0; font-size: 14px; line-height: 1.5; color: #555555;">
+                                          ${message}
+                                      </p>
+                                  </div>
+
+                                  <p style="font-size: 14px; line-height: 1.6; color: #555555; margin-bottom: 10px;">
+                                      You can view more details by logging into your account.
+                                  </p>
+                              </td>
+                          </tr>
+
+                          <tr>
+                              <td bgcolor="#f8f9fa" style="padding: 15px 40px; border-top: 1px solid #eeeeee; text-align: center;">
+                                  <p style="font-size: 11px; color: #999999; margin: 0; line-height: 1.4;">
+                                      &copy; ${year} ${company}. All rights reserved.<br>
+                                      <span style="color: #bbbbbb;">This is an automated notification, please do not reply.</span>
+                                  </p>
+                              </td>
+                          </tr>
+
+                      </table>
+
+                  </td>
+              </tr>
+          </table>
+      </body>
+      </html>
+      `,
+        };
+
+        try {
+            await this.sendEmail(emailConfig);
+            return true;
+        } catch (error) {
+            console.error("Error sending notification email:", error);
+            // We don't want to throw error here as it might block the notification flow
+            return false;
+        }
+    }
 }
