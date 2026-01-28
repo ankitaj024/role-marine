@@ -184,21 +184,14 @@ export class VesselController {
 
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get vessel by ID and company' })
+  @ApiOperation({ summary: 'Get vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check vessel belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Vessel found successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
   ) {
-    return this.vesselService.findOne(id, companyId);
+    return this.vesselService.findOne(id);
   }
 
   @Patch(':id')
@@ -222,22 +215,15 @@ export class VesselController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete vessel by ID and company' })
+  @ApiOperation({ summary: 'Delete vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check vessel belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Vessel deleted successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any,
   ) {
     const role = req.user.role;
-    return this.vesselService.delete(id, companyId, role);
+    return this.vesselService.delete(id, role);
   }
 }
