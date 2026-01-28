@@ -49,19 +49,13 @@ export class DefectCommentController {
   @Get(':id')
   @ApiOperation({ summary: 'Get defect comment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Comment ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
   @ApiResponse({ status: 200, description: 'Comment found successfully' })
   @ApiResponse({ status: 404, description: 'Comment not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
-    return this.defectCommentService.findOne(id, companyId);
+    return this.defectCommentService.findOne(id);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator', 'user')
@@ -94,24 +88,18 @@ export class DefectCommentController {
   @Delete(':id')
   @ApiOperation({ summary: 'Delete defect comment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Comment ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
   @ApiResponse({ status: 200, description: 'Comment deleted successfully' })
   @ApiResponse({ status: 404, description: 'Comment not found' })
   @ApiResponse({ status: 403, description: 'Forbidden - can only delete your own comments' })
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
     const userId = req.user?.id;
     if (!userId) {
       throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
     }
-    return this.defectCommentService.delete(id, companyId, userId);
+    return this.defectCommentService.delete(id, userId);
   }
 }
 
