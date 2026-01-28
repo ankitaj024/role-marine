@@ -1,15 +1,40 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
+import { EmailService } from '../email/email.service';
 
 @Injectable()
 export class NotificationService {
-    constructor(private readonly prisma: PrismaService) { }
+    constructor(
+        private readonly prisma: PrismaService,
+        private readonly emailService: EmailService
+    ) { }
 
     async create(createNotificationDto: CreateNotificationDto) {
-        return this.prisma.notification.create({
+        const notification = await this.prisma.notification.create({
             data: createNotificationDto,
         });
+
+        // Send email notification
+        try {
+            const user = await this.prisma.user.findUnique({
+                where: { id: createNotificationDto.userId },
+                select: { email: true }
+            });
+
+            if (user && user.email) {
+                this.emailService.sendNotificationEmail(
+                    user.email,
+                    createNotificationDto.title,
+                    createNotificationDto.message
+                );
+            }
+        } catch (error) {
+            console.error('Failed to send notification email:', error);
+            // Don't fail the request if email fails
+        }
+
+        return notification;
     }
 
     async findAll(userId: string, page: number = 1, limit: number = 10, isRead?: boolean) {
