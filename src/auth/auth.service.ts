@@ -102,9 +102,11 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      return errorResponse(
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-        error.message || internalServerError,
+      return res.status(error.status || HttpStatus.INTERNAL_SERVER_ERROR).json(
+        errorResponse(
+          error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+          error.message || internalServerError,
+        ),
       );
     }
   }
@@ -167,9 +169,11 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      return errorResponse(
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-        error.message || internalServerError,
+      return res.status(error.status || HttpStatus.INTERNAL_SERVER_ERROR).json(
+        errorResponse(
+          error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+          error.message || internalServerError,
+        ),
       );
     }
   }
