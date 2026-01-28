@@ -89,21 +89,14 @@ export class ChartererController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get charterer by ID and company' })
+  @ApiOperation({ summary: 'Get charterer by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check charterer belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Charterer found successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
   ) {
-    return this.chartererService.findOne(id, companyId);
+    return this.chartererService.findOne(id);
   }
 
   @Patch(':id')
@@ -127,21 +120,14 @@ export class ChartererController {
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete charterer by ID and company' })
+  @ApiOperation({ summary: 'Delete charterer by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check charterer belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Charterer deleted successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
   ) {
-    return this.chartererService.delete(id, companyId);
+    return this.chartererService.delete(id);
   }
 }
 

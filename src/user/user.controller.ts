@@ -47,17 +47,14 @@ export class UserController {
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check user belongs to' })
   @ApiResponse({ status: 200, description: 'User found successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     const role = req.user.role
-
-    return this.userService.findUserByIdAndCompany(id, companyId, role);
+    return this.userService.findUserById(id, role);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator')
@@ -83,16 +80,14 @@ export class UserController {
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check user belongs to' })
   @ApiResponse({ status: 200, description: 'User deleted successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     const role = req.user.role
-    return this.userService.deleteUserByIdAndCompany(id, companyId, role);
+    return this.userService.deleteUserById(id, role);
   }
 }
 

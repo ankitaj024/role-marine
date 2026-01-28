@@ -200,5 +200,15 @@ export class CreateDefectDto {
   @IsOptional()
   assignedToId?: string;
 
+  @ApiProperty({ example: 'Engine overheating issue detected', description: 'Description of defect', required: false })
+  @IsString()
+  @IsOptional()
+  vesselReport?: string;
+
+  @ApiProperty({ example: 'Engine overheating issue detected', description: 'Description of defect', required: false })
+  @IsString()
+  @IsOptional()
+  superintendentReport?: string;
+
 }
 

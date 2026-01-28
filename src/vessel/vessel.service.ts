@@ -316,13 +316,13 @@ export class VesselService {
     }
   }
 
-  async findOne(id: string, companyId: string) {
+  async findOne(id: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const vessel = await this.prisma.vessel.findFirst({
-        where: { id, companyId },
+      const vessel = await this.prisma.vessel.findUnique({
+        where: { id },
         include: {
           fleet: true,
           assignedTo: {
@@ -410,13 +410,13 @@ export class VesselService {
     }
   }
 
-  async delete(id: string, companyId: string, role?: string) {
+  async delete(id: string, role?: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const vessel = await this.prisma.vessel.findFirst({
-        where: { id, companyId },
+      const vessel = await this.prisma.vessel.findUnique({
+        where: { id },
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.BAD_REQUEST);

@@ -89,7 +89,7 @@ export class DefectCommentService {
       // Notify Participants
       const defectData = newComment.defect;
       // Notify Creator
-      if (defectData.createdById ) {
+      if (defectData.createdById) {
         await this.notificationService.create({
           userId: defectData.createdById,
           title: 'New Comment on Defect',
@@ -167,7 +167,10 @@ export class DefectCommentService {
   // ----------------------------------------------
   // GET COMMENT BY ID
   // ----------------------------------------------
-  async findOne(id: string, companyId?: string) {
+  // ----------------------------------------------
+  // GET COMMENT BY ID
+  // ----------------------------------------------
+  async findOne(id: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -285,9 +288,9 @@ export class DefectCommentService {
   // ----------------------------------------------
   // DELETE COMMENT
   // ----------------------------------------------
-  async delete(id: string, companyId: string, userId: string) {
+  async delete(id: string, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
@@ -309,9 +312,9 @@ export class DefectCommentService {
       }
 
       // Verify defect belongs to company
-      if (comment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-      }
+      // if (comment.defect.companyId !== companyId) {
+      //   throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+      // }
 
       // Only allow author to delete their own comment (or admin roles)
       // For now, allowing author only - can be extended for admin roles
