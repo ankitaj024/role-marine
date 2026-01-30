@@ -63,7 +63,7 @@ export class DefectController {
     return this.defectService.create(createDefectDto);
   }
 
-  @Post('upload-csv')
+  @Post('bulk-upload')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload CSV to bulk create defects' })
@@ -75,8 +75,15 @@ export class DefectController {
     @Body() importDefectDto: ImportDefectDto,
     @Request() req: any,
   ) {
-    if (!file || !['text/csv', 'application/vnd.ms-excel'].includes(file.mimetype)) {
-      return errorResponse(400, 'Only CSV files are accepted');
+    if (
+      !file ||
+      ![
+        'text/csv',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ].includes(file.mimetype)
+    ) {
+      return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
     // Use authenticated user ID
     return this.defectService.createFromCsv(file, importDefectDto.companyId, importDefectDto.vesselId);
