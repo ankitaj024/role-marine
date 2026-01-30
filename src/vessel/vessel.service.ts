@@ -182,42 +182,65 @@ export class VesselService {
     return jsonData;
   }
 
+  // Mapping for Realistic CSV Headers -> DTO Properties
+  private readonly CSV_HEADER_MAPPING = {
+    'Vessel Name': 'vesselName',
+    'IMO Number': 'imoNumber',
+    'Vessel Type': 'vesselType',
+    'Vessel Category': 'vesselCatagory',
+    'Vessel Subcategory': 'vesselSubCatagory',
+    'Flag': 'vesselFlag',
+    'Local Mobile Number': 'localMobileNumber',
+    'Satellite Phone Number': 'satellitePhoneNumber',
+    'Report Stat Date': 'reportStatDate',
+    'Year of Build': 'yearOfBuild',
+    'Classification Society': 'vesselClassificationSociety',
+    'Gross Register Tonnage': 'grossRegisterTonnage',
+    'Net Register Tonnage': 'netRegisterTonnage',
+    'Deadweight': 'deadWeight',
+    'Length Overall': 'lengthOverall',
+    'Length BP': 'lengthBetweenPerpendiculars',
+    'Depth Moulded': 'depthMoulded',
+    'Breadth Moulded': 'breadthMoulded',
+    'Summer Draft': 'summerDraft',
+    'Status': 'status',
+    'Is Assigned': 'isAssigned'
+  };
+
   mapRowToDto(row: any): CreateVesselDto {
-    // Use class-validator and property transformation as in DTO/production code
-    const dtoObj = {
-      vesselName: row.vesselName,
-      imoNumber: row.imoNumber,
-      vesselType: row.vesselType,
-      vesselCatagory: row.vesselCatagory,
-      vesselFlag: row.vesselFlag,
-      localMobileNumber: row.localMobileNumber
-        ? String(row.localMobileNumber)
-        : undefined,
-      satellitePhoneNumber: row.satellitePhoneNumber
-        ? String(row.satellitePhoneNumber)
-        : undefined,
-      reportStatDate: row.reportStatDate,
-      yearOfBuild: row.yearOfBuild ? Number(row.yearOfBuild) : undefined,
-      vesselClassificationSociety: row.vesselClassificationSociety,
-      grossRegisterTonnage: row.grossRegisterTonnage
-        ? Number(row.grossRegisterTonnage)
-        : undefined,
-      netRegisterTonnage: row.netRegisterTonnage
-        ? Number(row.netRegisterTonnage)
-        : undefined,
-      deadWeight: row.deadWeight ? Number(row.deadWeight) : undefined,
-      lengthOverall: row.lengthOverall ? Number(row.lengthOverall) : undefined,
-      breadthMoulded: row.breadthMoulded
-        ? Number(row.breadthMoulded)
-        : undefined,
-      summerDraft: row.summerDraft ? Number(row.summerDraft) : undefined,
-      status: row.status || 'ACTIVE',
-      lengthBetweenPerpendiculars: row.lengthBetweenPerpendiculars ? row.lengthBetweenPerpendiculars : undefined,
-      depthMoulded: row.depthMoulded ? row.depthMoulded : undefined,
-    };
+    const dtoObj: any = {};
+
+    // Iterate over the mapping to extract values from the row using 'realistic' keys
+    for (const [csvHeader, dtoKey] of Object.entries(this.CSV_HEADER_MAPPING)) {
+      let value = row[csvHeader];
+
+      // If not found, fall back to the DTO key (legacy support)
+      if (value === undefined) {
+        value = row[dtoKey];
+      }
+
+      if (value !== undefined) {
+        dtoObj[dtoKey] = value;
+      }
+    }
+
+    // Manual type conversion for specific fields if they are strings
+    if (dtoObj.imoNumber) dtoObj.imoNumber = Number(dtoObj.imoNumber);
+    if (dtoObj.yearOfBuild) dtoObj.yearOfBuild = Number(dtoObj.yearOfBuild);
+    if (dtoObj.grossRegisterTonnage) dtoObj.grossRegisterTonnage = Number(dtoObj.grossRegisterTonnage);
+    if (dtoObj.netRegisterTonnage) dtoObj.netRegisterTonnage = Number(dtoObj.netRegisterTonnage);
+    if (dtoObj.deadWeight) dtoObj.deadWeight = Number(dtoObj.deadWeight);
+    if (dtoObj.lengthOverall) dtoObj.lengthOverall = Number(dtoObj.lengthOverall);
+    if (dtoObj.lengthBetweenPerpendiculars) dtoObj.lengthBetweenPerpendiculars = Number(dtoObj.lengthBetweenPerpendiculars);
+    if (dtoObj.depthMoulded) dtoObj.depthMoulded = Number(dtoObj.depthMoulded);
+    if (dtoObj.breadthMoulded) dtoObj.breadthMoulded = Number(dtoObj.breadthMoulded);
+    if (dtoObj.summerDraft) dtoObj.summerDraft = Number(dtoObj.summerDraft);
+
+    // Status default
+    if (!dtoObj.status) dtoObj.status = 'ACTIVE';
+
     // Transform plain object into CreateVesselDto instance for validation
-    const instance = plainToInstance(CreateVesselDto, dtoObj);
-    return instance;
+    return plainToInstance(CreateVesselDto, dtoObj);
   }
 
   async findAll(companyId: string, page = 1, limit = 10, search = '') {
