@@ -50,7 +50,7 @@ export class VesselController {
     return this.vesselService.create(createVesselDto);
   }
 
-  @Post('upload-csv')
+  @Post('bulk-upload')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiQuery({
@@ -81,9 +81,13 @@ export class VesselController {
 
     if (
       !file ||
-      !['text/csv', 'application/vnd.ms-excel'].includes(file.mimetype)
+      ![
+        'text/csv',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ].includes(file.mimetype)
     ) {
-      return errorResponse(400, 'Only CSV files are accepted');
+      return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
 
     return this.vesselService.createFromCsv(file, companyId);

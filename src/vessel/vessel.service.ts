@@ -19,7 +19,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { VesselStatus } from '@prisma/client';
-import * as csv from 'csv-parser';
+import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -172,15 +172,14 @@ export class VesselService {
   }
 
   async parseCSV(buffer: Buffer): Promise<any[]> {
-    return new Promise((resolve, reject) => {
-      const rows = [];
-      const stream = Readable.from(buffer.toString());
-      stream
-        .pipe(csv())
-        .on('data', (data) => rows.push(data))
-        .on('end', () => resolve(rows))
-        .on('error', reject);
-    });
+    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    // Use defval: null to get null for empty cells if needed, or just let it be undefined.
+    // The previous implementation utilized stream piping which handles things row by row.
+    // sheet_to_json is suitable for small to medium files (which is likely the case here).
+    const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
+    return jsonData;
   }
 
   mapRowToDto(row: any): CreateVesselDto {
