@@ -22,7 +22,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { DefectStatus, DefectSeverity, Prisma } from '@prisma/client';
 import { fileURLToPath } from 'url';
-import * as csv from 'csv-parser';
+import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -255,15 +255,17 @@ export class DefectService {
   }
 
   async parseCSV(buffer: Buffer): Promise<any[]> {
-    return new Promise((resolve, reject) => {
-      const rows = [];
-      const stream = Readable.from(buffer.toString());
-      stream
-        .pipe(csv())
-        .on('data', (data) => rows.push(data))
-        .on('end', () => resolve(rows))
-        .on('error', reject);
-    });
+    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    // raw: false guarantees that dates and numbers are formatted, but we might want raw values if we handle parsing manually.
+    // However, the existing logic expects strings often.
+    // Let's use raw: false to get formatted strings, or true to get raw values.
+    // Given the previous csv-parser returned strings, raw: false might be safer to emulate CSV behavior,
+    // OR we can handle the types properly.
+    // Let's try to get JSON.
+    const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
+    return jsonData;
   }
 
   // Mapping for Realistic CSV Headers -> DTO Properties
