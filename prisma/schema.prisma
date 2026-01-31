@@ -163,11 +163,27 @@ enum ImpactOnOperation {
   VESSEL_OFFHIRED
 }
 
+enum vesselCatagory {
+  HARBOUR
+  OSV
+  JACKUP_BARGE
+}
+
+enum vesselSubCatagory {
+  NON_DP
+  DP_1
+  DP_2
+  DP_3
+  NON_SELF_PROPELLED
+  SLEF_PROPELLED
+  OTHER
+}
 // PMS Overdue?
 enum PlannedMaintenanceStatus {
   YES
   NO
 }
+
 
 // -------------------------------------------------
 // MODELS
@@ -262,7 +278,8 @@ model vessel {
   vesselName                  String
   imoNumber                   BigInt
   vesselType                  String?
-  vesselCatagory              String?
+  vesselCatagory              vesselCatagory?
+  vesselSubCatagory           vesselSubCatagory?
   vesselFlag                  String?
   localMobileNumber           String?
   satellitePhoneNumber        String?
