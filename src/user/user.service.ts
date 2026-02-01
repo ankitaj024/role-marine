@@ -261,7 +261,12 @@ export class UserService {
               select: {
                 name: true
               }
-            }
+            },
+            vessels:{
+              select:{
+                id:true,
+              }
+            },
           },
         });
         if (user && user.isDeleted === true) {
@@ -287,12 +292,11 @@ export class UserService {
 
   async updateUserByIdAndCompany(
     id: string,
-    companyId: string,
     updateUserDto: UpdateUserDto,
     role: string
   ) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateUserDto) {
@@ -302,7 +306,7 @@ export class UserService {
         );
       }
       const user = await this.prisma.user.findFirst({
-        where: { id, companyId },
+        where: { id },
       });
       if (role !== 'SUPER-ADMIN') {
         if (user.isDeleted === true) {
@@ -350,7 +354,7 @@ export class UserService {
             id: {
               in: updateUserDto.vesselIds,
             },
-            companyId: companyId,
+            companyId: updatedUser.companyId,
           },
           data: {
             assignedToId: id,
