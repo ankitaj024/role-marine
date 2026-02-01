@@ -17,6 +17,7 @@ import {
   userNotFoundWithId,
   userNotFoundWithIdAssign,
   fleetNotFound,
+  pleaseProvideValidCompanyId,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -366,7 +367,7 @@ export class DefectService {
   ) {
     try {
       if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+        throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
       }
 
       const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);

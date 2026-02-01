@@ -43,7 +43,6 @@ export class UserController {
     return this.userService.findAllUsers(companyId, page, limit, search, role);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
@@ -57,23 +56,20 @@ export class UserController {
     return this.userService.findUserById(id, role);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Patch(":id")
   @ApiOperation({ summary: "Update user by ID" })
   @ApiParam({ name: "id", type: String, description: "User ID" })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to check user belongs to' })
   @ApiBody({ type: UpdateUserDto })
   @ApiResponse({ status: 200, description: "User updated successfully" })
   @ApiResponse({ status: 404, description: "User not found" })
   updateUser(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateUserDto: UpdateUserDto,
     @Request() req: any
 
   ) {
     const role = req.user.role
-    return this.userService.updateUserByIdAndCompany(id, companyId, updateUserDto, role);
+    return this.userService.updateUserByIdAndCompany(id, updateUserDto, role);
   }
 
   @Roles('SUPER-ADMIN', 'system administrator')
