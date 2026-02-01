@@ -45,7 +45,6 @@ import { ImportDefectDto } from './dto/import-defect.dto';
 export class DefectController {
   constructor(private readonly defectService: DefectService) { }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Post()
   @ApiOperation({ summary: 'Create a new defect' })
   @ApiBody({ type: CreateDefectDto })
@@ -89,7 +88,6 @@ export class DefectController {
     return this.defectService.createFromCsv(file, importDefectDto.companyId, importDefectDto.vesselId);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Get()
   @ApiOperation({
     summary: 'Get all defects for a company (pagination & search)',
@@ -155,7 +153,7 @@ export class DefectController {
   ) {
     const role = req.user.role;
     // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
+    if (req.user?.companyId) {
       companyId = req.user.companyId;
     }
     return this.defectService.findAll(
@@ -170,7 +168,6 @@ export class DefectController {
     );
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Get(':id')
   @ApiOperation({ summary: 'Get defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
@@ -184,7 +181,6 @@ export class DefectController {
     return this.defectService.findOne(id, role);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Patch(':id')
   @ApiOperation({ summary: 'Update defect by ID and company' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
@@ -219,7 +215,6 @@ export class DefectController {
     );
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
