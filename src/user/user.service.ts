@@ -107,6 +107,12 @@ export class UserService {
 
       // Assign vessels if provided
       if (createUserDto.vesselIds && createUserDto.vesselIds.length > 0) {
+        // Also update the User model's vesselIds array
+        await this.prisma.user.update({
+          where: { id: newUser.id },
+          data: { vesselIds: createUserDto.vesselIds }
+        });
+
         await this.prisma.vessel.updateMany({
           where: {
             id: {
@@ -119,6 +125,7 @@ export class UserService {
             isAssigned: true,
           },
         });
+        (userWithoutPassword as any).vesselIds = createUserDto.vesselIds;
       }
       return response(
         HttpStatus.CREATED,
@@ -262,9 +269,9 @@ export class UserService {
                 name: true
               }
             },
-            vessels:{
-              select:{
-                id:true,
+            vessels: {
+              select: {
+                id: true,
               }
             },
           },
@@ -339,6 +346,7 @@ export class UserService {
       if (updateUserDto.password) updateData.password = updateUserDto.password;
       if (updateUserDto.roleId) updateData.roleId = updateUserDto.roleId;
       if (updateUserDto.status) updateData.status = updateUserDto.status;
+      if (updateUserDto.vesselIds) updateData.vesselIds = updateUserDto.vesselIds;
       const updatedUser = await this.prisma.user.update({
         where: { id },
         data: updateData,

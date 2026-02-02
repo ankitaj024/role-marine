@@ -67,12 +67,27 @@ export class VesselService {
       if (existingVessel) {
         throw new HttpException(vesselAlreadyExists, HttpStatus.BAD_REQUEST);
       }
+
+      // Handle vesselCode
+      let finalVesselCode = createVesselDto.vesselCode;
+      if (!finalVesselCode) {
+        // Generate from name: First 4 alphanumeric chars, uppercase
+        finalVesselCode = createVesselDto.vesselName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
+        if (finalVesselCode.length < 4) {
+          finalVesselCode = finalVesselCode.padEnd(4, 'X');
+        }
+      } else {
+        finalVesselCode = finalVesselCode.toUpperCase();
+      }
+
       const newVessel = await this.prisma.vessel.create({
         data: {
           ...createVesselDto,
+          vesselCode: finalVesselCode,
           status: VesselStatus.ACTIVE,
         },
       });
+
       return response(HttpStatus.CREATED, vesselCreatedSuccessfully, newVessel);
     } catch (error) {
       return errorResponse(
@@ -82,6 +97,7 @@ export class VesselService {
     }
   }
 
+  
   async createFromCsv(file: any, companyId: string) {
     try {
       if (!file) {
@@ -185,6 +201,7 @@ export class VesselService {
   // Mapping for Realistic CSV Headers -> DTO Properties
   private readonly CSV_HEADER_MAPPING = {
     'Vessel Name': 'vesselName',
+    'Vessel Code': 'vesselCode',
     'IMO Number': 'imoNumber',
     'Vessel Type': 'vesselType',
     'Vessel Category': 'vesselCatagory',
@@ -407,6 +424,11 @@ export class VesselService {
       }
       const { companyId: _companyId, ...rest } = updateVesselDto;
       let vesselUpdateData: any = { ...rest };
+
+      if (updateVesselDto.vesselCode) {
+        vesselUpdateData.vesselCode = updateVesselDto.vesselCode.toUpperCase();
+      }
+
       // Only assign status if valid and casted enum
       if (typeof updateVesselDto.status === 'string') {
         if (updateVesselDto.status.toUpperCase() === 'ACTIVE') {
