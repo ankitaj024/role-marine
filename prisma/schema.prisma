@@ -178,12 +178,12 @@ enum vesselSubCatagory {
   SLEF_PROPELLED
   OTHER
 }
+
 // PMS Overdue?
 enum PlannedMaintenanceStatus {
   YES
   NO
 }
-
 
 // -------------------------------------------------
 // MODELS
@@ -261,6 +261,7 @@ model user {
   history       defectStatusHistory[]
   vessels       vessel[]
   notifications notification[]
+  vesselIds     String[]
 }
 
 // Role
@@ -273,11 +274,12 @@ model role {
 
 // Vessel
 model vessel {
-  id                          String       @id @default(uuid())
+  id                          String             @id @default(uuid())
   companyId                   String
   vesselName                  String
   imoNumber                   BigInt
   vesselType                  String?
+  vesselCode                  String?
   vesselCatagory              vesselCatagory?
   vesselSubCatagory           vesselSubCatagory?
   vesselFlag                  String?
@@ -295,15 +297,15 @@ model vessel {
   breadthMoulded              Float?
   summerDraft                 Float?
   fleetId                     String?
-  fleet                       fleet?       @relation(fields: [fleetId], references: [id])
+  fleet                       fleet?             @relation(fields: [fleetId], references: [id])
   attachmentKey               String?
-  isDeleted                   Boolean?     @default(false)
-  isAssigned                  Boolean?     @default(false)
+  isDeleted                   Boolean?           @default(false)
+  isAssigned                  Boolean?           @default(false)
   assignedToId                String?
-  assignedTo                  user?        @relation(fields: [assignedToId], references: [id])
-  status                      VesselStatus @default(ACTIVE)
-  createdAt                   DateTime     @default(now())
-  updatedAt                   DateTime     @updatedAt
+  assignedTo                  user?              @relation(fields: [assignedToId], references: [id])
+  status                      VesselStatus       @default(ACTIVE)
+  createdAt                   DateTime           @default(now())
+  updatedAt                   DateTime           @updatedAt
 
   company company  @relation(fields: [companyId], references: [id])
   defects defect[]
