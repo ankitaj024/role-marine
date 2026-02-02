@@ -14,7 +14,6 @@ import { Roles } from '../auth/decorator/roles.decorator';
 export class DefectCommentController {
   constructor(private readonly defectCommentService: DefectCommentService) { }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Post()
   @ApiOperation({ summary: 'Create a new defect comment' })
   @ApiBody({ type: CreateDefectCommentDto })
@@ -26,7 +25,6 @@ export class DefectCommentController {
     return this.defectCommentService.create(createDefectCommentDto, authorId);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Get('defect/:defectId')
   @ApiOperation({ summary: 'Get all comments for a defect' })
   @ApiParam({ name: 'defectId', type: String, description: 'Defect ID' })
@@ -45,7 +43,6 @@ export class DefectCommentController {
     return this.defectCommentService.findAll(defectId, companyId);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Get(':id')
   @ApiOperation({ summary: 'Get defect comment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Comment ID' })
@@ -58,7 +55,6 @@ export class DefectCommentController {
     return this.defectCommentService.findOne(id);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Patch(':id')
   @ApiOperation({ summary: 'Update defect comment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Comment ID' })
@@ -84,7 +80,6 @@ export class DefectCommentController {
     return this.defectCommentService.update(id, companyId, updateDefectCommentDto, userId);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete defect comment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Comment ID' })
