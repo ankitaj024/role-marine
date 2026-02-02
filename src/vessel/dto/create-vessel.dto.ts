@@ -29,6 +29,12 @@ export class CreateVesselDto {
   @MaxLength(25)
   vesselName: string;
 
+  @ApiProperty({ example: 'VSL1', description: 'Vessel Code (4 letters)', required: false })
+  @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  vesselCode?: string;
+
   @ApiProperty({ example: 98786674, description: 'Vessel IMO number' })
   @IsNotEmpty()
   imoNumber: number;

@@ -141,6 +141,7 @@ export class AuthService {
       if (!isPasswordValid) {
         throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
+      
 
       const payload = {
         sub: user.id,

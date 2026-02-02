@@ -36,28 +36,57 @@ export class DefectService {
   ) { }
 
   // Generate unique defect number
-  private async generateDefectNumber(vesselName: string): Promise<string> {
-    const normalizedVesselName = vesselName.replace(/[^a-zA-Z0-9]/g, '');
+  private async generateDefectNumber(vesselId: string, vesselName: string): Promise<string> {
     const year = new Date().getFullYear();
-    const prefix = `DFT-${normalizedVesselName}-${year}`;
-    const timestamp = Date.now().toString(36).toUpperCase();
-    const randomSuffix = Math.random()
-      .toString(36)
-      .substring(2, 6)
-      .toUpperCase();
-    const defectNumber = `${prefix}-${timestamp}-${randomSuffix}`;
 
-    // Check if defect number already exists (very unlikely but safe)
-    const existing = await this.prisma.defect.findUnique({
-      where: { defectNumber },
+    // 1. Get Vessel Code
+    const vessel = await this.prisma.vessel.findUnique({
+      where: { id: vesselId },
+      select: { vesselCode: true }
     });
 
-    if (existing) {
-      // Retry with new random suffix
-      return this.generateDefectNumber(vesselName);
+    let vslCode = vessel?.vesselCode;
+
+    // If no code, derive from name (first 4 chars, uppercase, alphanumeric only)
+    if (!vslCode) {
+      vslCode = vesselName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
+      // Pad if less than 4? The requirement says "4 digit acronym". 
+      // Let's ensure it has length. If name is short, use what we have.
+      if (vslCode.length < 4) {
+        vslCode = vslCode.padEnd(4, 'X');
+      }
     }
 
-    return defectNumber;
+    const prefix = `DEF-${vslCode}-${year}`;
+
+    // 2. Find last defect for this vessel and year to determine sequence
+    // Pattern matches: DEF-{vslCode}-{year}-%%%%
+    const lastDefect = await this.prisma.defect.findFirst({
+      where: {
+        defectNumber: {
+          startsWith: prefix
+        }
+      },
+      orderBy: {
+        defectNumber: 'desc'
+      },
+      select: { defectNumber: true }
+    });
+
+    let sequence = 1;
+    if (lastDefect && lastDefect.defectNumber) {
+      const parts = lastDefect.defectNumber.split('-');
+      if (parts.length === 4) {
+        const lastSeq = parseInt(parts[3], 10);
+        if (!isNaN(lastSeq)) {
+          sequence = lastSeq + 1;
+        }
+      }
+    }
+
+    // 3. Format: 0001
+    const sequenceString = sequence.toString().padStart(4, '0');
+    return `${prefix}-${sequenceString}`;
   }
 
   // ----------------------------------------------
@@ -121,7 +150,7 @@ export class DefectService {
       }
 
       // Generate unique defect number
-      const defectNumber = await this.generateDefectNumber(vessel.vesselName);
+      const defectNumber = await this.generateDefectNumber(vessel.id, vessel.vesselName);
 
       const newDefect = await this.prisma.defect.create({
         data: {
@@ -159,6 +188,7 @@ export class DefectService {
       );
     }
   }
+  
 
   // ----------------------------------------------
   // CSV IMPORT
@@ -212,7 +242,8 @@ export class DefectService {
           }
 
           // Generate unique defect number
-          const defectNumber = await this.generateDefectNumber(vessel.vesselName);
+          // Generate unique defect number
+          const defectNumber = await this.generateDefectNumber(vesselId, vessel.vesselName);
 
           // Create defect
           // Note: using 'as any' to bypass specific type checks if needed, but best to type correctly.
