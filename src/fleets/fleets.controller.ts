@@ -37,25 +37,25 @@ export class FleetsController {
     }
 
     @Get()
-    @Roles('SUPER-ADMIN', 'system administrator', 'user')
     @ApiOperation({ summary: 'Get all fleets (filtered by company)' })
-    @ApiQuery({ name: 'companyId', required: true, type: String })
+
     @ApiQuery({ name: 'search', required: false, type: String })
     @ApiQuery({ name: 'page', required: false, type: Number })
     @ApiQuery({ name: 'limit', required: false, type: Number })
     findAll(
-        @Query('companyId') companyId: string,
+        @Request() req: any,
         @Query('search') search?: string,
         @Query('page', new DefaultValuePipe(1), ParseIntPipe) page?: number,
         @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
     ) {
+        const companyId = req.user?.companyId;
         return this.fleetsService.findAll(companyId, search, page, limit);
     }
     @Get(':id')
-    @Roles('SUPER-ADMIN', 'system administrator', 'user')
     @ApiOperation({ summary: 'Get fleet by ID' })
-    findOne(@Param('id', new ParseUUIDPipe()) id: string) {
-        return this.fleetsService.findOne(id);
+    findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+        const companyId = req.user?.companyId;
+        return this.fleetsService.findOne(id, companyId);
     }
 
     @Patch(':id')

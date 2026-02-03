@@ -148,39 +148,43 @@ export class UserService {
     role: string
   ) {
     try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-      // Check if company exists
-      const company = await this.prisma.company.findUnique({
-        where: { id: companyId },
-      });
-      if (!company) {
-        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      if (companyId) {
+        // Check if company exists
+        const company = await this.prisma.company.findUnique({
+          where: { id: companyId },
+        });
+        if (!company) {
+          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
       }
 
       let users;
       if (role === 'SUPER-ADMIN') {
+        const where: any = {
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        };
+
+        if (companyId) {
+          where.companyId = companyId;
+        }
+
         users = await this.prisma.user.findMany({
           skip: (page - 1) * limit,
           take: limit,
-          where: {
-            companyId,
-            OR: [
-              {
-                name: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-              {
-                email: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-            ],
-          },
+          where,
           include: {
             role: true,
             company: {
@@ -195,27 +199,32 @@ export class UserService {
         });
       }
       else {
+        const where: any = {
+          isDeleted: false,
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        };
+
+        if (companyId) {
+          where.companyId = companyId;
+        }
+
         users = await this.prisma.user.findMany({
           skip: (page - 1) * limit,
           take: limit,
-          where: {
-            companyId,
-            isDeleted: false,
-            OR: [
-              {
-                name: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-              {
-                email: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-            ],
-          },
+          where,
           include: {
             role: true,
           },
@@ -241,7 +250,7 @@ export class UserService {
     }
   }
 
-  async findUserById(id: string, role: string) {
+  async findUserById(id: string, role: string, companyId?: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -258,10 +267,13 @@ export class UserService {
         });
       }
       else {
-        user = await this.prisma.user.findUnique({
-          where: {
-            id,
-          },
+        const where: any = { id };
+        if (companyId) {
+          where.companyId = companyId;
+        }
+
+        user = await this.prisma.user.findFirst({
+          where,
           include: {
             role: true,
             company: {

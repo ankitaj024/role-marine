@@ -47,15 +47,14 @@ export class FleetsService {
 
     async findAll(companyId: string, search: string = '', page: number = 1, limit: number = 10) {
         try {
-            if (!companyId) {
-                throw new HttpException('Please provide companyId', HttpStatus.BAD_REQUEST);
-            }
-
             const where: any = {
-                companyId,
                 isDeleted: false,
                 name: { contains: search, mode: 'insensitive' },
             };
+
+            if (companyId) {
+                where.companyId = companyId;
+            }
 
             const fleets = await this.prisma.fleet.findMany({
                 where,
@@ -75,12 +74,17 @@ export class FleetsService {
         }
     }
 
-    async findOne(id: string) {
+    async findOne(id: string, companyId?: string) {
         try {
             if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
 
-            const fleet = await this.prisma.fleet.findUnique({
-                where: { id },
+            const where: any = { id };
+            if (companyId) {
+                where.companyId = companyId;
+            }
+
+            const fleet = await this.prisma.fleet.findFirst({
+                where,
             });
 
             if (!fleet || fleet.isDeleted) {

@@ -90,20 +90,20 @@ export class DefectAttachmentService {
       }
 
       // Check defect exists and belongs to company if companyId provided
+      // Check defect exists and belongs to company if companyId provided
+      let defect;
       if (companyId) {
-        const defect = await this.prisma.defect.findFirst({
+        defect = await this.prisma.defect.findFirst({
           where: { id: defectId, companyId },
         });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
       } else {
-        const defect = await this.prisma.defect.findUnique({
+        defect = await this.prisma.defect.findUnique({
           where: { id: defectId },
         });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
+      }
+
+      if (!defect) {
+        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       const attachments = await this.prisma.defectAttachment.findMany({

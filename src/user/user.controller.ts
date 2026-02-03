@@ -14,7 +14,6 @@ import { Roles } from '../auth/decorator/roles.decorator';
 export class UserController {
   constructor(private readonly userService: UserService) { }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Post()
   @ApiOperation({ summary: 'Create a new user' })
   @ApiBody({ type: CreateUserDto })
@@ -24,21 +23,20 @@ export class UserController {
     return this.userService.create(createUserDto);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Get()
   @ApiOperation({ summary: 'Get all users with pagination and search' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID to filter users by' })
+
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
   @ApiResponse({ status: 200, description: 'List of users retrieved successfully' })
   findAllUsers(
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
     @Request() req: any
   ) {
+    const companyId = req.user?.companyId;
     const role = req.user.role
     return this.userService.findAllUsers(companyId, page, limit, search, role);
   }
@@ -52,8 +50,9 @@ export class UserController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any
   ) {
-    const role = req.user.role
-    return this.userService.findUserById(id, role);
+    const role = req.user.role;
+    const companyId = req.user?.companyId;
+    return this.userService.findUserById(id, role, companyId);
   }
 
   @Patch(":id")
@@ -72,7 +71,6 @@ export class UserController {
     return this.userService.updateUserByIdAndCompany(id, updateUserDto, role);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Delete(':id')
   @ApiOperation({ summary: 'Delete user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
