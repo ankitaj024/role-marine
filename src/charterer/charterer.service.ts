@@ -77,28 +77,31 @@ export class ChartererService {
 
   async findAll(companyId: string, page: number, limit: number, search: string) {
     try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      if (companyId) {
+        // Check if company exists
+        const company = await this.prisma.company.findUnique({
+          where: { id: companyId },
+        });
+        if (!company) {
+          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
       }
 
-      // Check if company exists
-      const company = await this.prisma.company.findUnique({
-        where: { id: companyId },
-      });
-      if (!company) {
-        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      const where: any = {
+        name: {
+          contains: search,
+          mode: 'insensitive',
+        },
+      };
+
+      if (companyId) {
+        where.companyId = companyId;
       }
 
       const charterers = await this.prisma.charterer.findMany({
         skip: (page - 1) * limit,
         take: limit,
-        where: {
-          companyId,
-          name: {
-            contains: search,
-            mode: 'insensitive',
-          },
-        },
+        where,
         include: {
           company: {
             select: {
@@ -124,16 +127,19 @@ export class ChartererService {
     }
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, companyId?: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const charterer = await this.prisma.charterer.findUnique({
-        where: {
-          id,
-        },
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
+      }
+
+      const charterer = await this.prisma.charterer.findFirst({
+        where,
         include: {
           company: {
             select: {
@@ -162,7 +168,7 @@ export class ChartererService {
 
   async update(id: string, companyId: string, updateChartererDto: UpdateChartererDto) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
@@ -173,8 +179,13 @@ export class ChartererService {
         );
       }
 
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
+      }
+
       const charterer = await this.prisma.charterer.findFirst({
-        where: { id, companyId },
+        where,
       });
 
       if (!charterer) {

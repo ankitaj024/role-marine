@@ -14,7 +14,7 @@ import { Roles } from '../auth/decorator/roles.decorator';
 export class DefectAttachmentController {
   constructor(private readonly defectAttachmentService: DefectAttachmentService) { }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
+
   @Post()
   @ApiOperation({ summary: 'Create a new defect attachment' })
   @ApiBody({ type: CreateDefectAttachmentDto })
@@ -29,26 +29,24 @@ export class DefectAttachmentController {
     return this.defectAttachmentService.create(createDefectAttachmentDto, uploadedById);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
+
   @Get('defect/:defectId')
   @ApiOperation({ summary: 'Get all attachments for a defect' })
   @ApiParam({ name: 'defectId', type: String, description: 'Defect ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
+
   @ApiResponse({ status: 200, description: 'List of attachments retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findAll(
     @Param('defectId', new ParseUUIDPipe()) defectId: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
+
     return this.defectAttachmentService.findAll(defectId, companyId);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
+
   @Get(':id')
   @ApiOperation({ summary: 'Get defect attachment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
@@ -61,25 +59,19 @@ export class DefectAttachmentController {
     return this.defectAttachmentService.findOne(id);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
   @Patch(':id',)
   @ApiOperation({ summary: 'Update defect attachment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
   @ApiBody({ type: UpdateDefectAttachmentDto })
   @ApiResponse({ status: 200, description: 'Attachment updated successfully' })
   @ApiResponse({ status: 404, description: 'Attachment not found' })
   @ApiResponse({ status: 403, description: 'Forbidden - can only update your own attachments' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectAttachmentDto: UpdateDefectAttachmentDto,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     const userId = req.user?.id;
     if (!userId) {
       throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
@@ -87,7 +79,7 @@ export class DefectAttachmentController {
     return this.defectAttachmentService.update(id, companyId, updateDefectAttachmentDto, userId);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
+
   @Delete(':id')
   @ApiOperation({ summary: 'Delete defect attachment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })

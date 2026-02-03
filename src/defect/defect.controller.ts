@@ -92,12 +92,7 @@ export class DefectController {
   @ApiOperation({
     summary: 'Get all defects for a company (pagination & search)',
   })
-  @ApiQuery({
-    name: 'companyId',
-    required: false,
-    type: String,
-    description: 'Company ID to filter defects by',
-  })
+
   @ApiQuery({
     name: 'vesselId',
     required: false,
@@ -145,17 +140,13 @@ export class DefectController {
     @Request() req: any,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Query('companyId') companyId?: string,
     @Query('vesselId') vesselId?: string,
     @Query('search') search: string = '',
     @Query('status') status?: DefectStatus,
     @Query('severity') severity?: DefectSeverity,
   ) {
     const role = req.user.role;
-    // Use companyId from authenticated user if not provided
-    if (req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     return this.defectService.findAll(
       companyId || '',
       vesselId,
@@ -178,32 +169,23 @@ export class DefectController {
     @Request() req: any,
   ) {
     const role = req.user.role;
-    return this.defectService.findOne(id, role);
+    const companyId = req.user?.companyId;
+    return this.defectService.findOne(id, role, companyId);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update defect by ID and company' })
+  @ApiOperation({ summary: 'Update defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: false,
-    type: String,
-    description: 'Company ID to check defect belongs to',
-  })
   @ApiBody({ type: UpdateDefectDto })
   @ApiResponse({ status: 200, description: 'Defect updated successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectDto: UpdateDefectDto,
     @Request() req: any,
   ) {
     const role = req.user.role;
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     // Pass the authenticated user ID for status history tracking
     const changedByUserId = req.user?.id;
     return this.defectService.update(
@@ -228,15 +210,10 @@ export class DefectController {
     return this.defectService.delete(id, role);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator', 'user')
+
   @Get('export/csv')
   @ApiOperation({ summary: 'Export defects to CSV' })
-  @ApiQuery({
-    name: 'companyId',
-    required: false,
-    type: String,
-    description: 'Company ID to filter defects by',
-  })
+
   @ApiQuery({
     name: 'vesselId',
     required: false,
@@ -265,17 +242,13 @@ export class DefectController {
   @Header('Content-Disposition', 'attachment; filename="defects.csv"')
   export(
     @Request() req: any,
-    @Query('companyId') companyId?: string,
     @Query('vesselId') vesselId?: string,
     @Query('search') search: string = '',
     @Query('status') status?: DefectStatus,
     @Query('severity') severity?: DefectSeverity,
   ) {
     const role = req.user.role;
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     return this.defectService.export(
       companyId || '',
       vesselId,

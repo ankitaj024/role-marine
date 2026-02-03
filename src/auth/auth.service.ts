@@ -141,7 +141,7 @@ export class AuthService {
       if (!isPasswordValid) {
         throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
-      
+
 
       const payload = {
         sub: user.id,
@@ -161,7 +161,35 @@ export class AuthService {
         maxAge: 24 * 60 * 60 * 1000,
       });
 
-      const { password, ...userWithoutPassword } = user;
+      let vesselDetails = [];
+      if (user.vesselIds && user.vesselIds.length > 0) {
+        const vessels = await this.prisma.vessel.findMany({
+          where: {
+            id: { in: user.vesselIds }
+          },
+          select: {
+            id: true,
+            vesselName: true,
+            imoNumber: true,
+            reportStatDate: true,
+            fleet: true
+          }
+        });
+
+        vesselDetails = vessels.map((v) => ({
+          id: v.id,
+          name: v.vesselName,
+          imoNumber: v.imoNumber,
+          reportStatDate: v.reportStatDate,
+          fleet: v.fleet,
+        }));
+      }
+
+      const { password, vesselIds, ...rest } = user;
+      const userWithoutPassword = {
+        ...rest,
+        vesselIds: vesselDetails,
+      };
 
       return res.status(HttpStatus.OK).json(
         response(HttpStatus.OK, loginSuccessful, {
