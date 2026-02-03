@@ -37,7 +37,6 @@ import { errorResponse } from 'src/utils/common';
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SUPER-ADMIN', 'system administrator')
 @Controller('vessel')
 export class VesselController {
   constructor(private readonly vesselService: VesselService) { }
@@ -97,12 +96,7 @@ export class VesselController {
   @ApiOperation({
     summary: 'Get all vessels for a company (pagination & search)',
   })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to filter vessels by',
-  })
+
   @ApiQuery({
     name: 'page',
     required: false,
@@ -128,11 +122,12 @@ export class VesselController {
     description: 'List of vessels retrieved successfully',
   })
   findAll(
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Request() req: any,
     @Query('search') search = '',
   ) {
+    const companyId = req.user?.companyId;
     return this.vesselService.findAll(companyId, page, limit, search);
   }
 
@@ -146,12 +141,7 @@ export class VesselController {
     type: String,
     description: 'User ID to filter vessels by assignment',
   })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to filter vessels by',
-  })
+
   @ApiQuery({
     name: 'page',
     required: false,
@@ -178,11 +168,12 @@ export class VesselController {
   })
   findAssignedToUser(
     @Param('userId', new ParseUUIDPipe()) userId: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Request() req: any,
     @Query('search') search = '',
   ) {
+    const companyId = req.user?.companyId;
     return this.vesselService.findAssignedToUser(userId, companyId, page, limit, search);
   }
 
@@ -194,8 +185,10 @@ export class VesselController {
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: any,
   ) {
-    return this.vesselService.findOne(id);
+    const companyId = req.user?.companyId;
+    return this.vesselService.findOne(id, companyId);
   }
 
   @Patch(':id')
