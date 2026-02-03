@@ -98,26 +98,17 @@ export class ChartererController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update charterer by ID and company' })
+  @ApiOperation({ summary: 'Update charterer by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check charterer belongs to',
-  })
   @ApiBody({ type: UpdateChartererDto })
   @ApiResponse({ status: 200, description: 'Charterer updated successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateChartererDto: UpdateChartererDto,
     @Request() req: any,
   ) {
-    if (req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     return this.chartererService.update(id, companyId, updateChartererDto);
   }
 

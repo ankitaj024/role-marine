@@ -407,7 +407,7 @@ export class VesselService {
     updateVesselDto: UpdateVesselDto,
   ) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateVesselDto) {
@@ -416,8 +416,14 @@ export class VesselService {
           HttpStatus.BAD_REQUEST,
         );
       }
+
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
+      }
+
       const vessel = await this.prisma.vessel.findFirst({
-        where: { id, companyId },
+        where,
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);

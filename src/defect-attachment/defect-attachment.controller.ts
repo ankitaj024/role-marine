@@ -59,25 +59,19 @@ export class DefectAttachmentController {
     return this.defectAttachmentService.findOne(id);
   }
 
-
   @Patch(':id',)
   @ApiOperation({ summary: 'Update defect attachment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
   @ApiBody({ type: UpdateDefectAttachmentDto })
   @ApiResponse({ status: 200, description: 'Attachment updated successfully' })
   @ApiResponse({ status: 404, description: 'Attachment not found' })
   @ApiResponse({ status: 403, description: 'Forbidden - can only update your own attachments' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectAttachmentDto: UpdateDefectAttachmentDto,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     const userId = req.user?.id;
     if (!userId) {
       throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);

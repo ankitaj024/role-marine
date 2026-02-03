@@ -192,22 +192,17 @@ export class VesselController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update vessel by ID and company' })
+  @ApiOperation({ summary: 'Update vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check vessel belongs to',
-  })
   @ApiBody({ type: UpdateVesselDto })
   @ApiResponse({ status: 200, description: 'Vessel updated successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateVesselDto: UpdateVesselDto,
+    @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
     return this.vesselService.update(id, companyId, updateVesselDto);
   }
 

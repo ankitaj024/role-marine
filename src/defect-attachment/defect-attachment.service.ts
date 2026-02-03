@@ -177,7 +177,7 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   async update(id: string, companyId: string, updateDefectAttachmentDto: UpdateDefectAttachmentDto, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
       }
 
@@ -202,8 +202,8 @@ export class DefectAttachmentService {
         throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Verify defect belongs to company
-      if (attachment.defect.companyId !== companyId) {
+      // Verify defect belongs to company if companyId is provided
+      if (companyId && attachment.defect.companyId !== companyId) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
