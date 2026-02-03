@@ -126,20 +126,20 @@ export class DefectCommentService {
 
       // Check defect exists and belongs to company if companyId provided
       const where: any = { defectId };
+      let defect;
       if (companyId) {
-        const defect = await this.prisma.defect.findFirst({
+        defect = await this.prisma.defect.findFirst({
           where: { id: defectId, companyId },
         });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
       } else {
-        const defect = await this.prisma.defect.findUnique({
+        defect = await this.prisma.defect.findUnique({
           where: { id: defectId },
         });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
+      }
+
+
+      if (!defect) {
+        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       const comments = await this.prisma.defectComment.findMany({
@@ -170,7 +170,7 @@ export class DefectCommentService {
   // ----------------------------------------------
   // GET COMMENT BY ID
   // ----------------------------------------------
-  async findOne(id: string) {
+  async findOne(id: string, companyId?: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -200,6 +200,10 @@ export class DefectCommentService {
         throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
       }
 
+      // Check if defective belongs to company if provided
+      if (companyId && comment.defect?.companyId !== companyId) {
+        throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
+      }
 
       return response(HttpStatus.OK, defectCommentfoundSuccessfully, comment);
     } catch (error) {
@@ -212,7 +216,7 @@ export class DefectCommentService {
   // ----------------------------------------------
   async update(id: string, companyId: string, updateDefectCommentDto: UpdateDefectCommentDto, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
       }
 
@@ -237,8 +241,8 @@ export class DefectCommentService {
         throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Verify defect belongs to company
-      if (comment.defect.companyId !== companyId) {
+      // Verify defect belongs to company if companyId is provided
+      if (companyId && comment.defect.companyId !== companyId) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 

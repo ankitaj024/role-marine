@@ -11,7 +11,6 @@ import { Roles } from 'src/auth/decorator/roles.decorator';
 @ApiTags('Tags')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SUPER-ADMIN', 'system administrator')
 @Controller('tags')
 export class TagsController {
     constructor(private readonly tagsService: TagsService) { }
@@ -30,14 +29,15 @@ export class TagsController {
     @ApiQuery({ name: 'page', type: Number, required: false, description: 'Page number' })
     @ApiQuery({ name: 'limit', type: Number, required: false, description: 'Items per page' })
     @ApiQuery({ name: 'search', type: String, required: false, description: 'Search term' })
-    @ApiQuery({ name: 'companyId', type: String, required: true, description: 'Company ID' })
+
     @ApiResponse({ status: 200, description: 'Tags found successfully' })
     findAll(
         @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
         @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
         @Query('search') search: string = '',
-        @Query('companyId', new ParseUUIDPipe()) companyId: string,
+        @Request() req: any,
     ) {
+        const companyId = req.user?.companyId;
         return this.tagsService.findAllTags(page, limit, search, companyId);
     }
 
@@ -46,8 +46,9 @@ export class TagsController {
     @ApiParam({ name: 'id', type: String, description: 'Tag ID' })
     @ApiResponse({ status: 200, description: 'Tag found successfully' })
     @ApiResponse({ status: 404, description: 'Tag not found' })
-    findOne(@Param('id', new ParseUUIDPipe()) id: string) {
-        return this.tagsService.findTagById(id);
+    findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+        const companyId = req.user?.companyId;
+        return this.tagsService.findTagById(id, companyId);
     }
 
     @Patch(':id')

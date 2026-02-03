@@ -28,18 +28,15 @@ export class DefectCommentController {
   @Get('defect/:defectId')
   @ApiOperation({ summary: 'Get all comments for a defect' })
   @ApiParam({ name: 'defectId', type: String, description: 'Defect ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
+
   @ApiResponse({ status: 200, description: 'List of comments retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findAll(
     @Param('defectId', new ParseUUIDPipe()) defectId: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     return this.defectCommentService.findAll(defectId, companyId);
   }
 
@@ -52,27 +49,24 @@ export class DefectCommentController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any
   ) {
-    return this.defectCommentService.findOne(id);
+    const companyId = req.user?.companyId;
+    return this.defectCommentService.findOne(id, companyId);
   }
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update defect comment by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Comment ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Company ID to verify defect belongs to company' })
   @ApiBody({ type: UpdateDefectCommentDto })
   @ApiResponse({ status: 200, description: 'Comment updated successfully' })
   @ApiResponse({ status: 404, description: 'Comment not found' })
   @ApiResponse({ status: 403, description: 'Forbidden - can only update your own comments' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectCommentDto: UpdateDefectCommentDto,
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     const userId = req.user?.id;
     if (!userId) {
       throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
