@@ -136,7 +136,7 @@ export class DefectCommentService {
           where: { id: defectId },
         });
       }
-      
+
 
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
@@ -216,7 +216,7 @@ export class DefectCommentService {
   // ----------------------------------------------
   async update(id: string, companyId: string, updateDefectCommentDto: UpdateDefectCommentDto, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
       }
 
@@ -241,8 +241,8 @@ export class DefectCommentService {
         throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Verify defect belongs to company
-      if (comment.defect.companyId !== companyId) {
+      // Verify defect belongs to company if companyId is provided
+      if (companyId && comment.defect.companyId !== companyId) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 

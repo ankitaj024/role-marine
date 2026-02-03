@@ -168,7 +168,7 @@ export class ChartererService {
 
   async update(id: string, companyId: string, updateChartererDto: UpdateChartererDto) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
@@ -179,8 +179,13 @@ export class ChartererService {
         );
       }
 
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
+      }
+
       const charterer = await this.prisma.charterer.findFirst({
-        where: { id, companyId },
+        where,
       });
 
       if (!charterer) {

@@ -174,28 +174,18 @@ export class DefectController {
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update defect by ID and company' })
+  @ApiOperation({ summary: 'Update defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: false,
-    type: String,
-    description: 'Company ID to check defect belongs to',
-  })
   @ApiBody({ type: UpdateDefectDto })
   @ApiResponse({ status: 200, description: 'Defect updated successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateDefectDto: UpdateDefectDto,
     @Request() req: any,
   ) {
     const role = req.user.role;
-    // Use companyId from authenticated user if not provided
-    if (!companyId && req.user?.companyId) {
-      companyId = req.user.companyId;
-    }
+    const companyId = req.user?.companyId;
     // Pass the authenticated user ID for status history tracking
     const changedByUserId = req.user?.id;
     return this.defectService.update(

@@ -745,7 +745,7 @@ export class DefectService {
     role?: string,
   ) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
@@ -755,16 +755,18 @@ export class DefectService {
           HttpStatus.BAD_REQUEST,
         );
       }
-      let defect;
-      if (role === 'SUPER-ADMIN') {
-        defect = await this.prisma.defect.findFirst({
-          where: { id, companyId },
-        });
-      } else {
-        defect = await this.prisma.defect.findFirst({
-          where: { id, companyId, isDeleted: false },
-        });
+
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
       }
+      if (role !== 'SUPER-ADMIN') {
+        where.isDeleted = false;
+      }
+
+      const defect = await this.prisma.defect.findFirst({
+        where,
+      });
 
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
