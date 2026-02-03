@@ -70,13 +70,12 @@ export class TagsService {
     // ----------------------------------------------
     async findAllTags(page: number, limit: number, search: string, companyId: string) {
         try {
-            if (!companyId) {
-                throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
-            }
-
             const whereCondition: any = {
                 isDeleted: false,
-                companyId: companyId
+            }
+
+            if (companyId) {
+                whereCondition.companyId = companyId;
             }
 
             if (search) {
@@ -100,17 +99,22 @@ export class TagsService {
     // ----------------------------------------------
     // GET TAG BY ID
     // ----------------------------------------------
-    async findTagById(id: string) {
+    async findTagById(id: string, companyId?: string) {
         try {
             if (!id) {
                 throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
             }
 
+            const where: any = {
+                id,
+                isDeleted: false
+            };
+            if (companyId) {
+                where.companyId = companyId;
+            }
+
             const tag = await this.prisma.tag.findFirst({
-                where: {
-                    id,
-                    isDeleted: false
-                }
+                where
             });
 
             if (!tag) {

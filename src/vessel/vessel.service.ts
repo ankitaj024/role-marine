@@ -97,7 +97,7 @@ export class VesselService {
     }
   }
 
-  
+
   async createFromCsv(file: any, companyId: string) {
     try {
       if (!file) {
@@ -262,24 +262,29 @@ export class VesselService {
 
   async findAll(companyId: string, page = 1, limit = 10, search = '') {
     try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      if (companyId) {
+        // Check company exists
+        const company = await this.prisma.company.findUnique({
+          where: { id: companyId },
+        });
+        if (!company) {
+          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
       }
-      // Check company exists
-      const company = await this.prisma.company.findUnique({
-        where: { id: companyId },
-      });
-      if (!company) {
-        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+
+      const where: any = {
+        OR: [
+          { vesselName: { contains: search, mode: 'insensitive' } },],
+      };
+
+      if (companyId) {
+        where.companyId = companyId;
       }
+
       const vessels = await this.prisma.vessel.findMany({
         skip: (page - 1) * limit,
         take: limit,
-        where: {
-          companyId,
-          OR: [
-            { vesselName: { contains: search, mode: 'insensitive' } },],
-        },
+        where,
         orderBy: { createdAt: 'desc' },
         include: {
           fleet: true,
@@ -303,16 +308,18 @@ export class VesselService {
 
   async findAssignedToUser(userId: string, companyId: string, page = 1, limit = 10, search = '') {
     try {
-      if (!userId || !companyId) {
+      if (!userId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      // Check company exists
-      const company = await this.prisma.company.findUnique({
-        where: { id: companyId },
-      });
-      if (!company) {
-        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      if (companyId) {
+        // Check company exists
+        const company = await this.prisma.company.findUnique({
+          where: { id: companyId },
+        });
+        if (!company) {
+          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
       }
 
       // Check user exists
@@ -323,16 +330,21 @@ export class VesselService {
         throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
+      const where: any = {
+        assignedToId: userId,
+        OR: [
+          { vesselName: { contains: search, mode: 'insensitive' } },
+        ],
+      };
+
+      if (companyId) {
+        where.companyId = companyId;
+      }
+
       const vessels = await this.prisma.vessel.findMany({
         skip: (page - 1) * limit,
         take: limit,
-        where: {
-          companyId,
-          assignedToId: userId,
-          OR: [
-            { vesselName: { contains: search, mode: 'insensitive' } },
-          ],
-        },
+        where,
         orderBy: { createdAt: 'desc' },
         include: {
           fleet: true,
@@ -355,13 +367,17 @@ export class VesselService {
     }
   }
 
-  async findOne(id: string) {
+  async findOne(id: string, companyId?: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const vessel = await this.prisma.vessel.findUnique({
-        where: { id },
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
+      }
+      const vessel = await this.prisma.vessel.findFirst({
+        where,
         include: {
           fleet: true,
           assignedTo: {

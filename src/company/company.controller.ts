@@ -13,7 +13,6 @@ import { Roles } from '../auth/decorator/roles.decorator';
 export class CompanyController {
   constructor(private readonly companyService: CompanyService) { }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Get()
   @ApiOperation({ summary: 'Get company by ID' })
   @ApiQuery({ name: 'id', type: String, description: 'Company ID', required: false })
@@ -21,24 +20,23 @@ export class CompanyController {
   @ApiResponse({ status: 404, description: 'Company not found' })
   findOne(@Query('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
     const role = req.user.role
-    if (!id && req.user.companyId) {
-       id = req.user.companyId
+    if (req.user?.companyId) {
+      id = req.user.companyId
     }
     return this.companyService.findCompanyById(id, role);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
   @Patch(':id')
   @ApiOperation({ summary: 'Update company by ID' })
-  @ApiQuery({ name: 'id', type: String, description: 'Company ID', required:false })
+  @ApiQuery({ name: 'id', type: String, description: 'Company ID', required: false })
   @ApiBody({ type: UpdateCompanyDto })
   @ApiResponse({ status: 200, description: 'Company updated successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
-  updateCompany(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any ) {
+  updateCompany(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any) {
     const role = req.user.role
     if (!id && req.user.companyId) {
       id = req.user.companyId
-   }
+    }
     return this.companyService.updateCompany(id, updateCompanyDto, role);
   }
 }
