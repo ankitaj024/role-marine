@@ -1,4 +1,4 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request, ParseUUIDPipe, DefaultValuePipe, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request, ParseUUIDPipe, DefaultValuePipe, ParseIntPipe, HttpException, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { UserService } from './user.service';
 import { CreateUserDto } from './dto/create-user.dto';
@@ -6,6 +6,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { companyIdRequired } from '../utils/constant';
 
 @ApiTags('Users')
 @ApiBearerAuth('JWT-auth')
@@ -37,6 +38,9 @@ export class UserController {
     @Request() req: any
   ) {
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     const role = req.user.role
     return this.userService.findAllUsers(companyId, page, limit, search, role);
   }
@@ -52,6 +56,9 @@ export class UserController {
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.userService.findUserById(id, role, companyId);
   }
 

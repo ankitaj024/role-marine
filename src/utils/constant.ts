@@ -103,3 +103,10 @@ export const fleetUpdatedSuccessfully = "Fleet updated successfully";
 export const fleetDeletedSuccessfully = "Fleet deleted successfully";
 export const fleetCreatedSuccessfully = "Fleet created successfully";
 export const fleetFoundSuccessfully = "Fleet found successfully";
+//auth-errors
+export const companyIdRequired = "Company ID is required to access";
+export const userNotAuthenticated = "User not authenticated";
+export const updateOwnAttachmentOnly = "You can only update your own attachments";
+export const deleteOwnAttachmentOnly = "You can only delete your own attachments";
+export const updateOwnCommentOnly = "You can only update your own comments";
+export const deleteOwnCommentOnly = "You can only delete your own comments";

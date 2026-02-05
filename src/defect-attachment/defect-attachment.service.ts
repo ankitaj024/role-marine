@@ -13,7 +13,9 @@ import {
   defectNotFound,
   userNotFound,
   pleaseProvideValidCompanyId,
-  userNotFoundWithId
+  userNotFoundWithId,
+  updateOwnAttachmentOnly,
+  deleteOwnAttachmentOnly
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
@@ -90,17 +92,9 @@ export class DefectAttachmentService {
       }
 
       // Check defect exists and belongs to company if companyId provided
-      // Check defect exists and belongs to company if companyId provided
-      let defect;
-      if (companyId) {
-        defect = await this.prisma.defect.findFirst({
-          where: { id: defectId, companyId },
-        });
-      } else {
-        defect = await this.prisma.defect.findUnique({
-          where: { id: defectId },
-        });
-      }
+      const defect = await this.prisma.defect.findFirst({
+        where: { id: defectId, companyId },
+      });
 
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
@@ -134,7 +128,7 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // GET ATTACHMENT BY ID
   // ----------------------------------------------
-  async findOne(id: string) {
+  async findOne(id: string, companyId?: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -163,6 +157,10 @@ export class DefectAttachmentService {
       });
 
       if (!attachment) {
+        throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+      }
+
+      if (attachment.defect.companyId !== companyId) {
         throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
       }
 
@@ -209,7 +207,7 @@ export class DefectAttachmentService {
 
       // Only allow uploader to update their own attachment
       if (attachment.uploadedBy !== userId) {
-        throw new HttpException('You can only update your own attachments', HttpStatus.FORBIDDEN);
+        throw new HttpException(updateOwnAttachmentOnly, HttpStatus.FORBIDDEN);
       }
 
       const updateData: any = {};

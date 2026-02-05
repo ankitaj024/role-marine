@@ -1,8 +1,9 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request, ParseUUIDPipe, DefaultValuePipe, ParseIntPipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Request, ParseUUIDPipe, DefaultValuePipe, ParseIntPipe, HttpException, HttpStatus } from '@nestjs/common';
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiQuery, ApiBody, ApiParam } from '@nestjs/swagger';
 import { TagsService } from './tags.service';
 import { CreateTagDto } from './dto/create-tag.dto';
 import { UpdateTagDto } from './dto/update-tag.dto';
+import { companyIdRequired } from '../utils/constant';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorator/roles.decorator';
@@ -38,6 +39,9 @@ export class TagsController {
         @Request() req: any,
     ) {
         const companyId = req.user?.companyId;
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
         return this.tagsService.findAllTags(page, limit, search, companyId);
     }
 
@@ -48,6 +52,9 @@ export class TagsController {
     @ApiResponse({ status: 404, description: 'Tag not found' })
     findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
         const companyId = req.user?.companyId;
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
         return this.tagsService.findTagById(id, companyId);
     }
 

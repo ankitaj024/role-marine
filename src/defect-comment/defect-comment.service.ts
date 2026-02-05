@@ -13,7 +13,9 @@ import {
   defectCommentUpdatedSuccessfully,
   defectNotFound,
   userNotFound,
-  pleaseProvideValidCompanyId
+  pleaseProvideValidCompanyId,
+  updateOwnCommentOnly,
+  deleteOwnCommentOnly
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -126,17 +128,9 @@ export class DefectCommentService {
 
       // Check defect exists and belongs to company if companyId provided
       const where: any = { defectId };
-      let defect;
-      if (companyId) {
-        defect = await this.prisma.defect.findFirst({
-          where: { id: defectId, companyId },
-        });
-      } else {
-        defect = await this.prisma.defect.findUnique({
-          where: { id: defectId },
-        });
-      }
-
+      const defect = await this.prisma.defect.findFirst({
+        where: { id: defectId, companyId },
+      });
 
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
@@ -201,7 +195,7 @@ export class DefectCommentService {
       }
 
       // Check if defective belongs to company if provided
-      if (companyId && comment.defect?.companyId !== companyId) {
+      if (comment.defect?.companyId !== companyId) {
         throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
       }
 
@@ -248,7 +242,7 @@ export class DefectCommentService {
 
       // Only allow author to update their own comment
       if (comment.authorId !== userId) {
-        throw new HttpException('You can only update your own comments', HttpStatus.FORBIDDEN);
+        throw new HttpException(updateOwnCommentOnly, HttpStatus.FORBIDDEN);
       }
 
       const updateData: any = {};
@@ -323,7 +317,7 @@ export class DefectCommentService {
       // Only allow author to delete their own comment (or admin roles)
       // For now, allowing author only - can be extended for admin roles
       if (comment.authorId !== userId) {
-        throw new HttpException('You can only delete your own comments', HttpStatus.FORBIDDEN);
+        throw new HttpException(deleteOwnCommentOnly, HttpStatus.FORBIDDEN);
       }
 
       const deletedComment = await this.prisma.defectComment.delete({ where: { id } });

@@ -15,6 +15,8 @@ import {
   Header,
   UploadedFile,
   UseInterceptors,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -37,6 +39,7 @@ import { DefectStatus, DefectSeverity } from '@prisma/client';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
 import { ImportDefectDto } from './dto/import-defect.dto';
+import { companyIdRequired } from '../utils/constant';
 
 @ApiTags('Defects')
 @ApiBearerAuth('JWT-auth')
@@ -147,6 +150,9 @@ export class DefectController {
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.defectService.findAll(
       companyId || '',
       vesselId,
@@ -170,6 +176,9 @@ export class DefectController {
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.defectService.findOne(id, role, companyId);
   }
 
@@ -249,6 +258,9 @@ export class DefectController {
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.defectService.export(
       companyId || '',
       vesselId,

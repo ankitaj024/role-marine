@@ -74,9 +74,7 @@ export class TagsService {
                 isDeleted: false,
             }
 
-            if (companyId) {
-                whereCondition.companyId = companyId;
-            }
+            whereCondition.companyId = companyId;
 
             if (search) {
                 whereCondition.title = { contains: search, mode: 'insensitive' };
@@ -107,11 +105,9 @@ export class TagsService {
 
             const where: any = {
                 id,
-                isDeleted: false
+                isDeleted: false,
+                companyId
             };
-            if (companyId) {
-                where.companyId = companyId;
-            }
 
             const tag = await this.prisma.tag.findFirst({
                 where
