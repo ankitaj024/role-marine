@@ -12,10 +12,13 @@ import {
     ParseUUIDPipe,
     DefaultValuePipe,
     ParseIntPipe,
+    HttpException,
+    HttpStatus,
 } from '@nestjs/common';
 import { FleetsService } from './fleets.service';
 import { CreateFleetDto } from './dto/create-fleet.dto';
 import { UpdateFleetDto } from './dto/update-fleet.dto';
+import { companyIdRequired } from '../utils/constant';
 import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
@@ -49,12 +52,18 @@ export class FleetsController {
         @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
     ) {
         const companyId = req.user?.companyId;
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
         return this.fleetsService.findAll(companyId, search, page, limit);
     }
     @Get(':id')
     @ApiOperation({ summary: 'Get fleet by ID' })
     findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
         const companyId = req.user?.companyId;
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
         return this.fleetsService.findOne(id, companyId);
     }
 

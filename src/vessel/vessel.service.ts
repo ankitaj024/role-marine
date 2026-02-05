@@ -262,14 +262,12 @@ export class VesselService {
 
   async findAll(companyId: string, page = 1, limit = 10, search = '') {
     try {
-      if (companyId) {
-        // Check company exists
-        const company = await this.prisma.company.findUnique({
-          where: { id: companyId },
-        });
-        if (!company) {
-          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       const where: any = {
@@ -277,9 +275,7 @@ export class VesselService {
           { vesselName: { contains: search, mode: 'insensitive' } },],
       };
 
-      if (companyId) {
-        where.companyId = companyId;
-      }
+      where.companyId = companyId;
 
       const vessels = await this.prisma.vessel.findMany({
         skip: (page - 1) * limit,
@@ -312,14 +308,12 @@ export class VesselService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      if (companyId) {
-        // Check company exists
-        const company = await this.prisma.company.findUnique({
-          where: { id: companyId },
-        });
-        if (!company) {
-          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       // Check user exists
@@ -337,9 +331,7 @@ export class VesselService {
         ],
       };
 
-      if (companyId) {
-        where.companyId = companyId;
-      }
+      where.companyId = companyId;
 
       const vessels = await this.prisma.vessel.findMany({
         skip: (page - 1) * limit,
@@ -372,10 +364,7 @@ export class VesselService {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const where: any = { id };
-      if (companyId) {
-        where.companyId = companyId;
-      }
+      const where: any = { id, companyId };
       const vessel = await this.prisma.vessel.findFirst({
         where,
         include: {

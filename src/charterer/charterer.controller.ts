@@ -12,6 +12,8 @@ import {
   DefaultValuePipe,
   ParseIntPipe,
   Request,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -28,6 +30,7 @@ import { UpdateChartererDto } from './dto/update-charterer.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { companyIdRequired } from '../utils/constant';
 
 @ApiTags('Charterers')
 @ApiBearerAuth('JWT-auth')
@@ -81,6 +84,9 @@ export class ChartererController {
     @Query('search') search: string = '',
   ) {
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.chartererService.findAll(companyId, page, limit, search);
   }
 
@@ -94,6 +100,9 @@ export class ChartererController {
     @Request() req: any,
   ) {
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.chartererService.findOne(id, companyId);
   }
 
