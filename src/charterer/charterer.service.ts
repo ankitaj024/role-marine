@@ -77,14 +77,12 @@ export class ChartererService {
 
   async findAll(companyId: string, page: number, limit: number, search: string) {
     try {
-      if (companyId) {
-        // Check if company exists
-        const company = await this.prisma.company.findUnique({
-          where: { id: companyId },
-        });
-        if (!company) {
-          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
+      // Check if company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       const where: any = {
@@ -94,9 +92,7 @@ export class ChartererService {
         },
       };
 
-      if (companyId) {
-        where.companyId = companyId;
-      }
+      where.companyId = companyId;
 
       const charterers = await this.prisma.charterer.findMany({
         skip: (page - 1) * limit,
@@ -133,10 +129,7 @@ export class ChartererService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const where: any = { id };
-      if (companyId) {
-        where.companyId = companyId;
-      }
+      const where: any = { id, companyId };
 
       const charterer = await this.prisma.charterer.findFirst({
         where,

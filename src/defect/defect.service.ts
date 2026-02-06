@@ -397,13 +397,12 @@ export class DefectService {
     role?: string,
   ) {
     try {
-      if (companyId) {
-        const company = await this.prisma.company.findUnique({
-          where: { id: companyId },
-        });
-        if (!company) {
-          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
@@ -502,9 +501,7 @@ export class DefectService {
       where.isDeleted = false;
     }
 
-    if (companyId) {
-      where.companyId = companyId;
-    }
+    where.companyId = companyId;
 
     if (vesselId) {
       where.vesselId = vesselId;
@@ -533,14 +530,12 @@ export class DefectService {
     role?: string,
   ) {
     try {
-      if (companyId) {
-        // Check company exists
-        const company = await this.prisma.company.findUnique({
-          where: { id: companyId },
-        });
-        if (!company) {
-          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);

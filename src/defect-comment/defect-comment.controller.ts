@@ -6,6 +6,7 @@ import { UpdateDefectCommentDto } from './dto/update-defect-comment.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { companyIdRequired, userNotAuthenticated } from '../utils/constant';
 
 @ApiTags('Defect Comments')
 @ApiBearerAuth('JWT-auth')
@@ -37,6 +38,9 @@ export class DefectCommentController {
   ) {
     // Use companyId from authenticated user if not provided
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.defectCommentService.findAll(defectId, companyId);
   }
 
@@ -50,6 +54,9 @@ export class DefectCommentController {
     @Request() req: any
   ) {
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.defectCommentService.findOne(id, companyId);
   }
 
@@ -69,7 +76,7 @@ export class DefectCommentController {
     const companyId = req.user?.companyId;
     const userId = req.user?.id;
     if (!userId) {
-      throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
+      throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
     return this.defectCommentService.update(id, companyId, updateDefectCommentDto, userId);
   }
@@ -86,7 +93,7 @@ export class DefectCommentController {
   ) {
     const userId = req.user?.id;
     if (!userId) {
-      throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
+      throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
     return this.defectCommentService.delete(id, userId);
   }

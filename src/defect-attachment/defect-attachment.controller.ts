@@ -6,6 +6,7 @@ import { UpdateDefectAttachmentDto } from './dto/update-defect-attachment.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { companyIdRequired, userNotAuthenticated } from '../utils/constant';
 
 @ApiTags('Defect Attachments')
 @ApiBearerAuth('JWT-auth')
@@ -13,6 +14,7 @@ import { Roles } from '../auth/decorator/roles.decorator';
 @Controller('defect-attachment')
 export class DefectAttachmentController {
   constructor(private readonly defectAttachmentService: DefectAttachmentService) { }
+
 
 
   @Post()
@@ -42,6 +44,9 @@ export class DefectAttachmentController {
   ) {
     // Use companyId from authenticated user if not provided
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
 
     return this.defectAttachmentService.findAll(defectId, companyId);
   }
@@ -56,7 +61,11 @@ export class DefectAttachmentController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any
   ) {
-    return this.defectAttachmentService.findOne(id);
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.defectAttachmentService.findOne(id, companyId);
   }
 
   @Patch(':id',)
@@ -74,7 +83,7 @@ export class DefectAttachmentController {
     const companyId = req.user?.companyId;
     const userId = req.user?.id;
     if (!userId) {
-      throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
+      throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
     return this.defectAttachmentService.update(id, companyId, updateDefectAttachmentDto, userId);
   }
@@ -92,7 +101,7 @@ export class DefectAttachmentController {
   ) {
     const userId = req.user?.id;
     if (!userId) {
-      throw new HttpException('User not authenticated', HttpStatus.UNAUTHORIZED);
+      throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
     return this.defectAttachmentService.delete(id, userId);
   }

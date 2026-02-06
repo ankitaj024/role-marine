@@ -148,14 +148,12 @@ export class UserService {
     role: string
   ) {
     try {
-      if (companyId) {
-        // Check if company exists
-        const company = await this.prisma.company.findUnique({
-          where: { id: companyId },
-        });
-        if (!company) {
-          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
+      // Check if company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
       let users;
@@ -177,9 +175,7 @@ export class UserService {
           ],
         };
 
-        if (companyId) {
-          where.companyId = companyId;
-        }
+        where.companyId = companyId;
 
         users = await this.prisma.user.findMany({
           skip: (page - 1) * limit,
@@ -217,9 +213,7 @@ export class UserService {
           ],
         };
 
-        if (companyId) {
-          where.companyId = companyId;
-        }
+        where.companyId = companyId;
 
         users = await this.prisma.user.findMany({
           skip: (page - 1) * limit,
@@ -268,9 +262,7 @@ export class UserService {
       }
       else {
         const where: any = { id };
-        if (companyId) {
-          where.companyId = companyId;
-        }
+        where.companyId = companyId;
 
         user = await this.prisma.user.findFirst({
           where,
