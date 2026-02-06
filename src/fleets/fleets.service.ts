@@ -52,9 +52,7 @@ export class FleetsService {
                 name: { contains: search, mode: 'insensitive' },
             };
 
-            if (companyId) {
-                where.companyId = companyId;
-            }
+            where.companyId = companyId;
 
             const fleets = await this.prisma.fleet.findMany({
                 where,
@@ -78,10 +76,7 @@ export class FleetsService {
         try {
             if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
 
-            const where: any = { id };
-            if (companyId) {
-                where.companyId = companyId;
-            }
+            const where: any = { id, companyId };
 
             const fleet = await this.prisma.fleet.findFirst({
                 where,

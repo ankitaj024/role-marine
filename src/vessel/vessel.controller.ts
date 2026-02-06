@@ -14,6 +14,8 @@ import {
   Request,
   ParseIntPipe,
   DefaultValuePipe,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -33,6 +35,7 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
+import { companyIdRequired } from '../utils/constant';
 
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
@@ -128,6 +131,9 @@ export class VesselController {
     @Query('search') search = '',
   ) {
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.vesselService.findAll(companyId, page, limit, search);
   }
 
@@ -174,6 +180,9 @@ export class VesselController {
     @Query('search') search = '',
   ) {
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.vesselService.findAssignedToUser(userId, companyId, page, limit, search);
   }
 
@@ -188,6 +197,9 @@ export class VesselController {
     @Request() req: any,
   ) {
     const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.vesselService.findOne(id, companyId);
   }
 
