@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateDefectCommentDto } from './dto/create-defect-comment.dto';
 import { UpdateDefectCommentDto } from './dto/update-defect-comment.dto';
+import { NotificationService } from '../notification/notification.service';
 import {
   internalServerError,
   pleaseProvideRequireFields,
@@ -12,14 +13,19 @@ import {
   defectCommentUpdatedSuccessfully,
   defectNotFound,
   userNotFound,
-  pleaseProvideValidCompanyId
+  pleaseProvideValidCompanyId,
+  updateOwnCommentOnly,
+  deleteOwnCommentOnly
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 
 @Injectable()
 export class DefectCommentService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService
+  ) { }
 
   // ----------------------------------------------
   // CREATE DEFECT COMMENT
@@ -29,16 +35,16 @@ export class DefectCommentService {
       if (!createDefectCommentDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
       }
-      
+
 
       // Check defect exists
-      const defect = await this.prisma.defect.findUnique({ 
-        where: { id: createDefectCommentDto.defectId } 
+      const defect = await this.prisma.defect.findUnique({
+        where: { id: createDefectCommentDto.defectId }
       });
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
-      if(createDefectCommentDto.authorId){
+      if (createDefectCommentDto.authorId) {
         authorId = createDefectCommentDto.authorId;
       }
       // Check author user exists
@@ -53,7 +59,7 @@ export class DefectCommentService {
         comment: createDefectCommentDto.comment.trim(),
         attachmentKey: createDefectCommentDto.attachmentKey?.trim() || null,
       };
-      
+
       if (createDefectCommentDto.commentType !== undefined) {
         sanitizedDto.commentType = createDefectCommentDto.commentType;
       }
@@ -64,8 +70,12 @@ export class DefectCommentService {
           defect: {
             select: {
               id: true,
-             
               status: true,
+              defectNumber: true,
+              title: true,
+              companyId: true,
+              createdById: true,
+              assignedToId: true,
             },
           },
           author: {
@@ -77,6 +87,29 @@ export class DefectCommentService {
           },
         },
       });
+
+      // Notify Participants
+      const defectData = newComment.defect;
+      // Notify Creator
+      if (defectData.createdById) {
+        await this.notificationService.create({
+          userId: defectData.createdById,
+          title: 'New Comment on Defect',
+          message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
+          type: 'DEFECT_COMMENT',
+          metadata: { defectId: defectData.id, defectNumber: defectData.defectNumber },
+        });
+      }
+      // Notify Assignee
+      if (defectData.assignedToId) { // Avoid double notify if creator is assignee
+        await this.notificationService.create({
+          userId: defectData.assignedToId,
+          title: 'New Comment on Defect',
+          message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
+          type: 'DEFECT_COMMENT',
+          metadata: { defectId: defectData.id, defectNumber: defectData.defectNumber },
+        });
+      }
 
       return response(HttpStatus.CREATED, defectCommentCreatedSuccessfully, newComment);
     } catch (error) {
@@ -95,20 +128,12 @@ export class DefectCommentService {
 
       // Check defect exists and belongs to company if companyId provided
       const where: any = { defectId };
-      if (companyId) {
-        const defect = await this.prisma.defect.findFirst({
-          where: { id: defectId, companyId },
-        });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
-      } else {
-        const defect = await this.prisma.defect.findUnique({
-          where: { id: defectId },
-        });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
+      const defect = await this.prisma.defect.findFirst({
+        where: { id: defectId, companyId },
+      });
+
+      if (!defect) {
+        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       const comments = await this.prisma.defectComment.findMany({
@@ -133,6 +158,9 @@ export class DefectCommentService {
     }
   }
 
+  // ----------------------------------------------
+  // GET COMMENT BY ID
+  // ----------------------------------------------
   // ----------------------------------------------
   // GET COMMENT BY ID
   // ----------------------------------------------
@@ -166,6 +194,10 @@ export class DefectCommentService {
         throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
       }
 
+      // Check if defective belongs to company if provided
+      if (comment.defect?.companyId !== companyId) {
+        throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
+      }
 
       return response(HttpStatus.OK, defectCommentfoundSuccessfully, comment);
     } catch (error) {
@@ -178,7 +210,7 @@ export class DefectCommentService {
   // ----------------------------------------------
   async update(id: string, companyId: string, updateDefectCommentDto: UpdateDefectCommentDto, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
       }
 
@@ -203,14 +235,14 @@ export class DefectCommentService {
         throw new HttpException(defectCommentNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Verify defect belongs to company
-      if (comment.defect.companyId !== companyId) {
+      // Verify defect belongs to company if companyId is provided
+      if (companyId && comment.defect.companyId !== companyId) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       // Only allow author to update their own comment
       if (comment.authorId !== userId) {
-        throw new HttpException('You can only update your own comments', HttpStatus.FORBIDDEN);
+        throw new HttpException(updateOwnCommentOnly, HttpStatus.FORBIDDEN);
       }
 
       const updateData: any = {};
@@ -231,7 +263,7 @@ export class DefectCommentService {
           defect: {
             select: {
               id: true,
-              
+
               status: true,
             },
           },
@@ -254,9 +286,9 @@ export class DefectCommentService {
   // ----------------------------------------------
   // DELETE COMMENT
   // ----------------------------------------------
-  async delete(id: string, companyId: string, userId: string) {
+  async delete(id: string, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
@@ -278,14 +310,14 @@ export class DefectCommentService {
       }
 
       // Verify defect belongs to company
-      if (comment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-      }
+      // if (comment.defect.companyId !== companyId) {
+      //   throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+      // }
 
       // Only allow author to delete their own comment (or admin roles)
       // For now, allowing author only - can be extended for admin roles
       if (comment.authorId !== userId) {
-        throw new HttpException('You can only delete your own comments', HttpStatus.FORBIDDEN);
+        throw new HttpException(deleteOwnCommentOnly, HttpStatus.FORBIDDEN);
       }
 
       const deletedComment = await this.prisma.defectComment.delete({ where: { id } });

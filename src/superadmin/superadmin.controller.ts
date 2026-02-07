@@ -1,4 +1,5 @@
 import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, ParseUUIDPipe, DefaultValuePipe, ParseIntPipe } from '@nestjs/common';
+
 import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
 import { SuperAdminService } from './superadmin.service';
 import { CreateSuperAdminDto } from './dto/create-superadmin.dto';
@@ -8,6 +9,7 @@ import { UpdateRoleDto } from '../role/dto/update-role.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { SkipRoleCheck } from '../auth/decorator/roles.decorator';
 import { CompanyService } from '../company/company.service';
 import { CreateCompanyDto } from '../company/dto/create-company.dto';
 import { UpdateCompanyDto } from '../company/dto/update-company.dto';
@@ -39,6 +41,17 @@ export class SuperAdminController {
     return this.superAdminService.findAllSuperAdmins(page, limit, search);
   }
 
+  @Get('roles')
+  @SkipRoleCheck()
+  @ApiOperation({ summary: 'Get all roles (Accessible to any authenticated user)' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiResponse({ status: 200, description: 'List of roles retrieved successfully' })
+  findAllRoles(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number, @Query('search') search: string = '') {
+    return this.roleService.findAllRoles(page, limit, search);
+  }
+
   @Post('role')
   @ApiOperation({ summary: 'Create a new role' })
   @ApiBody({ type: CreateRoleDto })
@@ -48,15 +61,7 @@ export class SuperAdminController {
     return this.roleService.create(createRoleDto);
   }
 
-  @Get('role')
-  @ApiOperation({ summary: 'Get all roles with pagination and search' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
-  @ApiResponse({ status: 200, description: 'Role found successfully' })
-  findAllRoles(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number, @Query('search') search: string = '') {
-    return this.roleService.findAllRoles(page, limit, search);
-  }
+
 
   @Get('role/:id')
   @ApiOperation({ summary: 'Get role by ID' })

@@ -102,9 +102,11 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      return errorResponse(
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-        error.message || internalServerError,
+      return res.status(error.status || HttpStatus.INTERNAL_SERVER_ERROR).json(
+        errorResponse(
+          error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+          error.message || internalServerError,
+        ),
       );
     }
   }
@@ -140,10 +142,12 @@ export class AuthService {
         throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
 
+
       const payload = {
         sub: user.id,
         email: user.email,
         role: user.role.name,
+        companyId: user.companyId,
       };
 
       const access_token = this.jwtService.sign(payload);
@@ -157,7 +161,35 @@ export class AuthService {
         maxAge: 24 * 60 * 60 * 1000,
       });
 
-      const { password, ...userWithoutPassword } = user;
+      let vesselDetails = [];
+      if (user.vesselIds && user.vesselIds.length > 0) {
+        const vessels = await this.prisma.vessel.findMany({
+          where: {
+            id: { in: user.vesselIds }
+          },
+          select: {
+            id: true,
+            vesselName: true,
+            imoNumber: true,
+            reportStatDate: true,
+            fleet: true
+          }
+        });
+
+        vesselDetails = vessels.map((v) => ({
+          id: v.id,
+          name: v.vesselName,
+          imoNumber: v.imoNumber,
+          reportStatDate: v.reportStatDate,
+          fleet: v.fleet,
+        }));
+      }
+
+      const { password, vesselIds, ...rest } = user;
+      const userWithoutPassword = {
+        ...rest,
+        vesselIds: vesselDetails,
+      };
 
       return res.status(HttpStatus.OK).json(
         response(HttpStatus.OK, loginSuccessful, {
@@ -166,9 +198,11 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      return errorResponse(
-        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-        error.message || internalServerError,
+      return res.status(error.status || HttpStatus.INTERNAL_SERVER_ERROR).json(
+        errorResponse(
+          error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+          error.message || internalServerError,
+        ),
       );
     }
   }

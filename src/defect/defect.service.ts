@@ -1,5 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateDefectDto } from './dto/create-defect.dto';
+import { NotificationService } from '../notification/notification.service';
+import { CreateDefectCsvRowDto } from './dto/create-defect-csv.dto';
 import { UpdateDefectDto } from './dto/update-defect.dto';
 import {
   internalServerError,
@@ -10,44 +12,81 @@ import {
   defectfoundSuccessfully,
   defectNotFound,
   defectUpdatedSuccessfully,
-  companyNotFound,
-  vesselNotFound,
-  userNotFound,
   companyNotFoundWithId,
   vesselNotFoundWithId,
   userNotFoundWithId,
   userNotFoundWithIdAssign,
+  fleetNotFound,
+  pleaseProvideValidCompanyId,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { DefectStatus, DefectSeverity, Prisma } from '@prisma/client';
 import { fileURLToPath } from 'url';
+import * as XLSX from 'xlsx';
+import { Readable } from 'stream';
+import { plainToInstance } from 'class-transformer';
+import { validate } from 'class-validator';
 
 @Injectable()
 export class DefectService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly notificationService: NotificationService,
+  ) { }
 
   // Generate unique defect number
-  private async generateDefectNumber(): Promise<string> {
-    const prefix = 'DEF';
-    const timestamp = Date.now().toString(36).toUpperCase();
-    const randomSuffix = Math.random()
-      .toString(36)
-      .substring(2, 6)
-      .toUpperCase();
-    const defectNumber = `${prefix}-${timestamp}-${randomSuffix}`;
+  private async generateDefectNumber(vesselId: string, vesselName: string): Promise<string> {
+    const year = new Date().getFullYear();
 
-    // Check if defect number already exists (very unlikely but safe)
-    const existing = await this.prisma.defect.findUnique({
-      where: { defectNumber },
+    // 1. Get Vessel Code
+    const vessel = await this.prisma.vessel.findUnique({
+      where: { id: vesselId },
+      select: { vesselCode: true }
     });
 
-    if (existing) {
-      // Retry with new random suffix
-      return this.generateDefectNumber();
+    let vslCode = vessel?.vesselCode;
+
+    // If no code, derive from name (first 4 chars, uppercase, alphanumeric only)
+    if (!vslCode) {
+      vslCode = vesselName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
+      // Pad if less than 4? The requirement says "4 digit acronym". 
+      // Let's ensure it has length. If name is short, use what we have.
+      if (vslCode.length < 4) {
+        vslCode = vslCode.padEnd(4, 'X');
+      }
     }
 
-    return defectNumber;
+    const prefix = `DEF-${vslCode}-${year}`;
+
+    // 2. Find last defect for this vessel and year to determine sequence
+    // Pattern matches: DEF-{vslCode}-{year}-%%%%
+    const lastDefect = await this.prisma.defect.findFirst({
+      where: {
+        defectNumber: {
+          startsWith: prefix
+        }
+      },
+      orderBy: {
+        defectNumber: 'desc'
+      },
+      select: { defectNumber: true }
+    });
+
+    let sequence = 1;
+    if (lastDefect && lastDefect.defectNumber) {
+      const parts = lastDefect.defectNumber.split('-');
+      if (parts.length === 4) {
+        const lastSeq = parseInt(parts[3], 10);
+        if (!isNaN(lastSeq)) {
+          sequence = lastSeq + 1;
+        }
+      }
+    }
+
+    // 3. Format: 0001
+    const sequenceString = sequence.toString().padStart(4, '0');
+    return `${prefix}-${sequenceString}`;
   }
 
   // ----------------------------------------------
@@ -100,8 +139,18 @@ export class DefectService {
         }
       }
 
+      // Check fleet exists if provided
+      if (createDefectDto.fleetId) {
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: createDefectDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+        }
+      }
+
       // Generate unique defect number
-      const defectNumber = await this.generateDefectNumber();
+      const defectNumber = await this.generateDefectNumber(vessel.id, vessel.vesselName);
 
       const newDefect = await this.prisma.defect.create({
         data: {
@@ -120,6 +169,17 @@ export class DefectService {
         },
       });
 
+      // Notify assigned user
+      if (createDefectDto.assignedToId) {
+        await this.notificationService.create({
+          userId: createDefectDto.assignedToId,
+          title: 'Defect Assigned',
+          message: `You have been assigned to defect ${newDefect.defectNumber}: ${newDefect.title}`,
+          type: 'DEFECT_ASSIGNED',
+          metadata: { defectId: newDefect.id, defectNumber: newDefect.defectNumber },
+        });
+      }
+
       return response(HttpStatus.CREATED, defectCreatedSuccessfully, newDefect);
     } catch (error) {
       return errorResponse(
@@ -127,6 +187,200 @@ export class DefectService {
         error.message || internalServerError,
       );
     }
+  }
+
+
+  // ----------------------------------------------
+  // CSV IMPORT
+  // ----------------------------------------------
+  async createFromCsv(file: any, companyId: string, vesselId: string) {
+    try {
+      if (!file) {
+        return errorResponse(400, 'Please provide a file');
+      }
+
+
+      // Validate company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        return errorResponse(400, companyNotFoundWithId);
+      }
+
+      // Validate vessel exists
+      const vessel = await this.prisma.vessel.findFirst({
+        where: { id: vesselId, companyId },
+      });
+      if (!vessel) {
+        return errorResponse(400, vesselNotFoundWithId);
+      }
+
+      const rows = await this.parseCSV(file.buffer);
+      const success = [];
+      const failed = [];
+
+      for (const row of rows) {
+        try {
+          // Map row -> CreateDefectDto
+          const dto = this.mapRowToDto(row);
+          // Set manual fields
+          // Set manual fields
+          dto.companyId = companyId;
+          dto.vesselId = vesselId;
+
+
+          // Validate DTO
+          const errors = await validate(dto);
+          if (errors.length > 0) {
+            const msg = errors
+              .map((e) => Object.values(e.constraints || {}).join(', '))
+              .join('; ');
+
+            failed.push({ row, reason: msg });
+            continue;
+          }
+
+          // Generate unique defect number
+          // Generate unique defect number
+          const defectNumber = await this.generateDefectNumber(vesselId, vessel.vesselName);
+
+          // Create defect
+          // Note: using 'as any' to bypass specific type checks if needed, but best to type correctly.
+          const defect = await this.prisma.defect.create({
+            data: {
+              ...dto,
+              defectNumber,
+              reportedAt: new Date(dto.reportedAt),
+              // Optional dates
+              defectActualDate: dto.defectActualDate ? new Date(dto.defectActualDate) : null,
+              targetCloseDate: dto.targetCloseDate ? new Date(dto.targetCloseDate) : null,
+              actualCloseDate: dto.actualCloseDate ? new Date(dto.actualCloseDate) : null,
+            },
+          });
+
+          // Create status history
+          // await this.prisma.defectStatusHistory.create({
+          //   data: {
+          //     defectId: defect.id,
+          //     status: defect.status,
+          //     changedBy: dto.createdById || null,
+          //   },
+          // });
+
+          success.push(defect);
+        } catch (err) {
+          failed.push({ row, reason: err.message });
+        }
+      }
+
+      return response(201, 'Defects imported successfully (CSV bulk)', {
+        successCount: success.length,
+        failedCount: failed.length,
+        success,
+        failed,
+      });
+
+    } catch (error) {
+      return errorResponse(500, internalServerError);
+    }
+  }
+
+  async parseCSV(buffer: Buffer): Promise<any[]> {
+    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    // raw: false guarantees that dates and numbers are formatted, but we might want raw values if we handle parsing manually.
+    // However, the existing logic expects strings often.
+    // Let's use raw: false to get formatted strings, or true to get raw values.
+    // Given the previous csv-parser returned strings, raw: false might be safer to emulate CSV behavior,
+    // OR we can handle the types properly.
+    // Let's try to get JSON.
+    const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
+    return jsonData;
+  }
+
+  // Mapping for Realistic CSV Headers -> DTO Properties
+  private readonly CSV_HEADER_MAPPING = {
+    'Defect Title': 'title',
+    'Equipment Category': 'equipmentCategory',
+    'Equipment Subcategory': 'equipmentSubcatagory',
+    'Severity': 'severity',
+    'Reported By': 'reportedByName',
+    'Rank': 'rank',
+    'Status': 'status',
+    'Client Name': 'clientName',
+    'Superintendent Name': 'superintendentName',
+    'Master Name': 'masterName',
+    'Chief Engineer Name': 'chiefEngineerName',
+    'Department': 'department',
+    'Fleet ID': 'fleetId',
+    'Defect Category': 'defectCategory',
+    'Shore Asst. Required': 'shoreAssistRequired',
+    'Spares Available': 'sparesAvailableOnboard',
+    'Impact on Ops': 'impactOnOperation',
+    'PMS Status': 'plannedMaintenance',
+    'VRN No': 'vrnNumber',
+    'Reported Date': 'reportedAt',
+    'Actual Date': 'defectActualDate',
+    'Target Close Date': 'targetCloseDate',
+    'Closed Date': 'actualCloseDate',
+    'Description': 'descriptionOfDefect',
+    'Scope Repair': 'scopeOfRepair',
+    'Immediate Action': 'immediateActionTaken',
+    'Root Cause': 'rootCauseAnalysis',
+    'Prevent Action': 'actionToPreventRecurrence',
+    'Shore Remarks': 'shoreRemarks',
+    'Assigned To ID': 'assignedToId',
+    'Created By ID': 'createdById',
+    'Vessel Report': 'vesselReport',
+    'Superintendent Report': 'superintendentReport',
+    'Equipment Tags': 'equipmentTags' // Special handling
+  };
+
+  mapRowToDto(row: any): CreateDefectCsvRowDto {
+    const dtoObj: any = {};
+
+    // Iterate over the mapping to extract values from the row using 'realistic' keys
+    for (const [csvHeader, dtoKey] of Object.entries(this.CSV_HEADER_MAPPING)) {
+      // Check if the CSV row has the header (case-insensitive check could be added if needed)
+      // For now, assuming exact match or user provides exact header.
+      // We check both the realistic header AND the original key for backward compatibility if desired,
+      // but the requirement is "change csv import name", so we prioritize the new one.
+
+      let value = row[csvHeader];
+
+      // If not found, fall back to the DTO key (legacy support)
+      if (value === undefined) {
+        value = row[dtoKey];
+      }
+
+      if (value !== undefined) {
+        dtoObj[dtoKey] = value;
+      }
+    }
+
+    // Default status if missing
+    if (!dtoObj.status) {
+      dtoObj.status = 'IN_PROGRESS'; // Updated default based on schema change
+    }
+
+    // Handle Arrays (equipmentTags) - check the DTO key because we already mapped it above
+    if (typeof dtoObj.equipmentTags === 'string' && dtoObj.equipmentTags.trim() !== '') {
+      dtoObj.equipmentTags = dtoObj.equipmentTags.split(';').map((t: string) => t.trim()).filter(Boolean);
+    } else if (!Array.isArray(dtoObj.equipmentTags)) {
+      delete dtoObj.equipmentTags;
+    }
+
+    // Clean empty strings and nulls
+    Object.keys(dtoObj).forEach((key) => {
+      if (dtoObj[key] === '' || dtoObj[key] === null || dtoObj[key] === undefined) {
+        delete dtoObj[key];
+      }
+    });
+
+    // Transform to DTO class
+    return plainToInstance(CreateDefectCsvRowDto, dtoObj);
   }
 
   // ----------------------------------------------
@@ -143,10 +397,6 @@ export class DefectService {
     role?: string,
   ) {
     try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-
       // Check company exists
       const company = await this.prisma.company.findUnique({
         where: { id: companyId },
@@ -155,39 +405,7 @@ export class DefectService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      const where: any = {
-        companyId,
-        OR: [
-          { defectNumber: { contains: search, mode: 'insensitive' } },
-          { title: { contains: search, mode: 'insensitive' } },
-          { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
-          { equipmentTag: { contains: search, mode: 'insensitive' } },
-          { equipmentPriority: { contains: search, mode: 'insensitive' } },
-          { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
-          { vesselName: { contains: search, mode: 'insensitive' } },
-          { reportedByName: { contains: search, mode: 'insensitive' } },
-          { clientName: { contains: search, mode: 'insensitive' } },
-          { superintendentName: { contains: search, mode: 'insensitive' } },
-          { masterName: { contains: search, mode: 'insensitive' } },
-          { chiefEngineerName: { contains: search, mode: 'insensitive' } },
-        ],
-      };
-
-      if (role !== 'SUPER-ADMIN') {
-        where.isDeleted = false;
-      }
-
-      if (vesselId) {
-        where.vesselId = vesselId;
-      }
-
-      if (status) {
-        where.status = status;
-      }
-
-      if (severity) {
-        where.severity = severity;
-      }
+      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
 
       const defects = await this.prisma.defect.findMany({
         skip: (page - 1) * limit,
@@ -234,6 +452,12 @@ export class DefectService {
               comment: true,
             },
           },
+          fleet: {
+            select: {
+              id: true,
+              name: true,
+            },
+          },
         },
         orderBy: {
           createdAt: 'desc',
@@ -249,19 +473,162 @@ export class DefectService {
     }
   }
 
+  // Helper to build where clause
+  private buildWhereClause(
+    companyId: string,
+    vesselId?: string,
+    search: string = '',
+    status?: DefectStatus,
+    severity?: DefectSeverity,
+    role?: string
+  ): any {
+    const where: any = {
+      OR: [
+        { defectNumber: { contains: search, mode: 'insensitive' } },
+        { title: { contains: search, mode: 'insensitive' } },
+        { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
+        { descriptionOfDefect: { contains: search, mode: 'insensitive' } },
+        { vesselName: { contains: search, mode: 'insensitive' } },
+        { reportedByName: { contains: search, mode: 'insensitive' } },
+        { clientName: { contains: search, mode: 'insensitive' } },
+        { superintendentName: { contains: search, mode: 'insensitive' } },
+        { masterName: { contains: search, mode: 'insensitive' } },
+        { chiefEngineerName: { contains: search, mode: 'insensitive' } },
+      ],
+    };
+
+    if (role !== 'SUPER-ADMIN') {
+      where.isDeleted = false;
+    }
+
+    where.companyId = companyId;
+
+    if (vesselId) {
+      where.vesselId = vesselId;
+    }
+
+    if (status) {
+      where.status = status;
+    }
+
+    if (severity) {
+      where.severity = severity;
+    }
+
+    return where;
+  }
+
+  // ----------------------------------------------
+  // EXPORT DEFECTS
+  // ----------------------------------------------
+  async export(
+    companyId: string,
+    vesselId?: string,
+    search: string = '',
+    status?: DefectStatus,
+    severity?: DefectSeverity,
+    role?: string,
+  ) {
+    try {
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+
+      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
+
+      const defects = await this.prisma.defect.findMany({
+        where,
+        include: {
+          vessel: true,
+          createdBy: true,
+          assignedTo: true,
+          company: true
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+
+      // Headers
+      const headers = [
+        'Defect Number',
+        'Title',
+        'Status',
+        'Severity',
+        'Vessel Name',
+        'Vessel IMO',
+        'Reported By',
+        'Reported At',
+        'Equipment Category',
+        'Equipment Subcategory',
+        'Description',
+        'Created By',
+        'Assigned To',
+        'Created At'
+      ];
+
+      // Rows
+      const rows = defects.map(defect => [
+        this.escapeCsv(defect.defectNumber),
+        this.escapeCsv(defect.title),
+        this.escapeCsv(defect.status),
+        this.escapeCsv(defect.severity),
+        this.escapeCsv(defect.vesselName || defect.vessel?.vesselName),
+        this.escapeCsv(defect.vessel?.imoNumber ? defect.vessel.imoNumber.toString() : ''),
+        this.escapeCsv(defect.reportedByName),
+        this.escapeCsv(defect.reportedAt ? new Date(defect.reportedAt).toISOString() : ''),
+        this.escapeCsv(defect.equipmentCategory),
+        this.escapeCsv(defect.equipmentSubcatagory),
+        this.escapeCsv(defect.descriptionOfDefect),
+        this.escapeCsv(defect.createdBy?.name || defect.createdById),
+        this.escapeCsv(defect.assignedTo?.name || ''),
+        this.escapeCsv(defect.createdAt ? new Date(defect.createdAt).toISOString() : '')
+      ]);
+
+      // Combine
+      const csvContent = [
+        headers.join(','),
+        ...rows.map(row => row.join(','))
+      ].join('\\n');
+
+      return csvContent;
+    } catch (error) {
+      // Since this returns a string/stream usually, we might want to throw or return error differently
+      // But for now let's re-throw so controller handles it or return standard error if we want consistency?
+      // Controller expects string or standard response object? The plan said "Return the CSV string".
+      // If error, we should throw so controller can catch and send JSON error.
+      throw error;
+    }
+  }
+
+  private escapeCsv(field: any): string {
+    if (field === null || field === undefined) {
+      return '';
+    }
+    const stringField = String(field);
+    if (stringField.includes(',') || stringField.includes('"') || stringField.includes('\\n') || stringField.includes('\\r')) {
+      return `"\${stringField.replace(/"/g, '""')}"`;
+    }
+    return stringField;
+  }
+
   // ----------------------------------------------
   // GET DEFECT BY ID
   // ----------------------------------------------
-  async findOne(id: string, companyId: string, role?: string) {
+  async findOne(id: string, role?: string, companyId?: string) {
     try {
-      if (!id || !companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
 
       const where: Prisma.defectWhereInput = {
         id,
-        companyId,
       };
+
+      if (companyId) {
+        where.companyId = companyId;
+      }
 
       // Non-super-admins should not see deleted records
       if (role !== 'SUPER-ADMIN') {
@@ -296,6 +663,12 @@ export class DefectService {
               id: true,
               name: true,
               email: true,
+            },
+          },
+          fleet: {
+            select: {
+              id: true,
+              name: true,
             },
           },
           comments: {
@@ -367,7 +740,7 @@ export class DefectService {
     role?: string,
   ) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
@@ -377,16 +750,18 @@ export class DefectService {
           HttpStatus.BAD_REQUEST,
         );
       }
-      let defect;
-      if (role === 'SUPER-ADMIN') {
-        defect = await this.prisma.defect.findFirst({
-          where: { id, companyId },
-        });
-      } else {
-        defect = await this.prisma.defect.findFirst({
-          where: { id, companyId, isDeleted: false },
-        });
+
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
       }
+      if (role !== 'SUPER-ADMIN') {
+        where.isDeleted = false;
+      }
+
+      const defect = await this.prisma.defect.findFirst({
+        where,
+      });
 
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
@@ -395,17 +770,9 @@ export class DefectService {
       const updateData: any = { ...updateDefectDto };
 
       // Check vessel exists if vesselId is being updated and update vesselName
-      if (updateDefectDto.vesselId) {
-        const vessel = await this.prisma.vessel.findFirst({
-          where: { id: updateDefectDto.vesselId, companyId },
-        });
-        if (!vessel) {
-          throw new HttpException(vesselNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
-        // Auto-update vesselName if vesselId changes and vesselName not explicitly provided
-        if (!updateDefectDto.vesselName) {
-          updateData.vesselName = vessel.vesselName;
-        }
+      // Auto-update vesselName if vesselId changes and vesselName not explicitly provided
+      if (!updateDefectDto.vesselName) {
+        updateData.vesselName = defect.vesselName;
       }
 
       // Check assignedTo user exists if being updated
@@ -415,6 +782,16 @@ export class DefectService {
         });
         if (!assignedToUser) {
           throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      // Check fleet exists if being updated
+      if (updateDefectDto.fleetId) {
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: updateDefectDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
         }
       }
 
@@ -439,7 +816,6 @@ export class DefectService {
       }
 
       // Remove fields that shouldn't be changed
-      delete updateData.companyId;
       delete updateData.defectNumber; // Defect number should never change
 
       // Track status change for history
@@ -491,6 +867,46 @@ export class DefectService {
         });
       }
 
+      // NOTIFICATIONS
+
+      // 1. Assignment Change
+      if (updateDefectDto.assignedToId && updateDefectDto.assignedToId !== defect.assignedToId) {
+        // Notify new assignee
+        if (updateDefectDto.assignedToId !== changedByUserId) {
+          await this.notificationService.create({
+            userId: updateDefectDto.assignedToId,
+            title: 'Defect Assigned',
+            message: `You have been assigned to defect ${updatedDefect.defectNumber}: ${updatedDefect.title}`,
+            type: 'DEFECT_ASSIGNED',
+            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
+          });
+        }
+      }
+
+      // 2. Status Change
+      if (statusChanged && updateDefectDto.status) {
+        // Notify Creator (if not the one changing)
+        if (updatedDefect.createdById && updatedDefect.createdById !== changedByUserId) {
+          await this.notificationService.create({
+            userId: updatedDefect.createdById,
+            title: 'Defect Status/Update',
+            message: `Defect ${updatedDefect.defectNumber} status changed to ${updateDefectDto.status}`,
+            type: 'DEFECT_STATUS_CHANGE',
+            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
+          });
+        }
+        // Notify Assignee (if not the one changing)
+        if (updatedDefect.assignedToId && updatedDefect.assignedToId !== changedByUserId) {
+          await this.notificationService.create({
+            userId: updatedDefect.assignedToId,
+            title: 'Defect Status/Update',
+            message: `Defect ${updatedDefect.defectNumber} status changed to ${updateDefectDto.status}`,
+            type: 'DEFECT_STATUS_CHANGE',
+            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
+          });
+        }
+      }
+
       return response(HttpStatus.OK, defectUpdatedSuccessfully, updatedDefect);
     } catch (error) {
       return errorResponse(
@@ -503,14 +919,14 @@ export class DefectService {
   // ----------------------------------------------
   // DELETE DEFECT
   // ----------------------------------------------
-  async delete(id: string, companyId: string, role?: string) {
+  async delete(id: string, role?: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const defect = await this.prisma.defect.findFirst({
-        where: { id, companyId },
+      const defect = await this.prisma.defect.findUnique({
+        where: { id },
       });
       if (!defect) {
         throw new HttpException(defectNotFound, HttpStatus.BAD_REQUEST);

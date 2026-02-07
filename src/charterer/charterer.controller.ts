@@ -9,6 +9,11 @@ import {
   Query,
   UseGuards,
   ParseUUIDPipe,
+  DefaultValuePipe,
+  ParseIntPipe,
+  Request,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -25,11 +30,11 @@ import { UpdateChartererDto } from './dto/update-charterer.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { companyIdRequired } from '../utils/constant';
 
 @ApiTags('Charterers')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SUPER-ADMIN', 'system administrator')
 @Controller('charterer')
 export class ChartererController {
   constructor(private readonly chartererService: ChartererService) { }
@@ -47,12 +52,7 @@ export class ChartererController {
   @ApiOperation({
     summary: 'Get all charterers for a company (pagination & search)',
   })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to filter charterers by',
-  })
+
   @ApiQuery({
     name: 'page',
     required: false,
@@ -78,68 +78,58 @@ export class ChartererController {
     description: 'List of charterers retrieved successfully',
   })
   findAll(
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
-    @Query('page') page: number = 1,
-    @Query('limit') limit: number = 10,
+    @Request() req: any,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
   ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.chartererService.findAll(companyId, page, limit, search);
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Get charterer by ID and company' })
+  @ApiOperation({ summary: 'Get charterer by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check charterer belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Charterer found successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.chartererService.findOne(id, companyId);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update charterer by ID and company' })
+  @ApiOperation({ summary: 'Update charterer by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check charterer belongs to',
-  })
   @ApiBody({ type: UpdateChartererDto })
   @ApiResponse({ status: 200, description: 'Charterer updated successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateChartererDto: UpdateChartererDto,
+    @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
     return this.chartererService.update(id, companyId, updateChartererDto);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete charterer by ID and company' })
+  @ApiOperation({ summary: 'Delete charterer by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check charterer belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Charterer deleted successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
   ) {
-    return this.chartererService.delete(id, companyId);
+    return this.chartererService.delete(id);
   }
 }
 

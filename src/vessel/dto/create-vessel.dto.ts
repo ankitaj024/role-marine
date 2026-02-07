@@ -7,7 +7,14 @@ import {
   IsUUID,
   IsNumber,
   IsBoolean,
+  MaxLength,
+  IsEnum,
+  ValidateIf,
+  registerDecorator,
+  ValidationOptions,
+  ValidationArguments
 } from 'class-validator';
+import { vesselCatagory, vesselSubCatagory } from '@prisma/client';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateVesselDto {
@@ -19,10 +26,16 @@ export class CreateVesselDto {
   @ApiProperty({ example: 'Ocean King', description: 'Vessel name' })
   @IsString()
   @IsNotEmpty()
+  @MaxLength(25)
   vesselName: string;
 
-  @ApiProperty({ example: 98786674, description: 'Vessel IMO number' })
+  @ApiProperty({ example: 'VSL1', description: 'Vessel Code (4 letters)', required: false })
   @IsString()
+  @IsOptional()
+  @MaxLength(10)
+  vesselCode?: string;
+
+  @ApiProperty({ example: 98786674, description: 'Vessel IMO number' })
   @IsNotEmpty()
   imoNumber: number;
 
@@ -36,13 +49,34 @@ export class CreateVesselDto {
   vesselType?: string;
 
   @ApiProperty({
-    example: 'Cargo',
+    enum: vesselCatagory,
+    example: vesselCatagory.OSV,
     description: 'Vessel category',
     required: false,
   })
-  @IsString()
+  @IsEnum(vesselCatagory)
   @IsOptional()
-  vesselCatagory?: string;
+  vesselCatagory?: vesselCatagory;
+
+  @ApiProperty({
+    enum: vesselSubCatagory,
+    example: vesselSubCatagory.DP_2,
+    description: 'Vessel sub category',
+    required: false,
+  })
+  @IsOptional()
+  @IsEnum(vesselSubCatagory)
+  @IsValidVesselSubCategory({
+    message: (args: ValidationArguments) => {
+      const obj = args.object as CreateVesselDto;
+      const cat = obj.vesselCatagory;
+      if (cat === vesselCatagory.HARBOUR) return `Sub category should be empty for HARBOUR`;
+      if (cat === vesselCatagory.OSV) return `Invalid sub category for OSV`;
+      if (cat === vesselCatagory.JACKUP_BARGE) return `Invalid sub category for JACKUP_BARGE`;
+      return 'Invalid sub category';
+    }
+  })
+  vesselSubCatagory?: vesselSubCatagory;
 
   @ApiProperty({
     example: 'Panama',
@@ -188,5 +222,73 @@ export class CreateVesselDto {
   @IsOptional()
   isAssigned: boolean = false;
 
-  // add two new fields   
+  @ApiProperty({
+    example: 'FLEET_A',
+    description: 'Fleet number',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  fleetId?: string;
+
+  @ApiProperty({
+    example: 'uuid-user-id',
+    description: 'Assigned to user ID',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  assignedToId?: string;
 }
+
+const OSV_SUB_CATEGORIES: vesselSubCatagory[] = [
+  vesselSubCatagory.NON_DP,
+  vesselSubCatagory.DP_1,
+  vesselSubCatagory.DP_2,
+  vesselSubCatagory.DP_3,
+];
+
+const JACKUP_SUB_CATEGORIES: vesselSubCatagory[] = [
+  vesselSubCatagory.NON_SELF_PROPELLED,
+  vesselSubCatagory.SLEF_PROPELLED,
+  vesselSubCatagory.OTHER,
+];
+
+export function IsValidVesselSubCategory(validationOptions?: ValidationOptions) {
+  return function (object: Object, propertyName: string) {
+    registerDecorator({
+      name: 'isValidVesselSubCategory',
+      target: object.constructor,
+      propertyName: propertyName,
+      options: validationOptions,
+      validator: {
+        validate(value: any, args: ValidationArguments) {
+          const obj = args.object as CreateVesselDto;
+          const category = obj.vesselCatagory;
+          const subCategory = value as vesselSubCatagory;
+
+          // If no category is selected, rely on other validations or ignore
+          if (!category) return true;
+
+          // 1. HARBOUR -> No sub category
+          if (category === vesselCatagory.HARBOUR) {
+            return !subCategory;
+          }
+
+          // 2. OSV -> NON_DP, DP_1, DP_2, DP_3
+          if (category === vesselCatagory.OSV) {
+            return OSV_SUB_CATEGORIES.includes(subCategory);
+          }
+
+          // 3. JACKUP_BARGE -> NON_SELF_PROPELLED, SLEF_PROPELLED, OTHER
+          if (category === vesselCatagory.JACKUP_BARGE) {
+            return JACKUP_SUB_CATEGORIES.includes(subCategory);
+          }
+
+          return true;
+        },
+      },
+    });
+  };
+}
+
