@@ -22,6 +22,7 @@ import { UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 
 
+
 @Injectable()
 export class SuperAdminService {
   constructor(private readonly prisma: PrismaService) { }

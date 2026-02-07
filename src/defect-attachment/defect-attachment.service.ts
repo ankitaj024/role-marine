@@ -13,7 +13,9 @@ import {
   defectNotFound,
   userNotFound,
   pleaseProvideValidCompanyId,
-  userNotFoundWithId
+  userNotFoundWithId,
+  updateOwnAttachmentOnly,
+  deleteOwnAttachmentOnly
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
@@ -43,7 +45,6 @@ export class DefectAttachmentService {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
-
       // Check user exists
       if (uploadedById) {
         const user = await this.prisma.user.findUnique({ where: { id: uploadedById } });
@@ -55,7 +56,7 @@ export class DefectAttachmentService {
 
 
       const newAttachment = await this.prisma.defectAttachment.create({
-        data: {...createDefectAttachmentDto, uploadedBy: uploadedById || null},
+        data: { ...createDefectAttachmentDto, uploadedBy: uploadedById || null },
         include: {
           defect: {
             select: {
@@ -91,20 +92,12 @@ export class DefectAttachmentService {
       }
 
       // Check defect exists and belongs to company if companyId provided
-      if (companyId) {
-        const defect = await this.prisma.defect.findFirst({
-          where: { id: defectId, companyId },
-        });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
-      } else {
-        const defect = await this.prisma.defect.findUnique({
-          where: { id: defectId },
-        });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
+      const defect = await this.prisma.defect.findFirst({
+        where: { id: defectId, companyId },
+      });
+
+      if (!defect) {
+        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       const attachments = await this.prisma.defectAttachment.findMany({
@@ -129,6 +122,9 @@ export class DefectAttachmentService {
     }
   }
 
+  // ----------------------------------------------
+  // GET ATTACHMENT BY ID
+  // ----------------------------------------------
   // ----------------------------------------------
   // GET ATTACHMENT BY ID
   // ----------------------------------------------
@@ -164,9 +160,8 @@ export class DefectAttachmentService {
         throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Verify defect belongs to company if companyId provided
-      if (companyId && attachment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+      if (attachment.defect.companyId !== companyId) {
+        throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
       }
 
       return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachment);
@@ -180,7 +175,7 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   async update(id: string, companyId: string, updateDefectAttachmentDto: UpdateDefectAttachmentDto, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
       }
 
@@ -205,14 +200,14 @@ export class DefectAttachmentService {
         throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
       }
 
-      // Verify defect belongs to company
-      if (attachment.defect.companyId !== companyId) {
+      // Verify defect belongs to company if companyId is provided
+      if (companyId && attachment.defect.companyId !== companyId) {
         throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       // Only allow uploader to update their own attachment
       if (attachment.uploadedBy !== userId) {
-        throw new HttpException('You can only update your own attachments', HttpStatus.FORBIDDEN);
+        throw new HttpException(updateOwnAttachmentOnly, HttpStatus.FORBIDDEN);
       }
 
       const updateData: any = {};
@@ -251,13 +246,13 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // DELETE ATTACHMENT
   // ----------------------------------------------
-  async delete(id: string, companyId: string, userId: string) {
+  async delete(id: string, userId: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      // Check attachment exists and belongs to defect in company
+      // Check attachment exists
       const attachment = await this.prisma.defectAttachment.findUnique({
         where: { id },
         include: {
@@ -272,11 +267,6 @@ export class DefectAttachmentService {
 
       if (!attachment) {
         throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Verify defect belongs to company
-      if (attachment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
       }
 
       // Only allow uploader to delete their own attachment (or admin roles)

@@ -13,11 +13,13 @@ import {
   vesselUpdatedSuccessfully,
   companyNotFound,
   companyNotFoundWithId,
+  userNotFoundWithId,
+  fleetNotFound,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { VesselStatus } from '@prisma/client';
-import * as csv from 'csv-parser';
+import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
@@ -41,6 +43,23 @@ export class VesselService {
       if (!company) {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
+      if (createVesselDto.assignedToId) {
+        const user = await this.prisma.user.findUnique({
+          where: { id: createVesselDto.assignedToId },
+        });
+        if (!user) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      if (createVesselDto.fleetId) {
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: createVesselDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+        }
+      }
       // Check if vessel exists by IMO
       const existingVessel = await this.prisma.vessel.findFirst({
         where: { imoNumber: createVesselDto.imoNumber },
@@ -48,12 +67,27 @@ export class VesselService {
       if (existingVessel) {
         throw new HttpException(vesselAlreadyExists, HttpStatus.BAD_REQUEST);
       }
+
+      // Handle vesselCode
+      let finalVesselCode = createVesselDto.vesselCode;
+      if (!finalVesselCode) {
+        // Generate from name: First 4 alphanumeric chars, uppercase
+        finalVesselCode = createVesselDto.vesselName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
+        if (finalVesselCode.length < 4) {
+          finalVesselCode = finalVesselCode.padEnd(4, 'X');
+        }
+      } else {
+        finalVesselCode = finalVesselCode.toUpperCase();
+      }
+
       const newVessel = await this.prisma.vessel.create({
         data: {
           ...createVesselDto,
+          vesselCode: finalVesselCode,
           status: VesselStatus.ACTIVE,
         },
       });
+
       return response(HttpStatus.CREATED, vesselCreatedSuccessfully, newVessel);
     } catch (error) {
       return errorResponse(
@@ -62,6 +96,7 @@ export class VesselService {
       );
     }
   }
+
 
   async createFromCsv(file: any, companyId: string) {
     try {
@@ -153,60 +188,80 @@ export class VesselService {
   }
 
   async parseCSV(buffer: Buffer): Promise<any[]> {
-    return new Promise((resolve, reject) => {
-      const rows = [];
-      const stream = Readable.from(buffer.toString());
-      stream
-        .pipe(csv())
-        .on('data', (data) => rows.push(data))
-        .on('end', () => resolve(rows))
-        .on('error', reject);
-    });
+    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const sheetName = workbook.SheetNames[0];
+    const worksheet = workbook.Sheets[sheetName];
+    // Use defval: null to get null for empty cells if needed, or just let it be undefined.
+    // The previous implementation utilized stream piping which handles things row by row.
+    // sheet_to_json is suitable for small to medium files (which is likely the case here).
+    const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
+    return jsonData;
   }
 
+  // Mapping for Realistic CSV Headers -> DTO Properties
+  private readonly CSV_HEADER_MAPPING = {
+    'Vessel Name': 'vesselName',
+    'Vessel Code': 'vesselCode',
+    'IMO Number': 'imoNumber',
+    'Vessel Type': 'vesselType',
+    'Vessel Category': 'vesselCatagory',
+    'Vessel Subcategory': 'vesselSubCatagory',
+    'Flag': 'vesselFlag',
+    'Local Mobile Number': 'localMobileNumber',
+    'Satellite Phone Number': 'satellitePhoneNumber',
+    'Report Stat Date': 'reportStatDate',
+    'Year of Build': 'yearOfBuild',
+    'Classification Society': 'vesselClassificationSociety',
+    'Gross Register Tonnage': 'grossRegisterTonnage',
+    'Net Register Tonnage': 'netRegisterTonnage',
+    'Deadweight': 'deadWeight',
+    'Length Overall': 'lengthOverall',
+    'Length BP': 'lengthBetweenPerpendiculars',
+    'Depth Moulded': 'depthMoulded',
+    'Breadth Moulded': 'breadthMoulded',
+    'Summer Draft': 'summerDraft',
+    'Status': 'status',
+    'Is Assigned': 'isAssigned'
+  };
+
   mapRowToDto(row: any): CreateVesselDto {
-    // Use class-validator and property transformation as in DTO/production code
-    const dtoObj = {
-      vesselName: row.vesselName,
-      imoNumber: row.imoNumber,
-      vesselType: row.vesselType,
-      vesselCatagory: row.vesselCatagory,
-      vesselFlag: row.vesselFlag,
-      localMobileNumber: row.localMobileNumber
-        ? String(row.localMobileNumber)
-        : undefined,
-      satellitePhoneNumber: row.satellitePhoneNumber
-        ? String(row.satellitePhoneNumber)
-        : undefined,
-      reportStatDate: row.reportStatDate,
-      yearOfBuild: row.yearOfBuild ? Number(row.yearOfBuild) : undefined,
-      vesselClassificationSociety: row.vesselClassificationSociety,
-      grossRegisterTonnage: row.grossRegisterTonnage
-        ? Number(row.grossRegisterTonnage)
-        : undefined,
-      netRegisterTonnage: row.netRegisterTonnage
-        ? Number(row.netRegisterTonnage)
-        : undefined,
-      deadWeight: row.deadWeight ? Number(row.deadWeight) : undefined,
-      lengthOverall: row.lengthOverall ? Number(row.lengthOverall) : undefined,
-      breadthMoulded: row.breadthMoulded
-        ? Number(row.breadthMoulded)
-        : undefined,
-      summerDraft: row.summerDraft ? Number(row.summerDraft) : undefined,
-      status: row.status || 'ACTIVE',
-      lengthBetweenPerpendiculars: row.lengthBetweenPerpendiculars ? row.lengthBetweenPerpendiculars : undefined,
-      depthMoulded: row.depthMoulded ? row.depthMoulded : undefined,
-    };
+    const dtoObj: any = {};
+
+    // Iterate over the mapping to extract values from the row using 'realistic' keys
+    for (const [csvHeader, dtoKey] of Object.entries(this.CSV_HEADER_MAPPING)) {
+      let value = row[csvHeader];
+
+      // If not found, fall back to the DTO key (legacy support)
+      if (value === undefined) {
+        value = row[dtoKey];
+      }
+
+      if (value !== undefined) {
+        dtoObj[dtoKey] = value;
+      }
+    }
+
+    // Manual type conversion for specific fields if they are strings
+    if (dtoObj.imoNumber) dtoObj.imoNumber = Number(dtoObj.imoNumber);
+    if (dtoObj.yearOfBuild) dtoObj.yearOfBuild = Number(dtoObj.yearOfBuild);
+    if (dtoObj.grossRegisterTonnage) dtoObj.grossRegisterTonnage = Number(dtoObj.grossRegisterTonnage);
+    if (dtoObj.netRegisterTonnage) dtoObj.netRegisterTonnage = Number(dtoObj.netRegisterTonnage);
+    if (dtoObj.deadWeight) dtoObj.deadWeight = Number(dtoObj.deadWeight);
+    if (dtoObj.lengthOverall) dtoObj.lengthOverall = Number(dtoObj.lengthOverall);
+    if (dtoObj.lengthBetweenPerpendiculars) dtoObj.lengthBetweenPerpendiculars = Number(dtoObj.lengthBetweenPerpendiculars);
+    if (dtoObj.depthMoulded) dtoObj.depthMoulded = Number(dtoObj.depthMoulded);
+    if (dtoObj.breadthMoulded) dtoObj.breadthMoulded = Number(dtoObj.breadthMoulded);
+    if (dtoObj.summerDraft) dtoObj.summerDraft = Number(dtoObj.summerDraft);
+
+    // Status default
+    if (!dtoObj.status) dtoObj.status = 'ACTIVE';
+
     // Transform plain object into CreateVesselDto instance for validation
-    const instance = plainToInstance(CreateVesselDto, dtoObj);
-    return instance;
+    return plainToInstance(CreateVesselDto, dtoObj);
   }
 
   async findAll(companyId: string, page = 1, limit = 10, search = '') {
     try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
       // Check company exists
       const company = await this.prisma.company.findUnique({
         where: { id: companyId },
@@ -214,15 +269,29 @@ export class VesselService {
       if (!company) {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
+
+      const where: any = {
+        OR: [
+          { vesselName: { contains: search, mode: 'insensitive' } },],
+      };
+
+      where.companyId = companyId;
+
       const vessels = await this.prisma.vessel.findMany({
         skip: (page - 1) * limit,
         take: limit,
-        where: {
-          companyId,
-          OR: [
-            { vesselName: { contains: search, mode: 'insensitive' } },],
-        },
+        where,
         orderBy: { createdAt: 'desc' },
+        include: {
+          fleet: true,
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role: true
+            },
+          },
+        }
       });
       return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
     } catch (error) {
@@ -233,13 +302,81 @@ export class VesselService {
     }
   }
 
-  async findOne(id: string, companyId: string) {
+  async findAssignedToUser(userId: string, companyId: string, page = 1, limit = 10, search = '') {
     try {
-      if (!id || !companyId) {
+      if (!userId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
+
+      // Check company exists
+      const company = await this.prisma.company.findUnique({
+        where: { id: companyId },
+      });
+      if (!company) {
+        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+
+      // Check user exists
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+      });
+      if (!user) {
+        throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+
+      const where: any = {
+        assignedToId: userId,
+        OR: [
+          { vesselName: { contains: search, mode: 'insensitive' } },
+        ],
+      };
+
+      where.companyId = companyId;
+
+      const vessels = await this.prisma.vessel.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          fleet: true,
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role: true
+            },
+          },
+        }
+      });
+
+      return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async findOne(id: string, companyId?: string) {
+    try {
+      if (!id) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+      const where: any = { id, companyId };
       const vessel = await this.prisma.vessel.findFirst({
-        where: { id, companyId },
+        where,
+        include: {
+          fleet: true,
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role: true
+            },
+          },
+        }
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
@@ -259,7 +396,7 @@ export class VesselService {
     updateVesselDto: UpdateVesselDto,
   ) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateVesselDto) {
@@ -268,14 +405,41 @@ export class VesselService {
           HttpStatus.BAD_REQUEST,
         );
       }
+
+      const where: any = { id };
+      if (companyId) {
+        where.companyId = companyId;
+      }
+
       const vessel = await this.prisma.vessel.findFirst({
-        where: { id, companyId },
+        where,
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
       }
+      if (updateVesselDto.assignedToId) {
+        const user = await this.prisma.user.findUnique({
+          where: { id: updateVesselDto.assignedToId },
+        });
+        if (!user) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+      if (updateVesselDto.fleetId) {
+        const fleet = await this.prisma.fleet.findUnique({
+          where: { id: updateVesselDto.fleetId },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+        }
+      }
       const { companyId: _companyId, ...rest } = updateVesselDto;
       let vesselUpdateData: any = { ...rest };
+
+      if (updateVesselDto.vesselCode) {
+        vesselUpdateData.vesselCode = updateVesselDto.vesselCode.toUpperCase();
+      }
+
       // Only assign status if valid and casted enum
       if (typeof updateVesselDto.status === 'string') {
         if (updateVesselDto.status.toUpperCase() === 'ACTIVE') {
@@ -301,13 +465,13 @@ export class VesselService {
     }
   }
 
-  async delete(id: string, companyId: string, role?: string) {
+  async delete(id: string, role?: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const vessel = await this.prisma.vessel.findFirst({
-        where: { id, companyId },
+      const vessel = await this.prisma.vessel.findUnique({
+        where: { id },
       });
       if (!vessel) {
         throw new HttpException(vesselNotFound, HttpStatus.BAD_REQUEST);

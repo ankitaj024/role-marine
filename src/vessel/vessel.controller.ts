@@ -12,6 +12,10 @@ import {
   UploadedFile,
   ParseUUIDPipe,
   Request,
+  ParseIntPipe,
+  DefaultValuePipe,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -31,14 +35,14 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
+import { companyIdRequired } from '../utils/constant';
 
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SUPER-ADMIN', 'system administrator')
 @Controller('vessel')
 export class VesselController {
-  constructor(private readonly vesselService: VesselService) {}
+  constructor(private readonly vesselService: VesselService) { }
   @Post()
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })
@@ -48,7 +52,7 @@ export class VesselController {
     return this.vesselService.create(createVesselDto);
   }
 
-  @Post('upload-csv')
+  @Post('bulk-upload')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiQuery({
@@ -79,9 +83,13 @@ export class VesselController {
 
     if (
       !file ||
-      !['text/csv', 'application/vnd.ms-excel'].includes(file.mimetype)
+      ![
+        'text/csv',
+        'application/vnd.ms-excel',
+        'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      ].includes(file.mimetype)
     ) {
-      return errorResponse(400, 'Only CSV files are accepted');
+      return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
 
     return this.vesselService.createFromCsv(file, companyId);
@@ -91,12 +99,7 @@ export class VesselController {
   @ApiOperation({
     summary: 'Get all vessels for a company (pagination & search)',
   })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to filter vessels by',
-  })
+
   @ApiQuery({
     name: 'page',
     required: false,
@@ -122,69 +125,109 @@ export class VesselController {
     description: 'List of vessels retrieved successfully',
   })
   findAll(
-    @Query('companyId') companyId: string,
-    @Query('page') page: number = 1,
-    @Query('limit') limit: number = 10,
-    @Query('search') search: string = '',
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Request() req: any,
+    @Query('search') search = '',
   ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.vesselService.findAll(companyId, page, limit, search);
   }
 
-  @Get(':id')
-  @ApiOperation({ summary: 'Get vessel by ID and company' })
-  @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({
-    name: 'companyId',
+  @Get('assigned-to/:userId')
+  @ApiOperation({
+    summary: 'Get all vessels assigned to a specific user',
+  })
+  @ApiParam({
+    name: 'userId',
     required: true,
     type: String,
-    description: 'Company ID to check vessel belongs to',
+    description: 'User ID to filter vessels by assignment',
   })
+
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term (name or imo)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of assigned vessels retrieved successfully',
+  })
+  findAssignedToUser(
+    @Param('userId', new ParseUUIDPipe()) userId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Request() req: any,
+    @Query('search') search = '',
+  ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.vesselService.findAssignedToUser(userId, companyId, page, limit, search);
+  }
+
+
+  @Get(':id')
+  @ApiOperation({ summary: 'Get vessel by ID' })
+  @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
   @ApiResponse({ status: 200, description: 'Vessel found successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   findOne(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
+    @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
     return this.vesselService.findOne(id, companyId);
   }
 
   @Patch(':id')
-  @ApiOperation({ summary: 'Update vessel by ID and company' })
+  @ApiOperation({ summary: 'Update vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check vessel belongs to',
-  })
   @ApiBody({ type: UpdateVesselDto })
   @ApiResponse({ status: 200, description: 'Vessel updated successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Body() updateVesselDto: UpdateVesselDto,
+    @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
     return this.vesselService.update(id, companyId, updateVesselDto);
   }
 
   @Delete(':id')
-  @ApiOperation({ summary: 'Delete vessel by ID and company' })
+  @ApiOperation({ summary: 'Delete vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID to check vessel belongs to',
-  })
   @ApiResponse({ status: 200, description: 'Vessel deleted successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
   delete(
     @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId', new ParseUUIDPipe()) companyId: string,
     @Request() req: any,
   ) {
     const role = req.user.role;
-    return this.vesselService.delete(id, companyId, role);
+    return this.vesselService.delete(id, role);
   }
 }

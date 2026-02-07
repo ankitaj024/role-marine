@@ -31,6 +31,8 @@
     "@nestjs/platform-express": "^9.4.3",
     "@nestjs/swagger": "^7.4.2",
     "@prisma/client": "^6.18.0",
+    "@sentry/nestjs": "^10.32.1",
+    "@sentry/profiling-node": "^10.32.1",
     "@types/bcrypt": "^6.0.0",
     "argon2": "^0.44.0",
     "bcrypt": "^6.0.0",
@@ -44,7 +46,8 @@
     "passport-jwt": "^4.0.1",
     "reflect-metadata": "^0.1.13",
     "rxjs": "^7.2.0",
-    "swagger-ui-express": "^5.0.1"
+    "swagger-ui-express": "^5.0.1",
+    "xlsx": "^0.18.5"
   },
   "devDependencies": {
     "@nestjs/cli": "^9.0.0",

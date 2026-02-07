@@ -75,10 +75,12 @@ export class UserService {
         parallelism: 1,
       });
 
+      const { vesselIds, ...userData } = createUserDto;
+
       // Create user
       const newUser = await this.prisma.user.create({
         data: {
-          ...createUserDto,
+          ...userData,
           password: hashedPassword,
           status: (createUserDto.status as UserStatus) || UserStatus.ACTIVE,
         },
@@ -102,6 +104,29 @@ export class UserService {
         activationLink,
         companyCheck.name,
       );
+
+      // Assign vessels if provided
+      if (createUserDto.vesselIds && createUserDto.vesselIds.length > 0) {
+        // Also update the User model's vesselIds array
+        await this.prisma.user.update({
+          where: { id: newUser.id },
+          data: { vesselIds: createUserDto.vesselIds }
+        });
+
+        await this.prisma.vessel.updateMany({
+          where: {
+            id: {
+              in: createUserDto.vesselIds,
+            },
+            companyId: createUserDto.companyId, // Ensure vessels belong to the same company
+          },
+          data: {
+            assignedToId: newUser.id,
+            isAssigned: true,
+          },
+        });
+        (userWithoutPassword as any).vesselIds = createUserDto.vesselIds;
+      }
       return response(
         HttpStatus.CREATED,
         userCreatedSuccessfully,
@@ -123,9 +148,6 @@ export class UserService {
     role: string
   ) {
     try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
       // Check if company exists
       const company = await this.prisma.company.findUnique({
         where: { id: companyId },
@@ -136,31 +158,34 @@ export class UserService {
 
       let users;
       if (role === 'SUPER-ADMIN') {
+        const where: any = {
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        };
+
+        where.companyId = companyId;
+
         users = await this.prisma.user.findMany({
           skip: (page - 1) * limit,
           take: limit,
-          where: {
-            companyId,
-            OR: [
-              {
-                name: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-              {
-                email: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-            ],
-          },
+          where,
           include: {
             role: true,
-            company:{
-              select:{
-                name:true
+            company: {
+              select: {
+                name: true
               }
             }
           },
@@ -170,27 +195,30 @@ export class UserService {
         });
       }
       else {
+        const where: any = {
+          isDeleted: false,
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        };
+
+        where.companyId = companyId;
+
         users = await this.prisma.user.findMany({
           skip: (page - 1) * limit,
           take: limit,
-          where: {
-            companyId,
-            isDeleted: false,
-            OR: [
-              {
-                name: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-              {
-                email: {
-                  contains: search,
-                  mode: 'insensitive',
-                },
-              },
-            ],
-          },
+          where,
           include: {
             role: true,
           },
@@ -216,39 +244,43 @@ export class UserService {
     }
   }
 
-  async findUserByIdAndCompany(id: string, companyId: string, role:string) {
+  async findUserById(id: string, role: string, companyId?: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       let user;
-      if(role === 'SUPER-ADMIN'){
-        user = await this.prisma.user.findFirst({
+      if (role === 'SUPER-ADMIN') {
+        user = await this.prisma.user.findUnique({
           where: {
             id,
-            companyId,
           },
           include: {
             role: true,
           },
         });
       }
-      else{
+      else {
+        const where: any = { id };
+        where.companyId = companyId;
+
         user = await this.prisma.user.findFirst({
-          where: {
-            id,
-            companyId,
-          },
+          where,
           include: {
             role: true,
-            company:{
-              select:{
-                name:true
+            company: {
+              select: {
+                name: true
               }
-            }
+            },
+            vessels: {
+              select: {
+                id: true,
+              }
+            },
           },
         });
-        if(user.isDeleted === true){
+        if (user && user.isDeleted === true) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
       }
@@ -271,12 +303,11 @@ export class UserService {
 
   async updateUserByIdAndCompany(
     id: string,
-    companyId: string,
     updateUserDto: UpdateUserDto,
-    role:string
+    role: string
   ) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateUserDto) {
@@ -286,16 +317,17 @@ export class UserService {
         );
       }
       const user = await this.prisma.user.findFirst({
-        where: { id, companyId },
+        where: { id },
       });
-      if(role !== 'SUPER-ADMIN'){
-        if (user.isDeleted === true){
+      if (role !== 'SUPER-ADMIN') {
+        if (user.isDeleted === true) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
       }
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
+      if (updateUserDto.email) {
         updateUserDto.email = updateUserDto.email.toLowerCase().trim();
         const existingUser = await this.prisma.user.findUnique({
           where: { email: updateUserDto.email },
@@ -303,6 +335,8 @@ export class UserService {
         if (existingUser && existingUser.id !== id) {
           throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
         }
+
+      }
 
       if (updateUserDto.password) {
         throw new HttpException("Password can't update", HttpStatus.BAD_REQUEST)
@@ -316,6 +350,7 @@ export class UserService {
       if (updateUserDto.password) updateData.password = updateUserDto.password;
       if (updateUserDto.roleId) updateData.roleId = updateUserDto.roleId;
       if (updateUserDto.status) updateData.status = updateUserDto.status;
+      if (updateUserDto.vesselIds) updateData.vesselIds = updateUserDto.vesselIds;
       const updatedUser = await this.prisma.user.update({
         where: { id },
         data: updateData,
@@ -323,7 +358,24 @@ export class UserService {
           role: true,
         },
       });
+
+      // Handle vessel assignment (Append/Overwrite ownership for provided IDs only)
+      if (updateUserDto.vesselIds && updateUserDto.vesselIds.length > 0) {
+        await this.prisma.vessel.updateMany({
+          where: {
+            id: {
+              in: updateUserDto.vesselIds,
+            },
+            companyId: updatedUser.companyId,
+          },
+          data: {
+            assignedToId: id,
+            isAssigned: true,
+          },
+        });
+      }
       const { password, ...userWithoutPassword } = updatedUser;
+
 
       return response(
         HttpStatus.OK,
@@ -338,23 +390,23 @@ export class UserService {
     }
   }
 
-  async deleteUserByIdAndCompany(id: string, companyId: string, role?:string) {
+  async deleteUserById(id: string, role?: string) {
     try {
-      if (!id || !companyId) {
+      if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const user = await this.prisma.user.findFirst({
-        where: { id, companyId },
+      const user = await this.prisma.user.findUnique({
+        where: { id },
       });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
       let deletedUser;
-      if(role === 'SUPER-ADMIN'){
+      if (role === 'SUPER-ADMIN') {
         deletedUser = await this.prisma.user.delete({ where: { id } });
       }
-      else{
-       deletedUser = await this.prisma.user.update({ where: { id }, data: { isDeleted: true } });
+      else {
+        deletedUser = await this.prisma.user.update({ where: { id }, data: { isDeleted: true } });
       }
       const { password, ...userWithoutPassword } = deletedUser;
       return response(

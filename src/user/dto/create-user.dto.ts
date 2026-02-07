@@ -1,4 +1,4 @@
-import { IsEmail, IsNotEmpty, IsObject, IsOptional, IsString } from "class-validator";
+import { IsArray, IsEmail, IsNotEmpty, IsObject, IsOptional, IsString } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class CreateUserDto {
@@ -34,6 +34,12 @@ export class CreateUserDto {
     @ApiProperty({ example: 'fleet Name', description: 'Fleet name of user', required: false })
     @IsString()
     @IsOptional()
-    fleetName:string
+    fleetName: string
+
+    @ApiProperty({ example: ['uuid-vessel-1', 'uuid-vessel-2'], description: 'Array of Vessel IDs to assign', required: false })
+    @IsOptional()
+    @IsArray()
+    @IsString({ each: true })
+    vesselIds: string[];
 }
 

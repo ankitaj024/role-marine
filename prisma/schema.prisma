@@ -30,6 +30,11 @@ enum VesselStatus {
   INACTIVE
 }
 
+enum FleetStatus {
+  ACTIVE
+  INACTIVE
+}
+
 // -------------------------------------------------
 // DEFECT ENUMS (Based on your Excel sheet)
 // -------------------------------------------------
@@ -38,6 +43,7 @@ enum VesselStatus {
 enum DefectStatus {
   OPEN
   IN_PROGRESS
+  PENDING_CLOSER
   UNDER_REVIEW
   DEFERRED
   CANCELLED
@@ -70,6 +76,8 @@ enum EquipmentCategory {
   ENGINE_ROOM_EQUIPMENT
   STEERING_GEAR
   STERN_THRUSTER
+  ALTERNATORS
+  SAFETY
   OTHERS
 }
 
@@ -129,6 +137,8 @@ enum DefectCategory {
   CLIENT_RELATED
   HUMAN_ERROR
   MATERIAL_FAILURE
+  EXTERNAL
+  AGING
   OTHERS
 }
 
@@ -136,6 +146,7 @@ enum DefectCategory {
 enum ShoreAssistRequired {
   NO_ASSISTANCE
   YES_TECHNICAL_SUPPORT
+  STANDBY_TECHNICAL_SUPPORT
 }
 
 // Spares Availability On Board
@@ -150,6 +161,22 @@ enum ImpactOnOperation {
   NO_IMPACT
   LIKELY_OFFHIRED
   VESSEL_OFFHIRED
+}
+
+enum vesselCatagory {
+  HARBOUR
+  OSV
+  JACKUP_BARGE
+}
+
+enum vesselSubCatagory {
+  NON_DP
+  DP_1
+  DP_2
+  DP_3
+  NON_SELF_PROPELLED
+  SLEF_PROPELLED
+  OTHER
 }
 
 // PMS Overdue?
@@ -192,6 +219,8 @@ model company {
   vessels    vessel[]
   defects    defect[]
   charterers charterer[]
+  tags       tag[]
+  fleets     fleet[]
 }
 
 // Charterer
@@ -227,9 +256,12 @@ model user {
   createdDefects  defect[] @relation("CreatedByUser")
   assignedDefects defect[] @relation("AssignedToUser")
 
-  comments    defectComment[]
-  attachments defectAttachment[]
-  history     defectStatusHistory[]
+  comments      defectComment[]
+  attachments   defectAttachment[]
+  history       defectStatusHistory[]
+  vessels       vessel[]
+  notifications notification[]
+  vesselIds     String[]
 }
 
 // Role
@@ -242,12 +274,14 @@ model role {
 
 // Vessel
 model vessel {
-  id                          String       @id @default(uuid())
+  id                          String             @id @default(uuid())
   companyId                   String
   vesselName                  String
   imoNumber                   BigInt
   vesselType                  String?
-  vesselCatagory              String?
+  vesselCode                  String?
+  vesselCatagory              vesselCatagory?
+  vesselSubCatagory           vesselSubCatagory?
   vesselFlag                  String?
   localMobileNumber           String?
   satellitePhoneNumber        String?
@@ -258,16 +292,20 @@ model vessel {
   netRegisterTonnage          Int?
   deadWeight                  Int?
   lengthOverall               Float?
-  lengthBetweenPerpendiculars Float? 
-  depthMoulded                Float? 
+  lengthBetweenPerpendiculars Float?
+  depthMoulded                Float?
   breadthMoulded              Float?
   summerDraft                 Float?
+  fleetId                     String?
+  fleet                       fleet?             @relation(fields: [fleetId], references: [id])
   attachmentKey               String?
-  isDeleted                   Boolean?     @default(false)
-  isAssigned                  Boolean?     @default(false)
-  status                      VesselStatus @default(ACTIVE)
-  createdAt                   DateTime     @default(now())
-  updatedAt                   DateTime     @updatedAt
+  isDeleted                   Boolean?           @default(false)
+  isAssigned                  Boolean?           @default(false)
+  assignedToId                String?
+  assignedTo                  user?              @relation(fields: [assignedToId], references: [id])
+  status                      VesselStatus       @default(ACTIVE)
+  createdAt                   DateTime           @default(now())
+  updatedAt                   DateTime           @updatedAt
 
   company company  @relation(fields: [companyId], references: [id])
   defects defect[]
@@ -296,9 +334,7 @@ model defect {
 
   equipmentSubcatagory String?
 
-  equipmentTag String?
-
-  equipmentPriority String?
+  equipmentTags String[]
 
   // 6. Severity Level
   severity DefectSeverity @default(MEDIUM)
@@ -328,7 +364,8 @@ model defect {
   department Department?
 
   // 15. Fleet Number
-  fleetNumber FleetNumber?
+  fleetId String?
+  fleet   fleet?  @relation(fields: [fleetId], references: [id])
 
   // 16. Supdt. Name
   superintendentName String?
@@ -340,7 +377,10 @@ model defect {
   chiefEngineerName String?
 
   // 19. Defect Status
-  status DefectStatus @default(OPEN)
+  status DefectStatus @default(IN_PROGRESS)
+
+  vesselReport         String?
+  superintendentReport String?
 
   // 20. Shore Assistance Required
   shoreAssistRequired ShoreAssistRequired?
@@ -381,7 +421,7 @@ model defect {
   // 32. Attachments handled separately via defectAttachment table (see attachments relation below)
 
   // 33. Created By
-  createdById String
+  createdById String?
 
   // 34. Assigned To
   assignedToId String?
@@ -393,7 +433,7 @@ model defect {
 
   company    company @relation(fields: [companyId], references: [id])
   vessel     vessel  @relation(fields: [vesselId], references: [id])
-  createdBy  user    @relation("CreatedByUser", fields: [createdById], references: [id])
+  createdBy  user?   @relation("CreatedByUser", fields: [createdById], references: [id])
   assignedTo user?   @relation("AssignedToUser", fields: [assignedToId], references: [id])
 
   comments    defectComment[]
@@ -413,7 +453,7 @@ model defectComment {
   attachmentKey String?
   commentType   CommentType @default(INTERNAL)
   createdAt     DateTime    @default(now())
-  defect        defect      @relation(fields: [defectId], references: [id])
+  defect        defect      @relation(fields: [defectId], references: [id], onDelete: Cascade)
   author        user        @relation(fields: [authorId], references: [id])
 }
 
@@ -433,7 +473,7 @@ model defectAttachment {
   uploadedBy String
   uploadedAt DateTime @default(now())
 
-  defect defect @relation(fields: [defectId], references: [id])
+  defect defect @relation(fields: [defectId], references: [id], onDelete: Cascade)
   user   user   @relation(fields: [uploadedBy], references: [id])
 }
 
@@ -448,7 +488,60 @@ model defectStatusHistory {
   changedBy String
   changedAt DateTime     @default(now())
 
-  defect defect @relation(fields: [defectId], references: [id])
+  defect defect @relation(fields: [defectId], references: [id], onDelete: Cascade)
   user   user   @relation(fields: [changedBy], references: [id])
 }
 
+// -------------------------------------------------
+// TAGS
+// -------------------------------------------------
+
+model tag {
+  id        String   @id @default(uuid())
+  title     String
+  color     String?
+  companyId String
+  isDeleted Boolean? @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  company company @relation(fields: [companyId], references: [id])
+}
+
+// -------------------------------------------------
+// FLEETS
+// -------------------------------------------------
+
+model fleet {
+  id        String      @id @default(uuid())
+  name      String
+  companyId String
+  status    FleetStatus @default(ACTIVE)
+  isDeleted Boolean?    @default(false)
+  createdAt DateTime    @default(now())
+  updatedAt DateTime    @updatedAt
+
+  company company  @relation(fields: [companyId], references: [id])
+  vessels vessel[]
+  defects defect[]
+}
+
+// -------------------------------------------------
+// NOTIFICATIONS
+// -------------------------------------------------
+
+model notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String
+  isRead    Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user user @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+}

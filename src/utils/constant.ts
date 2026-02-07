@@ -86,3 +86,27 @@ export const chartererUpdatedSuccessfully = "Charterer updated successfully";
 export const chartererDeletedSuccessfully = "Charterer deleted successfully";
 export const chartererCreatedSuccessfully = "Charterer created successfully";
 export const chartererfoundSuccessfully = "Charterer found successfully";
+
+//tags
+export const tagAlreadyExists = "Tag already exists";
+export const tagNotFound = "Tag not found";
+export const tagUpdatedSuccessfully = "Tag updated successfully";
+export const tagDeletedSuccessfully = "Tag deleted successfully";
+export const tagCreatedSuccessfully = "Tag created successfully";
+export const tagFoundSuccessfully = "Tag found successfully";
+export const tagColorAlreadyExists = "Tag color already exists for this company";
+
+//fleets
+export const fleetAlreadyExists = "Fleet already exists";
+export const fleetNotFound = "Fleet not found";
+export const fleetUpdatedSuccessfully = "Fleet updated successfully";
+export const fleetDeletedSuccessfully = "Fleet deleted successfully";
+export const fleetCreatedSuccessfully = "Fleet created successfully";
+export const fleetFoundSuccessfully = "Fleet found successfully";
+//auth-errors
+export const companyIdRequired = "Company ID is required to access";
+export const userNotAuthenticated = "User not authenticated";
+export const updateOwnAttachmentOnly = "You can only update your own attachments";
+export const deleteOwnAttachmentOnly = "You can only delete your own attachments";
+export const updateOwnCommentOnly = "You can only update your own comments";
+export const deleteOwnCommentOnly = "You can only delete your own comments";

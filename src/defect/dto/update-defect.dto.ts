@@ -1,5 +1,3 @@
-import { PartialType } from '@nestjs/mapped-types';
+import { PartialType, OmitType } from '@nestjs/swagger';
 import { CreateDefectDto } from './create-defect.dto';
-
-export class UpdateDefectDto extends PartialType(CreateDefectDto) {}
-
+export class UpdateDefectDto extends PartialType(OmitType(CreateDefectDto, ['vesselId'])) {}
