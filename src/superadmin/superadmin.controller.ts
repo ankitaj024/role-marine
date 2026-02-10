@@ -1,5 +1,26 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, ParseUUIDPipe, DefaultValuePipe, ParseIntPipe } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Delete,
+  Query,
+  UseGuards,
+  ParseUUIDPipe,
+  DefaultValuePipe,
+  ParseIntPipe,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+} from '@nestjs/swagger';
 import { SuperAdminService } from './superadmin.service';
 import { CreateSuperAdminDto } from './dto/create-superadmin.dto';
 import { RoleService } from '../role/role.service';
@@ -19,7 +40,11 @@ import { UpdateCompanyDto } from '../company/dto/update-company.dto';
 @Roles('SUPER-ADMIN')
 @Controller('superadmin')
 export class SuperAdminController {
-  constructor(private readonly superAdminService: SuperAdminService, private readonly roleService: RoleService, private readonly companyService: CompanyService) { }
+  constructor(
+    private readonly superAdminService: SuperAdminService,
+    private readonly roleService: RoleService,
+    private readonly companyService: CompanyService,
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new super admin' })
@@ -32,22 +57,72 @@ export class SuperAdminController {
 
   @Get()
   @ApiOperation({ summary: 'Get all super admins with pagination and search' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
-  @ApiResponse({ status: 200, description: 'List of super admins retrieved successfully' })
-  findAllSuperAdmins(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number, @Query('search') search: string = '') {
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of super admins retrieved successfully',
+  })
+  findAllSuperAdmins(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search') search: string = '',
+  ) {
     return this.superAdminService.findAllSuperAdmins(page, limit, search);
   }
 
   @Get('roles')
   @SkipRoleCheck()
-  @ApiOperation({ summary: 'Get all roles (Accessible to any authenticated user)' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
-  @ApiResponse({ status: 200, description: 'List of roles retrieved successfully' })
-  findAllRoles(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number, @Query('search') search: string = '') {
+  @ApiOperation({
+    summary: 'Get all roles (Accessible to any authenticated user)',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of roles retrieved successfully',
+  })
+  findAllRoles(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search') search: string = '',
+  ) {
     return this.roleService.findAllRoles(page, limit, search);
   }
 
@@ -59,8 +134,6 @@ export class SuperAdminController {
   createRole(@Body() createRoleDto: CreateRoleDto) {
     return this.roleService.create(createRoleDto);
   }
-
-
 
   @Get('role/:id')
   @ApiOperation({ summary: 'Get role by ID' })
@@ -77,7 +150,10 @@ export class SuperAdminController {
   @ApiBody({ type: UpdateRoleDto })
   @ApiResponse({ status: 200, description: 'Role updated successfully' })
   @ApiResponse({ status: 404, description: 'Role not found' })
-  updateRole(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateRoleDto: UpdateRoleDto) {
+  updateRole(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() updateRoleDto: UpdateRoleDto,
+  ) {
     return this.roleService.updateRole(id, updateRoleDto);
   }
 
@@ -101,11 +177,35 @@ export class SuperAdminController {
 
   @Get('company')
   @ApiOperation({ summary: 'Get all companies with pagination and search' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
-  @ApiResponse({ status: 200, description: 'List of companies retrieved successfully' })
-  findAllCompanies(@Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number, @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number, @Query('search') search: string = '') {
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of companies retrieved successfully',
+  })
+  findAllCompanies(
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search') search: string = '',
+  ) {
     return this.companyService.findAllCompanies(page, limit, search);
   }
 
@@ -117,5 +217,67 @@ export class SuperAdminController {
   deleteCompany(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.companyService.deleteCompany(id);
   }
-}
 
+  @Get('users')
+  @ApiOperation({
+    summary: 'Get all users by company ID with pagination and search',
+  })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term',
+  })
+  @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
+  getUsersByCompany(
+    @Query('companyId') companyId: string,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search') search: string = '',
+  ) {
+    return this.superAdminService.getUsersByCompany(
+      companyId,
+      page,
+      limit,
+      search,
+    );
+  }
+
+  @Get('user/:id')
+  @ApiOperation({ summary: 'Get user by ID' })
+  @ApiParam({ name: 'id', type: String, description: 'User ID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID',
+  })
+  @ApiResponse({ status: 200, description: 'User found successfully' })
+  @ApiResponse({ status: 404, description: 'User not found' })
+  getUserById(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId') companyId: string,
+  ) {
+    return this.superAdminService.getUserById(id, companyId);
+  }
+}
