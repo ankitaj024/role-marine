@@ -14,6 +14,9 @@ import {
   invalidEmail,
   userfoundSuccessfully,
   userNotFound,
+  invalidEmail,
+  userfoundSuccessfully,
+  userNotFound,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -25,12 +28,15 @@ import * as argon2 from 'argon2';
 
 @Injectable()
 export class SuperAdminService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(createSuperAdminDto: CreateSuperAdminDto) {
     try {
       if (!createSuperAdminDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       // Validate email format
@@ -39,7 +45,9 @@ export class SuperAdminService {
         throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
       }
 
-      createSuperAdminDto.email = createSuperAdminDto.email.toLowerCase().trim();
+      createSuperAdminDto.email = createSuperAdminDto.email
+        .toLowerCase()
+        .trim();
       createSuperAdminDto.name = createSuperAdminDto.name.trim();
 
       // Check if super admin already exists
@@ -49,7 +57,10 @@ export class SuperAdminService {
         },
       });
       if (existingSuperAdmin) {
-        throw new HttpException(superAdminAlreadyExists, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          superAdminAlreadyExists,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       // Hash password
@@ -64,7 +75,8 @@ export class SuperAdminService {
         data: {
           ...createSuperAdminDto,
           password: hashedPassword,
-          status: (createSuperAdminDto.status as UserStatus) || UserStatus.ACTIVE,
+          status:
+            (createSuperAdminDto.status as UserStatus) || UserStatus.ACTIVE,
           role: 'SUPER-ADMIN',
         },
       });
@@ -72,9 +84,16 @@ export class SuperAdminService {
       // Remove password from response
       const { password, ...superAdminWithoutPassword } = newSuperAdmin;
 
-      return response(HttpStatus.CREATED, superAdminCreatedSuccessfully, superAdminWithoutPassword);
+      return response(
+        HttpStatus.CREATED,
+        superAdminCreatedSuccessfully,
+        superAdminWithoutPassword,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -106,11 +125,20 @@ export class SuperAdminService {
       });
 
       // Remove passwords from response
-      const superAdminsWithoutPasswords = superAdmins.map(({ password, ...superAdmin }) => superAdmin);
+      const superAdminsWithoutPasswords = superAdmins.map(
+        ({ password, ...superAdmin }) => superAdmin,
+      );
 
-      return response(HttpStatus.OK, superAdminfoundSuccessfully, superAdminsWithoutPasswords);
+      return response(
+        HttpStatus.OK,
+        superAdminfoundSuccessfully,
+        superAdminsWithoutPasswords,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -131,9 +159,16 @@ export class SuperAdminService {
       // Remove password from response
       const { password, ...superAdminWithoutPassword } = superAdmin;
 
-      return response(HttpStatus.OK, superAdminfoundSuccessfully, superAdminWithoutPassword);
+      return response(
+        HttpStatus.OK,
+        superAdminfoundSuccessfully,
+        superAdminWithoutPassword,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -143,10 +178,15 @@ export class SuperAdminService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateSuperAdminDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
-      const superAdmin = await this.prisma.admin.findUnique({ where: { id: id } });
+      const superAdmin = await this.prisma.admin.findUnique({
+        where: { id: id },
+      });
       if (!superAdmin || superAdmin.role !== 'SUPER-ADMIN') {
         throw new HttpException(superAdminNotFound, HttpStatus.NOT_FOUND);
       }
@@ -158,20 +198,28 @@ export class SuperAdminService {
           throw new HttpException(invalidEmail, HttpStatus.BAD_REQUEST);
         }
 
-        updateSuperAdminDto.email = updateSuperAdminDto.email.toLowerCase().trim();
+        updateSuperAdminDto.email = updateSuperAdminDto.email
+          .toLowerCase()
+          .trim();
 
         const existingSuperAdmin = await this.prisma.admin.findUnique({
           where: { email: updateSuperAdminDto.email },
         });
 
         if (existingSuperAdmin && existingSuperAdmin.id !== id) {
-          throw new HttpException(superAdminAlreadyExists, HttpStatus.BAD_REQUEST);
+          throw new HttpException(
+            superAdminAlreadyExists,
+            HttpStatus.BAD_REQUEST,
+          );
         }
       }
 
       // If password is being updated, hash it
       if (updateSuperAdminDto.password) {
-        updateSuperAdminDto.password = await bcrypt.hash(updateSuperAdminDto.password, 10);
+        updateSuperAdminDto.password = await bcrypt.hash(
+          updateSuperAdminDto.password,
+          10,
+        );
       }
 
       // Normalize name if provided
@@ -182,9 +230,12 @@ export class SuperAdminService {
       // Prepare update data with proper typing
       const updateData: any = {};
       if (updateSuperAdminDto.name) updateData.name = updateSuperAdminDto.name;
-      if (updateSuperAdminDto.email) updateData.email = updateSuperAdminDto.email;
-      if (updateSuperAdminDto.password) updateData.password = updateSuperAdminDto.password;
-      if (updateSuperAdminDto.status) updateData.status = updateSuperAdminDto.status;
+      if (updateSuperAdminDto.email)
+        updateData.email = updateSuperAdminDto.email;
+      if (updateSuperAdminDto.password)
+        updateData.password = updateSuperAdminDto.password;
+      if (updateSuperAdminDto.status)
+        updateData.status = updateSuperAdminDto.status;
 
       const updatedSuperAdmin = await this.prisma.admin.update({
         where: { id },
@@ -194,9 +245,16 @@ export class SuperAdminService {
       // Remove password from response
       const { password, ...superAdminWithoutPassword } = updatedSuperAdmin;
 
-      return response(HttpStatus.OK, superAdminUpdatedSuccessfully, superAdminWithoutPassword);
+      return response(
+        HttpStatus.OK,
+        superAdminUpdatedSuccessfully,
+        superAdminWithoutPassword,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -205,16 +263,211 @@ export class SuperAdminService {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const superAdmin = await this.prisma.admin.findUnique({ where: { id: id } });
+      const superAdmin = await this.prisma.admin.findUnique({
+        where: { id: id },
+      });
       if (!superAdmin || superAdmin.role !== 'SUPER-ADMIN') {
         throw new HttpException(superAdminNotFound, HttpStatus.BAD_REQUEST);
       }
-      const deletedSuperAdmin = await this.prisma.admin.delete({ where: { id: id } });
+      const deletedSuperAdmin = await this.prisma.admin.delete({
+        where: { id: id },
+      });
 
       // Remove password from response
       const { password, ...superAdminWithoutPassword } = deletedSuperAdmin;
 
-      return response(HttpStatus.OK, superAdminDeletedSuccessfully, superAdminWithoutPassword);
+      return response(
+        HttpStatus.OK,
+        superAdminDeletedSuccessfully,
+        superAdminWithoutPassword,
+      );
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async getUsersByCompany(
+    companyId: string,
+    page: number,
+    limit: number,
+    search: string,
+  ) {
+    try {
+      if (!companyId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+
+      const users = await this.prisma.user.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: {
+          companyId,
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        },
+        include: {
+          role: true,
+          company: {
+            select: {
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+
+      // Remove passwords from response
+      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
+
+      return response(
+        HttpStatus.OK,
+        userfoundSuccessfully,
+        usersWithoutPasswords,
+      );
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async getUserById(id: string, companyId: string) {
+    try {
+      if (!id || !companyId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+
+      const user = await this.prisma.user.findFirst({
+        where: {
+          id,
+          companyId,
+        },
+        include: {
+          role: true,
+          company: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      });
+
+      if (!user) {
+        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+      }
+
+      // Remove password from response
+      const { password, ...userWithoutPassword } = user;
+
+      return response(
+        HttpStatus.OK,
+        userfoundSuccessfully,
+        userWithoutPassword,
+      );
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+
+  async getUsersByCompany(companyId: string, page: number, limit: number, search: string) {
+    try {
+      if (!companyId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+
+      const users = await this.prisma.user.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: {
+          companyId,
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        },
+        include: {
+          role: true,
+          company: {
+            select: {
+              name: true,
+            },
+          },
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
+
+      // Remove passwords from response
+      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
+
+      return response(HttpStatus.OK, userfoundSuccessfully, usersWithoutPasswords);
+    } catch (error) {
+      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    }
+  }
+
+  async getUserById(id: string, companyId: string) {
+    try {
+      if (!id || !companyId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+
+      const user = await this.prisma.user.findFirst({
+        where: {
+          id,
+          companyId,
+        },
+        include: {
+          role: true,
+          company: {
+            select: {
+              name: true,
+            },
+          },
+        },
+      });
+
+      if (!user) {
+        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+      }
+
+      // Remove password from response
+      const { password, ...userWithoutPassword } = user;
+
+      return response(HttpStatus.OK, userfoundSuccessfully, userWithoutPassword);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
@@ -303,4 +556,3 @@ export class SuperAdminService {
     }
   }
 }
-
