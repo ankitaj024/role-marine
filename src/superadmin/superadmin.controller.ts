@@ -219,35 +219,11 @@ export class SuperAdminController {
   }
 
   @Get('users')
-  @ApiOperation({
-    summary: 'Get all users by company ID with pagination and search',
-  })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID',
-  })
-  @ApiQuery({
-    name: 'page',
-    required: false,
-    type: Number,
-    description: 'Page number',
-    example: 1,
-  })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    type: Number,
-    description: 'Items per page',
-    example: 10,
-  })
-  @ApiQuery({
-    name: 'search',
-    required: false,
-    type: String,
-    description: 'Search term',
-  })
+  @ApiOperation({ summary: 'Get all users by company ID with pagination and search' })
+  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
   @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
   getUsersByCompany(
     @Query('companyId') companyId: string,
@@ -255,29 +231,16 @@ export class SuperAdminController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
   ) {
-    return this.superAdminService.getUsersByCompany(
-      companyId,
-      page,
-      limit,
-      search,
-    );
+    return this.superAdminService.getUsersByCompany(companyId, page, limit, search);
   }
 
   @Get('user/:id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
-  @ApiQuery({
-    name: 'companyId',
-    required: true,
-    type: String,
-    description: 'Company ID',
-  })
+  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID' })
   @ApiResponse({ status: 200, description: 'User found successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
-  getUserById(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Query('companyId') companyId: string,
-  ) {
+  getUserById(@Param('id', new ParseUUIDPipe()) id: string, @Query('companyId') companyId: string) {
     return this.superAdminService.getUserById(id, companyId);
   }
 }

@@ -12,6 +12,11 @@ export class CreateUserDto {
     @IsNotEmpty()
     email: string;
 
+    @ApiProperty({ example: '+1234567890', description: 'User phone number', required: false })
+    @IsString()
+    @IsOptional()
+    phoneNumber: string;
+
     @IsString()
     @IsOptional()
     password: string;
