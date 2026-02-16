@@ -351,6 +351,7 @@ export class UserService {
       if (updateUserDto.roleId) updateData.roleId = updateUserDto.roleId;
       if (updateUserDto.status) updateData.status = updateUserDto.status;
       if (updateUserDto.vesselIds) updateData.vesselIds = updateUserDto.vesselIds;
+      if (updateUserDto.phoneNumber) updateData.phoneNumber = updateUserDto.phoneNumber;
       const updatedUser = await this.prisma.user.update({
         where: { id },
         data: updateData,
