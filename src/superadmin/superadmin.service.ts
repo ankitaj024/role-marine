@@ -14,9 +14,7 @@ import {
   invalidEmail,
   userfoundSuccessfully,
   userNotFound,
-  invalidEmail,
-  userfoundSuccessfully,
-  userNotFound,
+
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -28,7 +26,7 @@ import * as argon2 from 'argon2';
 
 @Injectable()
 export class SuperAdminService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   async create(createSuperAdminDto: CreateSuperAdminDto) {
     try {
@@ -391,168 +389,4 @@ export class SuperAdminService {
   }
 
 
-  async getUsersByCompany(companyId: string, page: number, limit: number, search: string) {
-    try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-
-      const users = await this.prisma.user.findMany({
-        skip: (page - 1) * limit,
-        take: limit,
-        where: {
-          companyId,
-          OR: [
-            {
-              name: {
-                contains: search,
-                mode: 'insensitive',
-              },
-            },
-            {
-              email: {
-                contains: search,
-                mode: 'insensitive',
-              },
-            },
-          ],
-        },
-        include: {
-          role: true,
-          company: {
-            select: {
-              name: true,
-            },
-          },
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      });
-
-      // Remove passwords from response
-      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
-
-      return response(HttpStatus.OK, userfoundSuccessfully, usersWithoutPasswords);
-    } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
-    }
-  }
-
-  async getUserById(id: string, companyId: string) {
-    try {
-      if (!id || !companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-
-      const user = await this.prisma.user.findFirst({
-        where: {
-          id,
-          companyId,
-        },
-        include: {
-          role: true,
-          company: {
-            select: {
-              name: true,
-            },
-          },
-        },
-      });
-
-      if (!user) {
-        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Remove password from response
-      const { password, ...userWithoutPassword } = user;
-
-      return response(HttpStatus.OK, userfoundSuccessfully, userWithoutPassword);
-    } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
-    }
-  }
-
-
-  async getUsersByCompany(companyId: string, page: number, limit: number, search: string) {
-    try {
-      if (!companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-
-      const users = await this.prisma.user.findMany({
-        skip: (page - 1) * limit,
-        take: limit,
-        where: {
-          companyId,
-          OR: [
-            {
-              name: {
-                contains: search,
-                mode: 'insensitive',
-              },
-            },
-            {
-              email: {
-                contains: search,
-                mode: 'insensitive',
-              },
-            },
-          ],
-        },
-        include: {
-          role: true,
-          company: {
-            select: {
-              name: true,
-            },
-          },
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      });
-
-      // Remove passwords from response
-      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
-
-      return response(HttpStatus.OK, userfoundSuccessfully, usersWithoutPasswords);
-    } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
-    }
-  }
-
-  async getUserById(id: string, companyId: string) {
-    try {
-      if (!id || !companyId) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-
-      const user = await this.prisma.user.findFirst({
-        where: {
-          id,
-          companyId,
-        },
-        include: {
-          role: true,
-          company: {
-            select: {
-              name: true,
-            },
-          },
-        },
-      });
-
-      if (!user) {
-        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Remove password from response
-      const { password, ...userWithoutPassword } = user;
-
-      return response(HttpStatus.OK, userfoundSuccessfully, userWithoutPassword);
-    } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
-    }
-  }
 }
