@@ -23,6 +23,8 @@ import { TagsModule } from './tags/tags.module';
 import { FleetsModule } from './fleets/fleets.module';
 import { NotificationModule } from './notification/notification.module';
 import { HealthModule } from './health/health.module';
+import { AnalyticsModule } from './analytics/analytics.module';
+
 
 @Module({
   imports: [
@@ -61,7 +63,8 @@ import { HealthModule } from './health/health.module';
     TagsModule,
     FleetsModule,
     NotificationModule,
-    HealthModule
+    HealthModule,
+    AnalyticsModule
   ],
   controllers: [AppController],
   providers: [
