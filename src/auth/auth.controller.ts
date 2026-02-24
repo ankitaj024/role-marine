@@ -86,8 +86,8 @@ export class AuthController {
     return this.authService.logout(res);
   }
 
-  @Patch('update-password')
-  async updatePassword( @Body() updatePasswordDto:UpdatePasswordDto ) {
+  @Patch('generate-intial-password')
+  async generateIntialPassword( @Body() updatePasswordDto:UpdatePasswordDto ) {
     return this.authService.updatePassword(updatePasswordDto);
   }
 }
