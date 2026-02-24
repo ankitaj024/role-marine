@@ -8,6 +8,7 @@ import {
     fleetCreatedSuccessfully,
     fleetDeletedSuccessfully,
     fleetFoundSuccessfully,
+    fleetHasRelations,
     fleetNotFound,
     fleetUpdatedSuccessfully,
     internalServerError,
@@ -139,6 +140,16 @@ export class FleetsService {
             const existing = await this.prisma.fleet.findUnique({ where: { id } });
             if (!existing || existing.isDeleted) {
                 throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+            }
+
+            // Check for related vessels or defects
+            const [vesselCount, defectCount] = await Promise.all([
+                this.prisma.vessel.count({ where: { fleetId: id, isDeleted: false } }),
+                this.prisma.defect.count({ where: { fleetId: id, isDeleted: false } }),
+            ]);
+
+            if (vesselCount > 0 || defectCount > 0) {
+                throw new HttpException(fleetHasRelations, HttpStatus.BAD_REQUEST);
             }
 
             await this.prisma.fleet.update({
