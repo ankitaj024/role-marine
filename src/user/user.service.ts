@@ -273,11 +273,6 @@ export class UserService {
                 name: true
               }
             },
-            vessels: {
-              select: {
-                id: true,
-              }
-            },
           },
         });
         if (user && user.isDeleted === true) {
@@ -287,7 +282,37 @@ export class UserService {
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-      const { password, ...userWithoutPassword } = user;
+
+      let vesselDetails = [];
+      if (user.vesselIds && user.vesselIds.length > 0) {
+        const vessels = await this.prisma.vessel.findMany({
+          where: {
+            id: { in: user.vesselIds }
+          },
+          select: {
+            id: true,
+            vesselName: true,
+            imoNumber: true,
+            reportStatDate: true,
+            fleet: true
+          }
+        });
+
+        vesselDetails = vessels.map((v) => ({
+          id: v.id,
+          name: v.vesselName,
+          imoNumber: v.imoNumber,
+          reportStatDate: v.reportStatDate,
+          fleet: v.fleet,
+        }));
+      }
+
+      const { password, vesselIds, ...rest } = user;
+      const userWithoutPassword = {
+        ...rest,
+        vesselIds: vesselDetails,
+      };
+
       return response(
         HttpStatus.OK,
         userfoundSuccessfully,
