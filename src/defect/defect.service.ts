@@ -21,7 +21,7 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-import { DefectStatus, DefectSeverity, Prisma } from '@prisma/client';
+import { DefectStatus, WorkflowStatus, DefectSeverity, Prisma } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
@@ -395,6 +395,7 @@ export class DefectService {
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
+    workflowStatus?: WorkflowStatus,
   ) {
     try {
       // Check company exists
@@ -405,7 +406,7 @@ export class DefectService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
+      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role, workflowStatus);
 
       const defects = await this.prisma.defect.findMany({
         skip: (page - 1) * limit,
@@ -480,7 +481,8 @@ export class DefectService {
     search: string = '',
     status?: DefectStatus,
     severity?: DefectSeverity,
-    role?: string
+    role?: string,
+    workflowStatus?: WorkflowStatus,
   ): any {
     const where: any = {
       OR: [
@@ -513,6 +515,10 @@ export class DefectService {
 
     if (severity) {
       where.severity = severity;
+    }
+
+    if (workflowStatus) {
+      where.workflowStatus = workflowStatus;
     }
 
     return where;
@@ -817,10 +823,9 @@ export class DefectService {
 
       // Remove fields that shouldn't be changed
       delete updateData.defectNumber; // Defect number should never change
-
-      // Track status change for history
-      const statusChanged =
-        updateDefectDto.status && updateDefectDto.status !== defect.status;
+      // Status changes must go through dedicated endpoints
+      delete updateData.status;
+      delete updateData.workflowStatus;
 
       const updatedDefect = await this.prisma.defect.update({
         where: { id },
@@ -856,22 +861,10 @@ export class DefectService {
         },
       });
 
-      // Create status history entry if status changed
-      if (statusChanged && updateDefectDto.status) {
-        await this.prisma.defectStatusHistory.create({
-          data: {
-            defectId: id,
-            status: updateDefectDto.status,
-            changedBy: changedByUserId || defect.createdById,
-          },
-        });
-      }
-
       // NOTIFICATIONS
 
-      // 1. Assignment Change
+      // Assignment Change
       if (updateDefectDto.assignedToId && updateDefectDto.assignedToId !== defect.assignedToId) {
-        // Notify new assignee
         if (updateDefectDto.assignedToId !== changedByUserId) {
           await this.notificationService.create({
             userId: updateDefectDto.assignedToId,
@@ -883,28 +876,135 @@ export class DefectService {
         }
       }
 
-      // 2. Status Change
-      if (statusChanged && updateDefectDto.status) {
-        // Notify Creator (if not the one changing)
-        if (updatedDefect.createdById && updatedDefect.createdById !== changedByUserId) {
-          await this.notificationService.create({
-            userId: updatedDefect.createdById,
-            title: 'Defect Status/Update',
-            message: `Defect ${updatedDefect.defectNumber} status changed to ${updateDefectDto.status}`,
-            type: 'DEFECT_STATUS_CHANGE',
-            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
-          });
+      return response(HttpStatus.OK, defectUpdatedSuccessfully, updatedDefect);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ----------------------------------------------
+  // ADVANCE DEFECT STATUS (role-based, single API)
+  // ----------------------------------------------
+  async advanceDefectStatus(
+    id: string,
+    companyId: string,
+    roleName: string,
+    changedByUserId: string,
+    message?: string,
+  ) {
+    try {
+      const where: any = { id, isDeleted: false };
+      if (companyId) where.companyId = companyId;
+
+      const defect = await this.prisma.defect.findFirst({ where });
+      if (!defect) {
+        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+      }
+
+      const role = roleName?.toLowerCase();
+      let newStatus: DefectStatus | null = null;
+      let newWorkflowStatus: WorkflowStatus | null = null;
+      let notificationTitle = '';
+      let notificationMessage = '';
+
+      if (role === 'vessel staff') {
+        // Vessel staff: mark repair completed → workflow moves to superintendent review
+        newStatus = DefectStatus.REPAIR_COMPLETED;
+        newWorkflowStatus = WorkflowStatus.UNDER_SUPDT_REVIEW;
+        notificationTitle = 'Defect Repair Completed';
+        notificationMessage = `Defect ${defect.defectNumber} repair completed. Awaiting superintendent review.`;
+      } else if (role === 'superintendent') {
+        if (defect.severity === 'HIGH' || defect.severity === 'CRITICAL') {
+          // High/Critical: escalate to FM review only (do not close)
+          newWorkflowStatus = WorkflowStatus.UNDER_FM_REVIEW;
+          notificationTitle = 'Defect Under FM Review';
+          notificationMessage = `Defect ${defect.defectNumber} escalated to Fleet Manager review.`;
+        } else {
+          // Low/Medium: superintendent can close
+          newStatus = DefectStatus.CLOSED;
+          newWorkflowStatus = WorkflowStatus.SUPDT_REVIEWED;
+          notificationTitle = 'Defect Closed';
+          notificationMessage = `Defect ${defect.defectNumber} reviewed and closed by superintendent.`;
         }
-        // Notify Assignee (if not the one changing)
-        if (updatedDefect.assignedToId && updatedDefect.assignedToId !== changedByUserId) {
-          await this.notificationService.create({
-            userId: updatedDefect.assignedToId,
-            title: 'Defect Status/Update',
-            message: `Defect ${updatedDefect.defectNumber} status changed to ${updateDefectDto.status}`,
-            type: 'DEFECT_STATUS_CHANGE',
-            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
-          });
-        }
+      } else if (role === 'fleet manager') {
+        // Fleet manager: final approval and close
+        newStatus = DefectStatus.CLOSED;
+        newWorkflowStatus = WorkflowStatus.FM_APPROVED;
+        notificationTitle = 'Defect FM Approved & Closed';
+        notificationMessage = `Defect ${defect.defectNumber} approved and closed by fleet manager.`;
+      } else {
+        throw new HttpException(
+          'Your role is not authorized to advance defect status',
+          HttpStatus.FORBIDDEN,
+        );
+      }
+
+      const updateData: any = {};
+      if (newStatus) updateData.status = newStatus;
+      if (newWorkflowStatus) updateData.workflowStatus = newWorkflowStatus;
+
+      // Save message into the appropriate report field
+      if (message) {
+        if (role === 'vessel staff') updateData.vesselReport = message;
+        else if (role === 'superintendent') updateData.superintendentReport = message;
+        else if (role === 'fleet manager') updateData.fleetManagerReport = message;
+      }
+
+      const updatedDefect = await this.prisma.defect.update({
+        where: { id },
+        data: updateData,
+        include: {
+          createdBy: { select: { id: true, name: true, email: true } },
+          assignedTo: { select: { id: true, name: true, email: true } },
+          vessel: { select: { id: true, vesselName: true } },
+        },
+      });
+
+      // Log defect status history
+      if (newStatus) {
+        await this.prisma.defectStatusHistory.create({
+          data: { defectId: id, status: newStatus, changedBy: changedByUserId },
+        });
+      }
+
+      // Log workflow status history
+      if (newWorkflowStatus) {
+        await this.prisma.defectStatusHistory.create({
+          data: { defectId: id, workflowStatus: newWorkflowStatus, changedBy: changedByUserId },
+        });
+      }
+
+      const metadata = {
+        defectId: updatedDefect.id,
+        defectNumber: updatedDefect.defectNumber,
+        newStatus,
+        newWorkflowStatus,
+        message,
+      };
+
+      // Notify creator
+      if (updatedDefect.createdById && updatedDefect.createdById !== changedByUserId) {
+        await this.notificationService.create({
+          userId: updatedDefect.createdById,
+          title: notificationTitle,
+          message: notificationMessage,
+          type: 'DEFECT_STATUS_CHANGE',
+          metadata,
+        });
+      }
+
+      // Notify assignee
+      if (updatedDefect.assignedToId && updatedDefect.assignedToId !== changedByUserId) {
+        await this.notificationService.create({
+          userId: updatedDefect.assignedToId,
+          title: notificationTitle,
+          message: notificationMessage,
+          type: 'DEFECT_STATUS_CHANGE',
+          metadata,
+        });
       }
 
       return response(HttpStatus.OK, defectUpdatedSuccessfully, updatedDefect);
