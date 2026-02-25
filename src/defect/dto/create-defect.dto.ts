@@ -2,6 +2,7 @@ import { IsNotEmpty, IsOptional, IsString, IsUUID, IsDateString, IsEnum, IsArray
 import { ApiProperty } from "@nestjs/swagger";
 import {
   DefectStatus,
+  WorkflowStatus,
   DefectSeverity,
   EquipmentCategory,
   Rank,
@@ -79,6 +80,11 @@ export class CreateDefectDto {
   @IsEnum(DefectStatus)
   @IsOptional()
   status?: DefectStatus;
+
+  @ApiProperty({ example: 'IN_PROGRESS', description: 'Workflow status', enum: WorkflowStatus, required: false })
+  @IsEnum(WorkflowStatus)
+  @IsOptional()
+  workflowStatus?: WorkflowStatus;
 
   @ApiProperty({ example: 'Client ABC Corp', description: 'Client name', required: false })
   @IsString()

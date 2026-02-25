@@ -31,10 +31,11 @@ import {
 import { DefectService } from './defect.service';
 import { CreateDefectDto } from './dto/create-defect.dto';
 import { UpdateDefectDto } from './dto/update-defect.dto';
+import { AdvanceDefectStatusDto } from './dto/advance-defect-status.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
-import { DefectStatus, DefectSeverity } from '@prisma/client';
+import { DefectStatus, DefectSeverity, WorkflowStatus } from '@prisma/client';
 
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
@@ -135,6 +136,12 @@ export class DefectController {
     enum: DefectSeverity,
     description: 'Filter by defect severity',
   })
+  @ApiQuery({
+    name: 'workflowStatus',
+    required: false,
+    enum: WorkflowStatus,
+    description: 'Filter by workflow status',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of defects retrieved successfully',
@@ -147,6 +154,7 @@ export class DefectController {
     @Query('search') search: string = '',
     @Query('status') status?: DefectStatus,
     @Query('severity') severity?: DefectSeverity,
+    @Query('workflowStatus') workflowStatus?: WorkflowStatus,
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
@@ -162,6 +170,7 @@ export class DefectController {
       status,
       severity,
       role,
+      workflowStatus,
     );
   }
 
@@ -204,6 +213,32 @@ export class DefectController {
       changedByUserId,
       role,
     );
+  }
+
+  @Patch(':id/status')
+  @Roles('vessel staff', 'superintendent', 'fleet manager')
+  @ApiOperation({
+    summary: 'Advance defect status (role-based)',
+    description: `Advances defect status based on the caller's role:
+- **vessel staff**: sets defect status → REPAIR_COMPLETED, workflow → UNDER_SUPDT_REVIEW
+- **superintendent**: LOW/MEDIUM → CLOSED + SUPDT_REVIEWED; HIGH/CRITICAL → workflow only → UNDER_FM_REVIEW
+- **fleet manager**: sets defect status → CLOSED, workflow → FM_APPROVED`,
+  })
+  @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
+  @ApiBody({ type: AdvanceDefectStatusDto })
+  @ApiResponse({ status: 200, description: 'Defect status advanced successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid transition for current state' })
+  @ApiResponse({ status: 403, description: 'Role not authorized to advance status' })
+  @ApiResponse({ status: 404, description: 'Defect not found' })
+  advanceDefectStatus(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AdvanceDefectStatusDto,
+    @Request() req: any,
+  ) {
+    const roleName: string = req.user?.role?.name ?? req.user?.role;
+    const companyId = req.user?.companyId;
+    const changedByUserId = req.user?.id;
+    return this.defectService.advanceDefectStatus(id, companyId, roleName, changedByUserId, dto.message);
   }
 
   @Delete(':id')

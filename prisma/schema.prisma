@@ -42,12 +42,19 @@ enum FleetStatus {
 // Defect lifecycle statuses
 enum DefectStatus {
   OPEN
-  IN_PROGRESS
-  PENDING_CLOSER
-  UNDER_REVIEW
+  REPAIR_COMPLETED
+  CLOSED
   DEFERRED
   CANCELLED
-  CLOSED
+}
+
+// Defect workflow/approval statuses
+enum WorkflowStatus {
+  IN_PROGRESS
+  UNDER_SUPDT_REVIEW
+  SUPDT_REVIEWED
+  UNDER_FM_REVIEW
+  FM_APPROVED
 }
 
 // Severity Levels
@@ -378,10 +385,14 @@ model defect {
   chiefEngineerName String?
 
   // 19. Defect Status
-  status DefectStatus @default(IN_PROGRESS)
+  status DefectStatus @default(OPEN)
+
+  // 19b. Workflow Status (auto-set to UNDER_SUPDT_REVIEW when status = REPAIR_COMPLETED)
+  workflowStatus WorkflowStatus @default(IN_PROGRESS)
 
   vesselReport         String?
   superintendentReport String?
+  fleetManagerReport   String?
 
   // 20. Shore Assistance Required
   shoreAssistRequired ShoreAssistRequired?
@@ -419,6 +430,10 @@ model defect {
   // 31. Shore Remarks
   shoreRemarks String?
 
+
+// workflow status    String  ------------
+//vessle_eport ---------
+//superintendednt report  String --------ngenerate intial password
   // 32. Attachments handled separately via defectAttachment table (see attachments relation below)
 
   // 33. Created By
@@ -483,11 +498,12 @@ model defectAttachment {
 // -------------------------------------------------
 
 model defectStatusHistory {
-  id        String       @id @default(uuid())
-  defectId  String
-  status    DefectStatus
-  changedBy String
-  changedAt DateTime     @default(now())
+  id             String          @id @default(uuid())
+  defectId       String
+  status         DefectStatus?
+  workflowStatus WorkflowStatus?
+  changedBy      String
+  changedAt      DateTime        @default(now())
 
   defect defect @relation(fields: [defectId], references: [id], onDelete: Cascade)
   user   user   @relation(fields: [changedBy], references: [id])
