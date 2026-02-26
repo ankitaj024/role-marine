@@ -53,6 +53,11 @@ export class CreateDefectDto {
   @IsOptional()
   equipmentSubcatagory?: string;
 
+  @ApiProperty({ example: 'Main Engine No. 1', description: 'Equipment name', required: false })
+  @IsString()
+  @IsOptional()
+  equipmentName?: string;
+
   @ApiProperty({ example: ['TAG-001'], description: 'Equipment tags', required: false, isArray: true, type: String })
   @IsArray()
   @IsString({ each: true })

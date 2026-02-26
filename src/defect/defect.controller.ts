@@ -17,6 +17,7 @@ import {
   UseInterceptors,
   HttpException,
   HttpStatus,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -50,6 +51,7 @@ export class DefectController {
   constructor(private readonly defectService: DefectService) { }
 
   @Post()
+  @Roles('vessel staff', 'superintendent')
   @ApiOperation({ summary: 'Create a new defect' })
   @ApiBody({ type: CreateDefectDto })
   @ApiResponse({ status: 201, description: 'Defect created successfully' })
@@ -67,6 +69,7 @@ export class DefectController {
   }
 
   @Post('bulk-upload')
+  @Roles('vessel staff', 'superintendent')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload CSV to bulk create defects' })
@@ -142,6 +145,18 @@ export class DefectController {
     enum: WorkflowStatus,
     description: 'Filter by workflow status',
   })
+  @ApiQuery({
+    name: 'fromDate',
+    required: false,
+    type: String,
+    description: 'Filter defects reported on or after this date (ISO 8601, e.g. 2025-01-01)',
+  })
+  @ApiQuery({
+    name: 'toDate',
+    required: false,
+    type: String,
+    description: 'Filter defects reported on or before this date (ISO 8601, e.g. 2025-12-31)',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of defects retrieved successfully',
@@ -155,6 +170,8 @@ export class DefectController {
     @Query('status') status?: DefectStatus,
     @Query('severity') severity?: DefectSeverity,
     @Query('workflowStatus') workflowStatus?: WorkflowStatus,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
@@ -171,6 +188,8 @@ export class DefectController {
       severity,
       role,
       workflowStatus,
+      fromDate,
+      toDate,
     );
   }
 
@@ -192,6 +211,7 @@ export class DefectController {
   }
 
   @Patch(':id')
+  @Roles('superintendent', 'fleet manager')
   @ApiOperation({ summary: 'Update defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
   @ApiBody({ type: UpdateDefectDto })
@@ -242,6 +262,7 @@ export class DefectController {
   }
 
   @Delete(':id')
+  @Roles('fleet manager', 'system administrator')
   @ApiOperation({ summary: 'Delete defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
   @ApiResponse({ status: 200, description: 'Defect deleted successfully' })
@@ -255,36 +276,16 @@ export class DefectController {
   }
 
 
-  @Get('export/csv')
-  @ApiOperation({ summary: 'Export defects to CSV' })
-
-  @ApiQuery({
-    name: 'vesselId',
-    required: false,
-    type: String,
-    description: 'Vessel ID to filter defects by',
-  })
-  @ApiQuery({
-    name: 'search',
-    required: false,
-    type: String,
-    description: 'Search term',
-  })
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: DefectStatus,
-    description: 'Filter by defect status',
-  })
-  @ApiQuery({
-    name: 'severity',
-    required: false,
-    enum: DefectSeverity,
-    description: 'Filter by defect severity',
-  })
-  @Header('Content-Type', 'text/csv')
-  @Header('Content-Disposition', 'attachment; filename="defects.csv"')
-  export(
+  @Get('export/excel')
+  @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
+  @ApiOperation({ summary: 'Export defects to Excel (.xlsx)' })
+  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
+  @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="defects.xlsx"')
+  async export(
     @Request() req: any,
     @Query('vesselId') vesselId?: string,
     @Query('search') search: string = '',
@@ -296,13 +297,7 @@ export class DefectController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.defectService.export(
-      companyId || '',
-      vesselId,
-      search,
-      status,
-      severity,
-      role,
-    );
+    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role);
+    return new StreamableFile(Uint8Array.from(buffer));
   }
 }
