@@ -35,6 +35,9 @@ export class RolesGuard implements CanActivate {
     // Get user role name (normalized structure from JWT strategy)
     const userRole = user.role.name;
 
+    // SUPER-ADMIN bypasses all role restrictions
+    if (userRole === 'SUPER-ADMIN') return true;
+
     // Check if user role matches any of the required roles (case-insensitive)
     const hasRequiredRole = requiredRoles.some(requiredRole =>
       requiredRole === userRole
