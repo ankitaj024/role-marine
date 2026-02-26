@@ -276,7 +276,7 @@ export class DefectController {
   }
 
 
-  @Get('export/excel')
+  @Get('export')
   @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
   @ApiOperation({ summary: 'Export defects to Excel (.xlsx)' })
   @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
