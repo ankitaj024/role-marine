@@ -99,7 +99,7 @@ export class VesselController {
     return this.vesselService.createFromCsv(file, companyId);
   }
 
-  @Get('export/excel')
+  @Get('export')
   @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
   @ApiOperation({ summary: 'Export all vessels to Excel (.xlsx)' })
   @ApiResponse({ status: 200, description: 'Excel file downloaded successfully' })
