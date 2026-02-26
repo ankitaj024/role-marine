@@ -16,6 +16,8 @@ import {
   DefaultValuePipe,
   HttpException,
   HttpStatus,
+  Header,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -44,6 +46,7 @@ import { companyIdRequired } from '../utils/constant';
 export class VesselController {
   constructor(private readonly vesselService: VesselService) { }
   @Post()
+  @Roles('system administrator')
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })
   @ApiResponse({ status: 201, description: 'Vessel created successfully' })
@@ -53,6 +56,7 @@ export class VesselController {
   }
 
   @Post('bulk-upload')
+  @Roles('system administrator')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiQuery({
@@ -93,6 +97,21 @@ export class VesselController {
     }
 
     return this.vesselService.createFromCsv(file, companyId);
+  }
+
+  @Get('export/excel')
+  @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
+  @ApiOperation({ summary: 'Export all vessels to Excel (.xlsx)' })
+  @ApiResponse({ status: 200, description: 'Excel file downloaded successfully' })
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="vessels.xlsx"')
+  async exportToExcel(@Request() req: any) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    const buffer = await this.vesselService.exportToExcel(companyId);
+    return new StreamableFile(Uint8Array.from(buffer));
   }
 
   @Get()
@@ -204,6 +223,7 @@ export class VesselController {
   }
 
   @Patch(':id')
+  @Roles('system administrator')
   @ApiOperation({ summary: 'Update vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
   @ApiBody({ type: UpdateVesselDto })
@@ -219,6 +239,7 @@ export class VesselController {
   }
 
   @Delete(':id')
+  @Roles('system administrator')
   @ApiOperation({ summary: 'Delete vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
   @ApiResponse({ status: 200, description: 'Vessel deleted successfully' })

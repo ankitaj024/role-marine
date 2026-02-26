@@ -305,6 +305,7 @@ export class DefectService {
     'Defect Title': 'title',
     'Equipment Category': 'equipmentCategory',
     'Equipment Subcategory': 'equipmentSubcatagory',
+    'Equipment Name': 'equipmentName',
     'Severity': 'severity',
     'Reported By': 'reportedByName',
     'Rank': 'rank',
@@ -396,6 +397,8 @@ export class DefectService {
     severity?: DefectSeverity,
     role?: string,
     workflowStatus?: WorkflowStatus,
+    fromDate?: string,
+    toDate?: string,
   ) {
     try {
       // Check company exists
@@ -406,7 +409,7 @@ export class DefectService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role, workflowStatus);
+      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role, workflowStatus, fromDate, toDate);
 
       const defects = await this.prisma.defect.findMany({
         skip: (page - 1) * limit,
@@ -483,6 +486,8 @@ export class DefectService {
     severity?: DefectSeverity,
     role?: string,
     workflowStatus?: WorkflowStatus,
+    fromDate?: string,
+    toDate?: string,
   ): any {
     const where: any = {
       OR: [
@@ -521,11 +526,23 @@ export class DefectService {
       where.workflowStatus = workflowStatus;
     }
 
+    if (fromDate || toDate) {
+      where.reportedAt = {};
+      if (fromDate) {
+        where.reportedAt.gte = new Date(fromDate);
+      }
+      if (toDate) {
+        const to = new Date(toDate);
+        to.setHours(23, 59, 59, 999);
+        where.reportedAt.lte = to;
+      }
+    }
+
     return where;
   }
 
   // ----------------------------------------------
-  // EXPORT DEFECTS
+  // EXPORT DEFECTS (Excel)
   // ----------------------------------------------
   async export(
     companyId: string,
@@ -534,92 +551,83 @@ export class DefectService {
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
-  ) {
-    try {
-      // Check company exists
-      const company = await this.prisma.company.findUnique({
-        where: { id: companyId },
-      });
-      if (!company) {
-        throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-      }
-
-      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
-
-      const defects = await this.prisma.defect.findMany({
-        where,
-        include: {
-          vessel: true,
-          createdBy: true,
-          assignedTo: true,
-          company: true
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      });
-
-      // Headers
-      const headers = [
-        'Defect Number',
-        'Title',
-        'Status',
-        'Severity',
-        'Vessel Name',
-        'Vessel IMO',
-        'Reported By',
-        'Reported At',
-        'Equipment Category',
-        'Equipment Subcategory',
-        'Description',
-        'Created By',
-        'Assigned To',
-        'Created At'
-      ];
-
-      // Rows
-      const rows = defects.map(defect => [
-        this.escapeCsv(defect.defectNumber),
-        this.escapeCsv(defect.title),
-        this.escapeCsv(defect.status),
-        this.escapeCsv(defect.severity),
-        this.escapeCsv(defect.vesselName || defect.vessel?.vesselName),
-        this.escapeCsv(defect.vessel?.imoNumber ? defect.vessel.imoNumber.toString() : ''),
-        this.escapeCsv(defect.reportedByName),
-        this.escapeCsv(defect.reportedAt ? new Date(defect.reportedAt).toISOString() : ''),
-        this.escapeCsv(defect.equipmentCategory),
-        this.escapeCsv(defect.equipmentSubcatagory),
-        this.escapeCsv(defect.descriptionOfDefect),
-        this.escapeCsv(defect.createdBy?.name || defect.createdById),
-        this.escapeCsv(defect.assignedTo?.name || ''),
-        this.escapeCsv(defect.createdAt ? new Date(defect.createdAt).toISOString() : '')
-      ]);
-
-      // Combine
-      const csvContent = [
-        headers.join(','),
-        ...rows.map(row => row.join(','))
-      ].join('\\n');
-
-      return csvContent;
-    } catch (error) {
-      // Since this returns a string/stream usually, we might want to throw or return error differently
-      // But for now let's re-throw so controller handles it or return standard error if we want consistency?
-      // Controller expects string or standard response object? The plan said "Return the CSV string".
-      // If error, we should throw so controller can catch and send JSON error.
-      throw error;
+  ): Promise<Buffer> {
+    const company = await this.prisma.company.findUnique({ where: { id: companyId } });
+    if (!company) {
+      throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
     }
-  }
 
-  private escapeCsv(field: any): string {
-    if (field === null || field === undefined) {
-      return '';
-    }
-    const stringField = String(field);
-    if (stringField.includes(',') || stringField.includes('"') || stringField.includes('\\n') || stringField.includes('\\r')) {
-      return `"\${stringField.replace(/"/g, '""')}"`;
-    }
-    return stringField;
+    const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
+
+    const defects = await this.prisma.defect.findMany({
+      where,
+      include: {
+        vessel: { select: { vesselName: true, imoNumber: true } },
+        fleet: { select: { name: true } },
+        createdBy: { select: { name: true } },
+        assignedTo: { select: { name: true } },
+      },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const fmt = (d: Date | null) =>
+      d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+
+    const headers = [
+      'Defect Number', 'Title', 'Status', 'Workflow Status', 'Severity',
+      'Vessel Name', 'Vessel IMO', 'Fleet', 'Department',
+      'Reported By', 'Rank', 'Reported At', 'Target Close Date', 'Actual Close Date',
+      'Equipment Category', 'Equipment Subcategory', 'Equipment Name',
+      'Defect Category', 'Shore Assist Required', 'Spares Available',
+      'Impact on Operation', 'PMS Status', 'VRN Number',
+      'Description', 'Scope of Repair', 'Immediate Action',
+      'Root Cause', 'Action to Prevent Recurrence', 'Shore Remarks',
+      'Vessel Report', 'Superintendent Report', 'Fleet Manager Report',
+      'Created By', 'Assigned To', 'Created At',
+    ];
+
+    const rows = defects.map(d => [
+      d.defectNumber,
+      d.title,
+      d.status,
+      d.workflowStatus,
+      d.severity,
+      d.vesselName || d.vessel?.vesselName || '',
+      d.vessel?.imoNumber ? d.vessel.imoNumber.toString() : '',
+      d.fleet?.name || '',
+      d.department || '',
+      d.reportedByName || '',
+      d.rank || '',
+      fmt(d.reportedAt),
+      fmt(d.targetCloseDate),
+      fmt(d.actualCloseDate),
+      d.equipmentCategory,
+      d.equipmentSubcatagory || '',
+      d.equipmentName || '',
+      d.defectCategory || '',
+      d.shoreAssistRequired || '',
+      d.sparesAvailableOnboard || '',
+      d.impactOnOperation || '',
+      d.plannedMaintenance || '',
+      d.vrnNumber || '',
+      d.descriptionOfDefect || '',
+      d.scopeOfRepair || '',
+      d.immediateActionTaken || '',
+      d.rootCauseAnalysis || '',
+      d.actionToPreventRecurrence || '',
+      d.shoreRemarks || '',
+      d.vesselReport || '',
+      d.superintendentReport || '',
+      d.fleetManagerReport || '',
+      d.createdBy?.name || '',
+      d.assignedTo?.name || '',
+      fmt(d.createdAt),
+    ]);
+
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Defects');
+    return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
   // ----------------------------------------------
