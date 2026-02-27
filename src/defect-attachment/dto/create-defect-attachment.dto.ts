@@ -16,5 +16,10 @@ export class CreateDefectAttachmentDto {
     @IsUUID()
     @IsOptional()
     uploadedBy?: string;
+
+    @ApiProperty({ example: 'uuid-company-id', description: 'Company ID', required: false })
+    @IsUUID()
+    @IsOptional()
+    companyId?: string;
 }
 

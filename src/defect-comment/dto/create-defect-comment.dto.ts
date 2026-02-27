@@ -28,5 +28,10 @@ export class CreateDefectCommentDto {
     @IsEnum(CommentType)
     @IsOptional()
     commentType?: CommentType;
+
+    @ApiProperty({ example: 'uuid-company-id', description: 'Company ID', required: false })
+    @IsUUID()
+    @IsOptional()
+    companyId?: string;
 }
 
