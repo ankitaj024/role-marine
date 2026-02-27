@@ -12,7 +12,7 @@ export class NotificationService {
 
     async create(createNotificationDto: CreateNotificationDto) {
         const notification = await this.prisma.notification.create({
-            data: createNotificationDto,
+            data: createNotificationDto as any,
         });
 
         // Send email notification
@@ -37,9 +37,13 @@ export class NotificationService {
         return notification;
     }
 
-    async findAll(userId: string, page: number = 1, limit: number = 10, isRead?: boolean) {
+    async findAll(userId: string, page: number = 1, limit: number = 10, isRead?: boolean, companyId?: string) {
         const skip = (page - 1) * limit;
         const where: any = { userId };
+
+        if (companyId) {
+            where.companyId = companyId;
+        }
 
         if (isRead !== undefined) {
             where.isRead = isRead;
@@ -72,28 +76,28 @@ export class NotificationService {
         };
     }
 
-    async markAsRead(id: string, userId: string) {
+    async markAsRead(id: string, userId: string, companyId?: string) {
         // Ensure the notification belongs to the user
         // We can use updateMany to avoid a separate check, or findFirst then update
         // UpdateMany returns a count, which is safer for authorization implicitly
         const result = await this.prisma.notification.updateMany({
-            where: { id, userId },
+            where: { id, userId, companyId },
             data: { isRead: true },
         });
 
         return result;
     }
 
-    async markAllAsRead(userId: string) {
+    async markAllAsRead(userId: string, companyId?: string) {
         return this.prisma.notification.updateMany({
-            where: { userId, isRead: false },
+            where: { userId, isRead: false, companyId },
             data: { isRead: true },
         });
     }
 
-    async remove(id: string, userId: string) {
+    async remove(id: string, userId: string, companyId?: string) {
         return this.prisma.notification.deleteMany({
-            where: { id, userId },
+            where: { id, userId, companyId },
         });
     }
 }

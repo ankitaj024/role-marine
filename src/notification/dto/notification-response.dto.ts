@@ -7,6 +7,9 @@ export class NotificationResponseDto {
     @ApiProperty()
     userId: string;
 
+    @ApiProperty({ required: false })
+    companyId?: string;
+
     @ApiProperty()
     title: string;
 
