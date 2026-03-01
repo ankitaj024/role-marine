@@ -582,7 +582,7 @@ export class DefectService {
       'Impact on Operation', 'PMS Status', 'VRN Number',
       'Description', 'Scope of Repair', 'Immediate Action',
       'Root Cause', 'Action to Prevent Recurrence', 'Shore Remarks',
-      'Vessel Report', 'Superintendent Report', 'Fleet Manager Report',
+      'Vessel Report', 'Vessel Report Date', 'Superintendent Report', 'Superintendent Report Date', 'Fleet Manager Report', 'Fleet Manager Report Date',
       'Created By', 'Assigned To', 'Created At',
     ];
 
@@ -617,8 +617,11 @@ export class DefectService {
       d.actionToPreventRecurrence || '',
       d.shoreRemarks || '',
       d.vesselReport || '',
+      fmt(d.vesselReportDate),
       d.superintendentReport || '',
+      fmt(d.superintendentReportDate),
       d.fleetManagerReport || '',
+      fmt(d.fleetManagerReportDate),
       d.createdBy?.name || '',
       d.assignedTo?.name || '',
       fmt(d.createdAt),
@@ -956,9 +959,16 @@ export class DefectService {
 
       // Save message into the appropriate report field
       if (message) {
-        if (role === 'vessel staff') updateData.vesselReport = message;
-        else if (role === 'superintendent') updateData.superintendentReport = message;
-        else if (role === 'fleet manager') updateData.fleetManagerReport = message;
+        if (role === 'vessel staff') {
+          updateData.vesselReport = message;
+          updateData.vesselReportDate = new Date();
+        } else if (role === 'superintendent') {
+          updateData.superintendentReport = message;
+          updateData.superintendentReportDate = new Date();
+        } else if (role === 'fleet manager') {
+          updateData.fleetManagerReport = message;
+          updateData.fleetManagerReportDate = new Date();
+        }
       }
 
       const updatedDefect = await this.prisma.defect.update({
