@@ -193,6 +193,31 @@ export class DefectController {
     );
   }
 
+  @Get('export')
+  @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
+  @ApiOperation({ summary: 'Export defects to Excel (.xlsx)' })
+  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
+  @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="defects.xlsx"')
+  async export(
+    @Request() req: any,
+    @Query('vesselId') vesselId?: string,
+    @Query('search') search: string = '',
+    @Query('status') status?: DefectStatus,
+    @Query('severity') severity?: DefectSeverity,
+  ) {
+    const role = req.user.role;
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role);
+    return new StreamableFile(Uint8Array.from(buffer));
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
@@ -275,29 +300,4 @@ export class DefectController {
     return this.defectService.delete(id, role);
   }
 
-
-  @Get('export')
-  @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
-  @ApiOperation({ summary: 'Export defects to Excel (.xlsx)' })
-  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
-  @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
-  @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
-  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-  @Header('Content-Disposition', 'attachment; filename="defects.xlsx"')
-  async export(
-    @Request() req: any,
-    @Query('vesselId') vesselId?: string,
-    @Query('search') search: string = '',
-    @Query('status') status?: DefectStatus,
-    @Query('severity') severity?: DefectSeverity,
-  ) {
-    const role = req.user.role;
-    const companyId = req.user?.companyId;
-    if (!companyId) {
-      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
-    }
-    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role);
-    return new StreamableFile(Uint8Array.from(buffer));
-  }
 }

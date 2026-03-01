@@ -30,7 +30,7 @@ export class DefectCommentService {
   // ----------------------------------------------
   // CREATE DEFECT COMMENT
   // ----------------------------------------------
-  async create(createDefectCommentDto: CreateDefectCommentDto, authorId: string) {
+  async create(createDefectCommentDto: CreateDefectCommentDto, authorId: string, companyId?: string) {
     try {
       if (!createDefectCommentDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
@@ -56,6 +56,7 @@ export class DefectCommentService {
       const sanitizedDto: any = {
         defectId: createDefectCommentDto.defectId,
         authorId: authorId,
+        companyId: companyId || defect.companyId,
         comment: createDefectCommentDto.comment.trim(),
         attachmentKey: createDefectCommentDto.attachmentKey?.trim() || null,
       };
@@ -94,6 +95,7 @@ export class DefectCommentService {
       if (defectData.createdById) {
         await this.notificationService.create({
           userId: defectData.createdById,
+          companyId: defectData.companyId,
           title: 'New Comment on Defect',
           message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
           type: 'DEFECT_COMMENT',
@@ -104,6 +106,7 @@ export class DefectCommentService {
       if (defectData.assignedToId) { // Avoid double notify if creator is assignee
         await this.notificationService.create({
           userId: defectData.assignedToId,
+          companyId: defectData.companyId,
           title: 'New Comment on Defect',
           message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
           type: 'DEFECT_COMMENT',
