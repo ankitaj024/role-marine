@@ -1,4 +1,4 @@
-import { IsNotEmpty, IsOptional, IsString, IsObject, IsBoolean } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsObject, IsUUID } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class CreateNotificationDto {
@@ -27,4 +27,9 @@ export class CreateNotificationDto {
     @IsOptional()
     @IsObject()
     metadata?: any;
+
+    @ApiProperty({ description: 'Company ID', required: false })
+    @IsOptional()
+    @IsUUID()
+    companyId?: string;
 }

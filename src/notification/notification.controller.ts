@@ -1,4 +1,5 @@
-import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Req, ParseIntPipe, DefaultValuePipe } from '@nestjs/common';
+import { Controller, Get, Post, Body, Patch, Param, Delete, Query, UseGuards, Req, ParseIntPipe, DefaultValuePipe, HttpException, HttpStatus } from '@nestjs/common';
+import { companyIdRequired, userNotAuthenticated } from '../utils/constant';
 import { NotificationService } from './notification.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
@@ -38,28 +39,46 @@ export class NotificationController {
         // Assuming req.user.id exists (populated by AuthGuard)
         // I need to find how user is attached.
         const userId = req.user?.id;
+        const companyId = req.user?.companyId;
+
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
+
         const isReadBool = isRead === true ? true : isRead === false ? false : undefined;
-        return this.notificationService.findAll(userId, Number(page), Number(limit), isReadBool);
+        return this.notificationService.findAll(userId, Number(page), Number(limit), isReadBool, companyId);
     }
 
     @Patch('read-all')
     @ApiOperation({ summary: 'Mark all notifications as read' })
     markAllAsRead(@Req() req) {
         const userId = req.user?.id;
-        return this.notificationService.markAllAsRead(userId);
+        const companyId = req.user?.companyId;
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
+        return this.notificationService.markAllAsRead(userId, companyId);
     }
 
     @Patch(':id/read')
     @ApiOperation({ summary: 'Mark a notification as read' })
     markAsRead(@Param('id') id: string, @Req() req) {
         const userId = req.user?.id;
-        return this.notificationService.markAsRead(id, userId);
+        const companyId = req.user?.companyId;
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
+        return this.notificationService.markAsRead(id, userId, companyId);
     }
 
     @Delete(':id')
     @ApiOperation({ summary: 'Delete a notification' })
     remove(@Param('id') id: string, @Req() req) {
         const userId = req.user?.id;
-        return this.notificationService.remove(id, userId);
+        const companyId = req.user?.companyId;
+        if (!companyId) {
+            throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+        }
+        return this.notificationService.remove(id, userId, companyId);
     }
 }

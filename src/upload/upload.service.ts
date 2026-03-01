@@ -5,21 +5,20 @@ import { response } from 'src/utils/common';
 
 @Injectable()
 export class UploadService {
-  constructor(@Inject('SPACES_CLIENT') private readonly s3: any) {}
+  constructor(@Inject('SPACES_CLIENT') private readonly s3: any) { }
 
   // Generate 12-character random filename
   private randomId() {
     return crypto.randomBytes(6).toString('hex'); // 12 chars
   }
 
-  async uploadFile(file: Express.Multer.File, type: string, id: string) {
+  async uploadFile(file: Express.Multer.File, companyId: string, type: string, id?: string) {
     const bucket = process.env.DO_SPACES_BUCKET;
 
     const ext = file.originalname.split('.').pop() || 'bin';
     const name = this.randomId();
 
-    // ALWAYS upload inside "testing" folder
-    const key =`${type}/${id}/${name}.${ext}`;
+    const key = id ? `${companyId}/${type}/${id}/${name}.${ext}` : `${companyId}/${type}/${name}.${ext}`;
 
     await this.s3.send(
       new PutObjectCommand({
@@ -38,17 +37,17 @@ export class UploadService {
 
   async uploadCommonFile(file: Express.Multer.File) {
     const bucket = process.env.DO_SPACES_BUCKET;
-  
+
     if (!file) {
       return response(HttpStatus.BAD_REQUEST, 'File is required', {});
     }
-  
+
     const ext = file.originalname.split('.').pop() || 'bin';
     const name = this.randomId();
-  
+
     // Common upload path
     const key = `uploads/common/${name}.${ext}`;
-  
+
     await this.s3.send(
       new PutObjectCommand({
         Bucket: bucket,
@@ -58,13 +57,13 @@ export class UploadService {
         ACL: 'public-read', // remove if private
       }),
     );
-  
+
     return response(HttpStatus.OK, 'File uploaded successfully', {
       key,
       url: `${process.env.DO_SPACES_ENDPOINT}/${bucket}/${key}`,
     });
   }
-  
+
 
   async deleteFile(fileUrl: string) {
     const bucket = process.env.DO_SPACES_BUCKET;
