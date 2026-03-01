@@ -396,9 +396,12 @@ model defect {
   // 19b. Workflow Status (auto-set to UNDER_SUPDT_REVIEW when status = REPAIR_COMPLETED)
   workflowStatus WorkflowStatus @default(IN_PROGRESS)
 
-  vesselReport         String?
-  superintendentReport String?
-  fleetManagerReport   String?
+  vesselReport             String?
+  vesselReportDate         DateTime?
+  superintendentReport     String?
+  superintendentReportDate DateTime?
+  fleetManagerReport       String?
+  fleetManagerReportDate   DateTime?
 
   // 20. Shore Assistance Required
   shoreAssistRequired ShoreAssistRequired?
