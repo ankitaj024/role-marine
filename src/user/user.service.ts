@@ -284,10 +284,22 @@ export class UserService {
       }
 
       let vesselDetails = [];
+
+      const vesselWhereClauses: any[] = [];
+
       if (user.vesselIds && user.vesselIds.length > 0) {
+        vesselWhereClauses.push({ id: { in: user.vesselIds } });
+      }
+
+      if (user.role?.name === 'fleet manager' && user.fleetName) {
+        vesselWhereClauses.push({ fleet: { name: user.fleetName } });
+      }
+
+      if (vesselWhereClauses.length > 0) {
         const vessels = await this.prisma.vessel.findMany({
           where: {
-            id: { in: user.vesselIds }
+            OR: vesselWhereClauses,
+            companyId: user.companyId
           },
           select: {
             id: true,
