@@ -834,8 +834,9 @@ export class DefectService {
 
       // Remove fields that shouldn't be changed
       delete updateData.defectNumber; // Defect number should never change
-      // Status changes must go through dedicated endpoints
-      delete updateData.status;
+
+      // We explicitly allow CANCELLED or DEFERRED statuses in UpdateDefectDto
+      // For workflowStatus, we don't allow it here
       delete updateData.workflowStatus;
 
       const updatedDefect = await this.prisma.defect.update({
@@ -885,6 +886,18 @@ export class DefectService {
             metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
           });
         }
+      }
+
+      // Log status change to history if status was updated
+      if (updateDefectDto.status && updateDefectDto.status !== defect.status) {
+        await this.prisma.defectStatusHistory.create({
+          data: {
+            defectId: updatedDefect.id,
+            status: updatedDefect.status,
+            changedBy: changedByUserId || updatedDefect.createdById,
+            companyId: updatedDefect.companyId || null,
+          },
+        });
       }
 
       return response(HttpStatus.OK, defectUpdatedSuccessfully, updatedDefect);
