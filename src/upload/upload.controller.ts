@@ -25,6 +25,15 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 
+export enum UploadModuleType {
+  USER = 'USER',
+  VESSEL = 'VESSEL',
+  DEFECT = 'DEFECT',
+  DEFECT_ATTACHMENT = 'DEFECT_ATTACHMENT',
+  DEFECT_COMMENT = 'DEFECT_COMMENT',
+  COMPANY = 'COMPANY',
+}
+
 @ApiTags('Upload')
 @Controller('upload')
 export class UploadController {
@@ -43,8 +52,7 @@ export class UploadController {
   @ApiQuery({
     name: 'type',
     required: true,
-    type: String,
-    example: 'USER|| VESSEL || DEFECT ',
+    enum: UploadModuleType,
     description: 'Upload category / usage type',
   })
   @ApiQuery({
@@ -102,7 +110,7 @@ export class UploadController {
   async uploadToSpaces(
     @Request() req: any,
     @UploadedFile() file: Express.Multer.File,
-    @Query('type') type: string,
+    @Query('type') type: UploadModuleType,
     @Query('id') id?: string,
   ) {
     const companyId = req.user?.companyId;
@@ -142,5 +150,5 @@ export class UploadController {
   ) {
     return this.uploadService.uploadCommonFile(file);
   }
-
 }
+
