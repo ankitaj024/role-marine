@@ -232,6 +232,7 @@ model company {
   defectAttachments     defectAttachment[]
   defectStatusHistories defectStatusHistory[]
   notifications         notification[]
+  apiLogs               apiLog[]
 }
 
 // Charterer
@@ -274,6 +275,7 @@ model user {
   vessels       vessel[]
   notifications notification[]
   vesselIds     String[]
+  apiLogs       apiLog[]
 }
 
 // Role
@@ -577,4 +579,28 @@ model notification {
   company company? @relation(fields: [companyId], references: [id])
 
   @@index([userId, isRead])
+}
+
+// -------------------------------------------------
+// API LOGS
+// -------------------------------------------------
+
+model apiLog {
+  id              String   @id @default(uuid())
+  method          String
+  endpoint        String
+  statusCode      Int
+  durationMs      Int
+  dbQueryTimeMs   Int?
+  dbQueryCount    Int?
+  userId          String?
+  companyId       String?
+  userAgent       String?
+  requestBody     Json?
+  responseBody    Json?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+
+  user    user?    @relation(fields: [userId], references: [id])
+  company company? @relation(fields: [companyId], references: [id])
 }

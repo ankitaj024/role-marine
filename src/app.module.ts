@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { APP_FILTER } from '@nestjs/core';
+import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
 import { SentryFilter } from './common/filters/sentry.filter';
-import { PrismaService } from './prisma/prisma.service';
+import { ApiLoggingInterceptor } from './common/interceptors/api-logging.interceptor';
+import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { RoleModule } from './role/role.module';
 import { UserModule } from './user/user.module';
@@ -24,6 +25,8 @@ import { FleetsModule } from './fleets/fleets.module';
 import { NotificationModule } from './notification/notification.module';
 import { HealthModule } from './health/health.module';
 import { AnalyticsModule } from './analytics/analytics.module';
+import { ApiLoggerModule } from './api-logger/api-logger.module';
+import { RequestContextModule } from './common/request-context/request-context.module';
 
 
 @Module({
@@ -31,6 +34,7 @@ import { AnalyticsModule } from './analytics/analytics.module';
     ConfigModule.forRoot({
       isGlobal: true,
     }),
+    PrismaModule,
     MailerModule.forRootAsync({
       imports: [ConfigModule],
       useFactory: async () => ({
@@ -64,7 +68,9 @@ import { AnalyticsModule } from './analytics/analytics.module';
     FleetsModule,
     NotificationModule,
     HealthModule,
-    AnalyticsModule
+    AnalyticsModule,
+    ApiLoggerModule,
+    RequestContextModule,
   ],
   controllers: [AppController],
   providers: [
@@ -72,6 +78,10 @@ import { AnalyticsModule } from './analytics/analytics.module';
     {
       provide: APP_FILTER,
       useClass: SentryFilter,
+    },
+    {
+      provide: APP_INTERCEPTOR,
+      useClass: ApiLoggingInterceptor,
     },
   ],
 })
