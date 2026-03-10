@@ -27,6 +27,8 @@ import { HealthModule } from './health/health.module';
 import { AnalyticsModule } from './analytics/analytics.module';
 import { ApiLoggerModule } from './api-logger/api-logger.module';
 import { RequestContextModule } from './common/request-context/request-context.module';
+import { PgBossModule } from './pg-boss/pg-boss.module';
+import { JobsModule } from './jobs/jobs.module';
 
 
 @Module({
@@ -71,6 +73,8 @@ import { RequestContextModule } from './common/request-context/request-context.m
     AnalyticsModule,
     ApiLoggerModule,
     RequestContextModule,
+    PgBossModule,
+    JobsModule,
   ],
   controllers: [AppController],
   providers: [
