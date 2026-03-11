@@ -58,20 +58,34 @@ export class CompanyService {
   // ----------------------------------------------
   async findAllCompanies(page: number, limit: number, search: string) {
     try {
-      const companies = await this.prisma.company.findMany({
-        skip: (page - 1) * limit,
-        take: limit,
-        where: {
-          OR: [
-            { name: { contains: search, mode: 'insensitive' } },
-            { email: { contains: search, mode: 'insensitive' } },
-          ],
-        },
-        orderBy: {
-          createdAt: 'desc',
+      const where = {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' as any } },
+          { email: { contains: search, mode: 'insensitive' as any } },
+        ],
+      };
+
+      const [companies, total] = await Promise.all([
+        this.prisma.company.findMany({
+          skip: (page - 1) * limit,
+          take: limit,
+          where,
+          orderBy: {
+            createdAt: 'desc',
+          },
+        }),
+        this.prisma.company.count({ where }),
+      ]);
+
+      return response(HttpStatus.OK, companyfoundSuccessfully, {
+        company: companies,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
         },
       });
-      return response(HttpStatus.OK, companyfoundSuccessfully, companies);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }

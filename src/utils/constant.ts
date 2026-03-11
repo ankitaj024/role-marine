@@ -111,3 +111,9 @@ export const updateOwnAttachmentOnly = "You can only update your own attachments
 export const deleteOwnAttachmentOnly = "You can only delete your own attachments";
 export const updateOwnCommentOnly = "You can only update your own comments";
 export const deleteOwnCommentOnly = "You can only delete your own comments";
+//notifications
+export const notificationDeletedSuccessfully = "Notification deleted successfully";
+export const notificationFoundSuccessfully = "Notification found successfully";
+export const notificationNotFound = "Notification not found";
+export const notificationsMarkedAsRead = "All notifications marked as read";
+export const notificationMarkedAsRead = "Notification marked as read";

@@ -94,27 +94,34 @@ export class ChartererService {
 
       where.companyId = companyId;
 
-      const charterers = await this.prisma.charterer.findMany({
-        skip: (page - 1) * limit,
-        take: limit,
-        where,
-        include: {
-          company: {
-            select: {
-              name: true,
+      const [charterers, total] = await Promise.all([
+        this.prisma.charterer.findMany({
+          skip: (page - 1) * limit,
+          take: limit,
+          where,
+          include: {
+            company: {
+              select: {
+                name: true,
+              },
             },
           },
-        },
-        orderBy: {
-          createdAt: 'desc',
+          orderBy: {
+            createdAt: 'desc',
+          },
+        }),
+        this.prisma.charterer.count({ where }),
+      ]);
+
+      return response(HttpStatus.OK, chartererfoundSuccessfully, {
+        charterers: charterers,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
         },
       });
-
-      return response(
-        HttpStatus.OK,
-        chartererfoundSuccessfully,
-        charterers,
-      );
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
