@@ -81,6 +81,10 @@ export class DefectController {
     @Body() importDefectDto: ImportDefectDto,
     @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      return errorResponse(400, companyIdRequired);
+    }
     if (
       !file ||
       ![
@@ -91,8 +95,7 @@ export class DefectController {
     ) {
       return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
-    // Use authenticated user ID
-    return this.defectService.createFromCsv(file, importDefectDto.companyId, importDefectDto.vesselId);
+    return this.defectService.createFromCsv(file, companyId, importDefectDto.vesselId);
   }
 
   @Get()

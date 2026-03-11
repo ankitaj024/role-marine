@@ -59,12 +59,6 @@ export class VesselController {
   @Roles('system administrator')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiQuery({
-    name: 'companyId',
-    type: String,
-    required: true,
-    description: 'Company ID to assign all vessels',
-  })
   @ApiBody({
     schema: {
       type: 'object',
@@ -79,10 +73,11 @@ export class VesselController {
   @ApiOperation({ summary: 'Upload CSV to bulk create vessels' })
   async uploadCsv(
     @UploadedFile() file: any,
-    @Query('companyId') companyId: string,
+    @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
     if (!companyId) {
-      return errorResponse(400, 'companyId is required');
+      return errorResponse(400, companyIdRequired);
     }
 
     if (
