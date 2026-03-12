@@ -69,7 +69,7 @@ export class DefectController {
   }
 
   @Post('bulk-upload')
-  // @Roles('vessel staff', 'superintendent')
+  @Roles('vessel staff', 'superintendent')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload Excel to bulk create defects' })
