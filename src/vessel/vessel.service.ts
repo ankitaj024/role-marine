@@ -256,6 +256,13 @@ export class VesselService {
     // Status default
     if (!dtoObj.status) dtoObj.status = 'ACTIVE';
 
+    // Clean up empty strings and nulls so @IsOptional() fields are skipped correctly
+    Object.keys(dtoObj).forEach((key) => {
+      if (dtoObj[key] === '' || dtoObj[key] === null || dtoObj[key] === undefined) {
+        delete dtoObj[key];
+      }
+    });
+
     // Transform plain object into CreateVesselDto instance for validation
     return plainToInstance(CreateVesselDto, dtoObj);
   }

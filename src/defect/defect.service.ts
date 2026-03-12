@@ -363,7 +363,7 @@ export class DefectService {
 
     // Default status if missing
     if (!dtoObj.status) {
-      dtoObj.status = 'IN_PROGRESS'; // Updated default based on schema change
+      dtoObj.status = 'OPEN'; // DefectStatus default (IN_PROGRESS is WorkflowStatus, not DefectStatus)
     }
 
     // Handle Arrays (equipmentTags) - check the DTO key because we already mapped it above
