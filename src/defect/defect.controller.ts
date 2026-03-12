@@ -41,6 +41,7 @@ import { DefectStatus, DefectSeverity, WorkflowStatus } from '@prisma/client';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
 import { ImportDefectDto } from './dto/import-defect.dto';
+import { FilterMetadataDto } from './dto/filter-metadata.dto';
 import { companyIdRequired } from '../utils/constant';
 
 @ApiTags('Defects')
@@ -96,6 +97,22 @@ export class DefectController {
       return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
     return this.defectService.createFromCsv(file, companyId, importDefectDto.vesselId);
+  }
+
+  @Get('filters')
+  @ApiOperation({ summary: 'Get metadata for defect filters' })
+  @ApiResponse({
+    status: 200,
+    description: 'Filter metadata retrieved successfully',
+    type: FilterMetadataDto,
+  })
+  async getFilters(@Request() req: any) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    const role = req.user.role;
+    return this.defectService.getFilterMetadata(companyId, role);
   }
 
   @Get()

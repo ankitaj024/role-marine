@@ -21,7 +21,7 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-import { DefectStatus, WorkflowStatus, DefectSeverity, Prisma } from '@prisma/client';
+import { DefectStatus, DefectSeverity, Prisma, EquipmentCategory, WorkflowStatus } from '@prisma/client';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
@@ -265,7 +265,8 @@ export class DefectService {
           const existingDefect = await this.prisma.defect.findFirst({
             where: {
               title: dto.title,
-              reportedAt: dto.reportedAt ? new Date(dto.reportedAt) : undefined,            },
+              reportedAt: dto.reportedAt ? new Date(dto.reportedAt) : undefined,
+            },
           });
 
           if (existingDefect) {
@@ -521,6 +522,63 @@ export class DefectService {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
         error.message || internalServerError,
+      );
+    }
+  }
+
+  // ----------------------------------------------
+  // GET FILTER METADATA
+  // ----------------------------------------------
+  async getFilterMetadata(companyId: string, role?: string) {
+    try {
+      // 1. Vessels - only active vessels for this company
+      const vessels = await this.prisma.vessel.findMany({
+        where: {
+          companyId,
+          isDeleted: false,
+        },
+        select: {
+          id: true,
+          vesselName: true,
+        },
+        orderBy: {
+          vesselName: 'asc',
+        },
+      });
+
+      // 2. Fleets - only active fleets for this company
+      const fleets = await this.prisma.fleet.findMany({
+        where: {
+          companyId,
+          isDeleted: false,
+        },
+        select: {
+          id: true,
+          name: true,
+        },
+        orderBy: {
+          name: 'asc',
+        },
+      });
+
+      // 3. Enums - return standard prisma enums
+      const statuses = Object.values(DefectStatus);
+      const severities = Object.values(DefectSeverity);
+      const categories = Object.values(EquipmentCategory);
+      const workflowStatuses = Object.values(WorkflowStatus);
+
+      return response(HttpStatus.OK, 'Filter metadata retrieved successfully', {
+        vessels: vessels.map(v => ({ id: v.id, name: v.vesselName })),
+        fleets: fleets.map(f => ({ id: f.id, name: f.name })),
+        statuses,
+        severities,
+        categories,
+        workflowStatuses,
+      });
+    } catch (error) {
+      return errorResponse(
+        HttpStatus.INTERNAL_SERVER_ERROR,
+        internalServerError,
       );
     }
   }
@@ -1111,7 +1169,7 @@ export class DefectService {
         throw new HttpException(defectNotFound, HttpStatus.BAD_REQUEST);
       }
       let deletedDefect;
-      if (role !== 'SUPER-ADMIN') {
+      if (role === 'SUPER-ADMIN') {
         deletedDefect = await this.prisma.defect.delete({ where: { id } });
       } else {
         deletedDefect = await this.prisma.defect.update({
