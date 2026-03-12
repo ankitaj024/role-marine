@@ -151,22 +151,17 @@ export class VesselService {
             vesselStatus = VesselStatus.INACTIVE;
           }
 
-          // Convert isAssigned from string to boolean if present
-          const isAssignedBool =
-            isAssigned !== undefined
-              ? typeof isAssigned === 'string'
-                ? isAssigned === true
-                : Boolean(isAssigned)
-              : undefined;
+          // Convert isAssigned to boolean (it's already handled in mapRowToDto now, but keeping a failsafe)
+          const isAssignedBool = typeof dto.isAssigned === 'string'
+            ? (dto.isAssigned as string).toLowerCase() === 'true'
+            : Boolean(dto.isAssigned);
 
           // Create vessel (companyId comes from query)
           const vessel = await this.prisma.vessel.create({
             data: {
               ...dataPayload,
               status: vesselStatus,
-              ...(isAssignedBool !== undefined && {
-                isAssigned: isAssignedBool,
-              }),
+              isAssigned: isAssignedBool,
             } as any,
           });
 
@@ -176,7 +171,7 @@ export class VesselService {
         }
       }
 
-      return response(201, vesselCreatedSuccessfully + ' (CSV bulk)', {
+      return response(201, vesselCreatedSuccessfully, {
         successCount: success.length,
         failedCount: failed.length,
         success,
@@ -253,11 +248,84 @@ export class VesselService {
     if (dtoObj.breadthMoulded) dtoObj.breadthMoulded = Number(dtoObj.breadthMoulded);
     if (dtoObj.summerDraft) dtoObj.summerDraft = Number(dtoObj.summerDraft);
 
+    // Convert isAssigned to boolean if it's a string
+    if (dtoObj.isAssigned !== undefined) {
+      if (typeof dtoObj.isAssigned === 'string') {
+        dtoObj.isAssigned = dtoObj.isAssigned.toLowerCase() === 'true';
+      } else {
+        dtoObj.isAssigned = Boolean(dtoObj.isAssigned);
+      }
+    }
+
     // Status default
     if (!dtoObj.status) dtoObj.status = 'ACTIVE';
 
+    // Clean up empty strings and nulls so @IsOptional() fields are skipped correctly
+    Object.keys(dtoObj).forEach((key) => {
+      if (dtoObj[key] === '' || dtoObj[key] === null || dtoObj[key] === undefined) {
+        delete dtoObj[key];
+      }
+    });
+
     // Transform plain object into CreateVesselDto instance for validation
     return plainToInstance(CreateVesselDto, dtoObj);
+  }
+
+  // ----------------------------------------------
+  // EXPORT VESSELS (Excel)
+  // ----------------------------------------------
+  async exportToExcel(companyId: string): Promise<Buffer> {
+    const company = await this.prisma.company.findUnique({ where: { id: companyId } });
+    if (!company) {
+      throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
+    }
+
+    const vessels = await this.prisma.vessel.findMany({
+      where: { companyId, isDeleted: false },
+      include: { fleet: { select: { name: true } } },
+      orderBy: { createdAt: 'desc' },
+    });
+
+    const headers = [
+      'Vessel Name', 'Vessel Code', 'IMO Number', 'Vessel Type',
+      'Vessel Category', 'Vessel Subcategory', 'Flag',
+      'Year of Build', 'Classification Society',
+      'Gross Register Tonnage', 'Net Register Tonnage', 'Deadweight',
+      'Length Overall (m)', 'Length BP (m)', 'Depth Moulded (m)',
+      'Breadth Moulded (m)', 'Summer Draft (m)',
+      'Local Mobile Number', 'Satellite Phone Number',
+      'Fleet', 'Status', 'Created At',
+    ];
+
+    const rows = vessels.map(v => [
+      v.vesselName,
+      v.vesselCode || '',
+      v.imoNumber ? v.imoNumber.toString() : '',
+      v.vesselType || '',
+      v.vesselCatagory || '',
+      v.vesselSubCatagory || '',
+      v.vesselFlag || '',
+      v.yearOfBuild || '',
+      v.vesselClassificationSociety || '',
+      v.grossRegisterTonnage || '',
+      v.netRegisterTonnage || '',
+      v.deadWeight || '',
+      v.lengthOverall || '',
+      v.lengthBetweenPerpendiculars || '',
+      v.depthMoulded || '',
+      v.breadthMoulded || '',
+      v.summerDraft || '',
+      v.localMobileNumber || '',
+      v.satellitePhoneNumber || '',
+      v.fleet?.name || '',
+      v.status,
+      new Date(v.createdAt).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }),
+    ]);
+
+    const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
+    const workbook = XLSX.utils.book_new();
+    XLSX.utils.book_append_sheet(workbook, worksheet, 'Vessels');
+    return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
   async findAll(companyId: string, page = 1, limit = 10, search = '') {

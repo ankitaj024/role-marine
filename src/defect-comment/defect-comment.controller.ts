@@ -22,8 +22,9 @@ export class DefectCommentController {
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   create(@Body() createDefectCommentDto: CreateDefectCommentDto, @Request() req: any) {
-    const authorId = req.user?.id
-    return this.defectCommentService.create(createDefectCommentDto, authorId);
+    const authorId = req.user?.id;
+    const companyId = req.user?.companyId;
+    return this.defectCommentService.create(createDefectCommentDto, authorId, companyId);
   }
 
   @Get('defect/:defectId')

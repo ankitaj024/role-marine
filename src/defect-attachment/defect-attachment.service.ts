@@ -31,7 +31,7 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // CREATE DEFECT ATTACHMENT
   // ----------------------------------------------
-  async create(createDefectAttachmentDto: CreateDefectAttachmentDto, uploadedById: string) {
+  async create(createDefectAttachmentDto: CreateDefectAttachmentDto, uploadedById: string, companyId?: string) {
     try {
       if (!createDefectAttachmentDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
@@ -56,7 +56,12 @@ export class DefectAttachmentService {
 
 
       const newAttachment = await this.prisma.defectAttachment.create({
-        data: { ...createDefectAttachmentDto, uploadedBy: uploadedById || null },
+        data: {
+          defectId: createDefectAttachmentDto.defectId,
+          fileUrl: createDefectAttachmentDto.fileUrl,
+          uploadedBy: uploadedById || null,
+          companyId: companyId || defect.companyId,
+        } as any,
         include: {
           defect: {
             select: {

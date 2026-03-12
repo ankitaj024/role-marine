@@ -17,6 +17,7 @@ import {
   UseInterceptors,
   HttpException,
   HttpStatus,
+  StreamableFile,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -31,10 +32,11 @@ import {
 import { DefectService } from './defect.service';
 import { CreateDefectDto } from './dto/create-defect.dto';
 import { UpdateDefectDto } from './dto/update-defect.dto';
+import { AdvanceDefectStatusDto } from './dto/advance-defect-status.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
-import { DefectStatus, DefectSeverity } from '@prisma/client';
+import { DefectStatus, DefectSeverity, WorkflowStatus } from '@prisma/client';
 
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
@@ -50,6 +52,7 @@ export class DefectController {
   constructor(private readonly defectService: DefectService) { }
 
   @Post()
+  @Roles('vessel staff', 'superintendent')
   @ApiOperation({ summary: 'Create a new defect' })
   @ApiBody({ type: CreateDefectDto })
   @ApiResponse({ status: 201, description: 'Defect created successfully' })
@@ -67,9 +70,10 @@ export class DefectController {
   }
 
   @Post('bulk-upload')
+  @Roles('vessel staff', 'superintendent')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Upload CSV to bulk create defects' })
+  @ApiOperation({ summary: 'Upload Excel to bulk create defects' })
   @ApiBody({ type: ImportDefectDto })
   @ApiResponse({ status: 201, description: 'Defects created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
@@ -78,6 +82,10 @@ export class DefectController {
     @Body() importDefectDto: ImportDefectDto,
     @Request() req: any,
   ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      return errorResponse(400, companyIdRequired);
+    }
     if (
       !file ||
       ![
@@ -88,8 +96,7 @@ export class DefectController {
     ) {
       return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
-    // Use authenticated user ID
-    return this.defectService.createFromCsv(file, importDefectDto.companyId, importDefectDto.vesselId);
+    return this.defectService.createFromCsv(file, companyId, importDefectDto.vesselId);
   }
 
   @Get('filters')
@@ -152,6 +159,24 @@ export class DefectController {
     enum: DefectSeverity,
     description: 'Filter by defect severity',
   })
+  @ApiQuery({
+    name: 'workflowStatus',
+    required: false,
+    enum: WorkflowStatus,
+    description: 'Filter by workflow status',
+  })
+  @ApiQuery({
+    name: 'fromDate',
+    required: false,
+    type: String,
+    description: 'Filter defects reported on or after this date (ISO 8601, e.g. 2025-01-01)',
+  })
+  @ApiQuery({
+    name: 'toDate',
+    required: false,
+    type: String,
+    description: 'Filter defects reported on or before this date (ISO 8601, e.g. 2025-12-31)',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of defects retrieved successfully',
@@ -164,6 +189,9 @@ export class DefectController {
     @Query('search') search: string = '',
     @Query('status') status?: DefectStatus,
     @Query('severity') severity?: DefectSeverity,
+    @Query('workflowStatus') workflowStatus?: WorkflowStatus,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
@@ -179,7 +207,35 @@ export class DefectController {
       status,
       severity,
       role,
+      workflowStatus,
+      fromDate,
+      toDate,
     );
+  }
+
+  @Get('export')
+  @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
+  @ApiOperation({ summary: 'Export defects to Excel (.xlsx)' })
+  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
+  @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
+  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
+  @Header('Content-Disposition', 'attachment; filename="defects.xlsx"')
+  async export(
+    @Request() req: any,
+    @Query('vesselId') vesselId?: string,
+    @Query('search') search: string = '',
+    @Query('status') status?: DefectStatus,
+    @Query('severity') severity?: DefectSeverity,
+  ) {
+    const role = req.user.role;
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role);
+    return new StreamableFile(Uint8Array.from(buffer));
   }
 
   @Get(':id')
@@ -200,6 +256,7 @@ export class DefectController {
   }
 
   @Patch(':id')
+  @Roles('superintendent', 'fleet manager')
   @ApiOperation({ summary: 'Update defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
   @ApiBody({ type: UpdateDefectDto })
@@ -223,7 +280,34 @@ export class DefectController {
     );
   }
 
+  @Patch(':id/status')
+  @Roles('vessel staff', 'superintendent', 'fleet manager')
+  @ApiOperation({
+    summary: 'Advance defect status (role-based)',
+    description: `Advances defect status based on the caller's role:
+- **vessel staff**: sets defect status → REPAIR_COMPLETED, workflow → UNDER_SUPDT_REVIEW
+- **superintendent**: LOW/MEDIUM → CLOSED + SUPDT_REVIEWED; HIGH/CRITICAL → workflow only → UNDER_FM_REVIEW
+- **fleet manager**: sets defect status → CLOSED, workflow → FM_APPROVED`,
+  })
+  @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
+  @ApiBody({ type: AdvanceDefectStatusDto })
+  @ApiResponse({ status: 200, description: 'Defect status advanced successfully' })
+  @ApiResponse({ status: 400, description: 'Invalid transition for current state' })
+  @ApiResponse({ status: 403, description: 'Role not authorized to advance status' })
+  @ApiResponse({ status: 404, description: 'Defect not found' })
+  advanceDefectStatus(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() dto: AdvanceDefectStatusDto,
+    @Request() req: any,
+  ) {
+    const roleName: string = req.user?.role?.name ?? req.user?.role;
+    const companyId = req.user?.companyId;
+    const changedByUserId = req.user?.id;
+    return this.defectService.advanceDefectStatus(id, companyId, roleName, changedByUserId, dto.message);
+  }
+
   @Delete(':id')
+  @Roles('fleet manager', 'system administrator')
   @ApiOperation({ summary: 'Delete defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
   @ApiResponse({ status: 200, description: 'Defect deleted successfully' })
@@ -236,55 +320,4 @@ export class DefectController {
     return this.defectService.delete(id, role);
   }
 
-
-  @Get('export/csv')
-  @ApiOperation({ summary: 'Export defects to CSV' })
-
-  @ApiQuery({
-    name: 'vesselId',
-    required: false,
-    type: String,
-    description: 'Vessel ID to filter defects by',
-  })
-  @ApiQuery({
-    name: 'search',
-    required: false,
-    type: String,
-    description: 'Search term',
-  })
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: DefectStatus,
-    description: 'Filter by defect status',
-  })
-  @ApiQuery({
-    name: 'severity',
-    required: false,
-    enum: DefectSeverity,
-    description: 'Filter by defect severity',
-  })
-  @Header('Content-Type', 'text/csv')
-  @Header('Content-Disposition', 'attachment; filename="defects.csv"')
-  export(
-    @Request() req: any,
-    @Query('vesselId') vesselId?: string,
-    @Query('search') search: string = '',
-    @Query('status') status?: DefectStatus,
-    @Query('severity') severity?: DefectSeverity,
-  ) {
-    const role = req.user.role;
-    const companyId = req.user?.companyId;
-    if (!companyId) {
-      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
-    }
-    return this.defectService.export(
-      companyId || '',
-      vesselId,
-      search,
-      status,
-      severity,
-      role,
-    );
-  }
 }
