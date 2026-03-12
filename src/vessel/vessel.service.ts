@@ -341,34 +341,23 @@ export class VesselService {
 
       where.companyId = companyId;
 
-      const [vessels, total] = await Promise.all([
-        this.prisma.vessel.findMany({
-          skip: (page - 1) * limit,
-          take: limit,
-          where,
-          orderBy: { createdAt: 'desc' },
-          include: {
-            fleet: true,
-            assignedTo: {
-              select: {
-                id: true,
-                name: true,
-                role: true,
-              },
+      const vessels = await this.prisma.vessel.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          fleet: true,
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role: true
             },
           },
-        }),
-        this.prisma.vessel.count({ where }),
-      ]);
-      return response(HttpStatus.OK, vesselfoundSuccessfully, {
-        vessel: vessels,
-        meta: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-        },
+        }
       });
+      return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
@@ -402,41 +391,30 @@ export class VesselService {
       const where: any = {
         assignedToId: userId,
         OR: [
-          { vesselName: { contains: search, mode: 'insensitive' as any } },
+          { vesselName: { contains: search, mode: 'insensitive' } },
         ],
       };
 
       where.companyId = companyId;
 
-      const [vessels, total] = await Promise.all([
-        this.prisma.vessel.findMany({
-          skip: (page - 1) * limit,
-          take: limit,
-          where,
-          orderBy: { createdAt: 'desc' },
-          include: {
-            fleet: true,
-            assignedTo: {
-              select: {
-                id: true,
-                name: true,
-                role: true,
-              },
+      const vessels = await this.prisma.vessel.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where,
+        orderBy: { createdAt: 'desc' },
+        include: {
+          fleet: true,
+          assignedTo: {
+            select: {
+              id: true,
+              name: true,
+              role: true
             },
           },
-        }),
-        this.prisma.vessel.count({ where }),
-      ]);
-
-      return response(HttpStatus.OK, vesselfoundSuccessfully, {
-        data: vessels,
-        meta: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
-        },
+        }
       });
+
+      return response(HttpStatus.OK, vesselfoundSuccessfully, vessels);
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,

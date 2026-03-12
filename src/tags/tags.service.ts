@@ -80,27 +80,15 @@ export class TagsService {
                 whereCondition.title = { contains: search, mode: 'insensitive' };
             }
 
-            const [tags, total] = await Promise.all([
-                this.prisma.tag.findMany({
-                    skip: (page - 1) * limit,
-                    take: limit,
-                    where: whereCondition,
-                    orderBy: {
-                        createdAt: 'desc',
-                    },
-                }),
-                this.prisma.tag.count({ where: whereCondition }),
-            ]);
-
-            return response(HttpStatus.OK, tagFoundSuccessfully, {
-                tags: tags,
-                meta: {
-                    total,
-                    page,
-                    limit,
-                    totalPages: Math.ceil(total / limit),
+            const tags = await this.prisma.tag.findMany({
+                skip: (page - 1) * limit,
+                take: limit,
+                where: whereCondition,
+                orderBy: {
+                    createdAt: 'desc',
                 },
             });
+            return response(HttpStatus.OK, tagFoundSuccessfully, tags);
         } catch (error) {
             return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
         }

@@ -64,15 +64,7 @@ export class FleetsService {
 
             const total = await this.prisma.fleet.count({ where });
 
-            return response(HttpStatus.OK, fleetFoundSuccessfully, {
-                fleets: fleets,
-                meta: {
-                    total,
-                    page,
-                    limit,
-                    totalPages: Math.ceil(total / limit),
-                },
-            });
+            return response(HttpStatus.OK, fleetFoundSuccessfully, { fleets, total, page, limit });
         } catch (error) {
             return errorResponse(
                 error.status || HttpStatus.INTERNAL_SERVER_ERROR,

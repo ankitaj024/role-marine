@@ -1,9 +1,7 @@
-import { HttpStatus, Injectable } from '@nestjs/common';
+import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { EmailService } from '../email/email.service';
-import { errorResponse, response } from '../utils/common';
-import { internalServerError, notificationFoundSuccessfully } from '../utils/constant';
 
 @Injectable()
 export class NotificationService {
@@ -66,8 +64,8 @@ export class NotificationService {
             where: { userId, isRead: false },
         });
 
-        return response(HttpStatus.OK, notificationFoundSuccessfully, {
-            notifications: data,
+        return {
+            data,
             meta: {
                 total,
                 page,
@@ -75,7 +73,7 @@ export class NotificationService {
                 totalPages: Math.ceil(total / limit),
                 unreadCount,
             },
-        });
+        };
     }
 
     async markAsRead(id: string, userId: string, companyId?: string) {

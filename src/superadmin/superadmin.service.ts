@@ -19,7 +19,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
-import { UserStatus, Prisma } from '@prisma/client';
+import { UserStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 
 
@@ -97,51 +97,30 @@ export class SuperAdminService {
 
   async findAllSuperAdmins(page: number, limit: number, search: string) {
     try {
-      const [superAdmins, total] = await Promise.all([
-        this.prisma.admin.findMany({
-          skip: (page - 1) * limit,
-          take: limit,
-          where: {
-            role: 'SUPER-ADMIN',
-            OR: [
-              {
-                name: {
-                  contains: search,
-                  mode: 'insensitive' as Prisma.QueryMode,
-                },
+      const superAdmins = await this.prisma.admin.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: {
+          role: 'SUPER-ADMIN',
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
               },
-              {
-                email: {
-                  contains: search,
-                  mode: 'insensitive' as Prisma.QueryMode,
-                },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
               },
-            ],
-          },
-          orderBy: {
-            createdAt: 'desc',
-          },
-        }),
-        this.prisma.admin.count({
-          where: {
-            role: 'SUPER-ADMIN',
-            OR: [
-              {
-                name: {
-                  contains: search,
-                  mode: 'insensitive' as Prisma.QueryMode,
-                },
-              },
-              {
-                email: {
-                  contains: search,
-                  mode: 'insensitive' as Prisma.QueryMode,
-                },
-              },
-            ],
-          },
-        }),
-      ]);
+            },
+          ],
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
 
       // Remove passwords from response
       const superAdminsWithoutPasswords = superAdmins.map(
@@ -151,15 +130,7 @@ export class SuperAdminService {
       return response(
         HttpStatus.OK,
         superAdminfoundSuccessfully,
-        {
-          superAdmins: superAdminsWithoutPasswords,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit),
-          },
-        },
+        superAdminsWithoutPasswords,
       );
     } catch (error) {
       return errorResponse(
@@ -327,43 +298,38 @@ export class SuperAdminService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const where = {
-        companyId,
-        OR: [
-          {
-            name: {
-              contains: search,
-              mode: 'insensitive' as Prisma.QueryMode,
-            },
-          },
-          {
-            email: {
-              contains: search,
-              mode: 'insensitive' as Prisma.QueryMode,
-            },
-          },
-        ],
-      };
-
-      const [users, total] = await Promise.all([
-        this.prisma.user.findMany({
-          skip: (page - 1) * limit,
-          take: limit,
-          where,
-          include: {
-            role: true,
-            company: {
-              select: {
-                name: true,
+      const users = await this.prisma.user.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: {
+          companyId,
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
               },
             },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        },
+        include: {
+          role: true,
+          company: {
+            select: {
+              name: true,
+            },
           },
-          orderBy: {
-            createdAt: 'desc',
-          },
-        }),
-        this.prisma.user.count({ where }),
-      ]);
+        },
+        orderBy: {
+          createdAt: 'desc',
+        },
+      });
 
       // Remove passwords from response
       const usersWithoutPasswords = users.map(({ password, ...user }) => user);
@@ -371,15 +337,7 @@ export class SuperAdminService {
       return response(
         HttpStatus.OK,
         userfoundSuccessfully,
-        {
-          users: usersWithoutPasswords,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit),
-          },
-        },
+        usersWithoutPasswords,
       );
     } catch (error) {
       return errorResponse(
