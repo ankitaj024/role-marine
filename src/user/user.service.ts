@@ -156,28 +156,28 @@ export class UserService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      let where: any;
+      let users;
       if (role === 'SUPER-ADMIN') {
-        where = {
-          companyId,
+        const where: any = {
           OR: [
-            { name: { contains: search, mode: 'insensitive' as any } },
-            { email: { contains: search, mode: 'insensitive' as any } },
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
           ],
         };
-      } else {
-        where = {
-          companyId,
-          isDeleted: false,
-          OR: [
-            { name: { contains: search, mode: 'insensitive' as any } },
-            { email: { contains: search, mode: 'insensitive' as any } },
-          ],
-        };
-      }
 
-      const [users, total] = await Promise.all([
-        this.prisma.user.findMany({
+        where.companyId = companyId;
+
+        users = await this.prisma.user.findMany({
           skip: (page - 1) * limit,
           take: limit,
           where,
@@ -192,25 +192,49 @@ export class UserService {
           orderBy: {
             createdAt: 'desc',
           },
-        }),
-        this.prisma.user.count({ where }),
-      ]);
+        });
+      }
+      else {
+        const where: any = {
+          isDeleted: false,
+          OR: [
+            {
+              name: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+            {
+              email: {
+                contains: search,
+                mode: 'insensitive',
+              },
+            },
+          ],
+        };
 
+        where.companyId = companyId;
+
+        users = await this.prisma.user.findMany({
+          skip: (page - 1) * limit,
+          take: limit,
+          where,
+          include: {
+            role: true,
+          },
+          orderBy: {
+            createdAt: 'desc',
+          },
+
+        });
+      }
       // Remove passwords from response
       const usersWithoutPasswords = users.map(({ password, ...user }) => user);
 
       return response(
         HttpStatus.OK,
         userfoundSuccessfully,
-        {
-          users: usersWithoutPasswords,
-          meta: {
-            total,
-            page,
-            limit,
-            totalPages: Math.ceil(total / limit),
-          },
-        },
+        usersWithoutPasswords,
       );
     } catch (error) {
       return errorResponse(
