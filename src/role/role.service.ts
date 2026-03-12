@@ -33,34 +33,20 @@ export class RoleService {
 
   async findAllRoles(page: number, limit: number, search: string) {
     try {
-      const where = {
-        name: {
-          contains: search,
-          mode: 'insensitive' as any,
-        },
-      };
-
-      const [roles, total] = await Promise.all([
-        this.prisma.role.findMany({
-          skip: (page - 1) * limit,
-          take: limit,
-          where,
-          orderBy: {
-            createdAt: 'desc',
+      const roles = await this.prisma.role.findMany({
+        skip: (page - 1) * limit,
+        take: limit,
+        where: {
+          name: {
+            contains: search,
+            mode: 'insensitive',
           },
-        }),
-        this.prisma.role.count({ where }),
-      ]);
-
-      return response(HttpStatus.OK, rolefoundSuccessfully, {
-        role: roles,
-        meta: {
-          total,
-          page,
-          limit,
-          totalPages: Math.ceil(total / limit),
+        },
+        orderBy: {
+          createdAt: 'desc',
         },
       });
+      return response(HttpStatus.OK, rolefoundSuccessfully, roles);
     }
     catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
@@ -113,18 +99,18 @@ export class RoleService {
   }
 
   async deleteRole(id: string) {
-    try {
+    try{
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const role = await this.prisma.role.findUnique({ where: { id: id } })
-      if (!role) {
+      const role = await this.prisma.role.findUnique({where:{id:id}})
+      if(!role){
         throw new HttpException(roleNotFound, HttpStatus.BAD_REQUEST)
       }
-      const deletedRole = await this.prisma.role.delete({ where: { id: id } })
+      const deletedRole = await this.prisma.role.delete({where:{id:id}})
       return response(HttpStatus.OK, roleDeletedSuccessfully, deletedRole)
     }
-    catch (error) {
+    catch(error){
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
   }

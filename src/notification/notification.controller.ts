@@ -45,12 +45,7 @@ export class NotificationController {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
 
-        let isReadBool: boolean | undefined = undefined;
-        if (isRead !== undefined) {
-            if (isRead.toString() === 'true') isReadBool = true;
-            if (isRead.toString() === 'false') isReadBool = false;
-        }
-
+        const isReadBool = isRead === true ? true : isRead === false ? false : undefined;
         return this.notificationService.findAll(userId, Number(page), Number(limit), isReadBool, companyId);
     }
 
