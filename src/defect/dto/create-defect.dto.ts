@@ -29,8 +29,6 @@ export class CreateDefectDto {
   @ApiProperty({ example: 'Engine Overheating Issue', description: 'Defect title' })
   @IsString()
   @IsNotEmpty()
-  @IsString()
-  @IsNotEmpty()
   @MaxLength(50)
   title: string;
 

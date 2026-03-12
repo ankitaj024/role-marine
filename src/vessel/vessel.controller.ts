@@ -70,7 +70,7 @@ export class VesselController {
       },
     },
   })
-  @ApiOperation({ summary: 'Upload CSV to bulk create vessels' })
+  @ApiOperation({ summary: 'Upload Excel to bulk create vessels' })
   async uploadCsv(
     @UploadedFile() file: any,
     @Request() req: any,

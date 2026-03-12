@@ -71,8 +71,8 @@ export class CreateVesselDto {
       const obj = args.object as CreateVesselDto;
       const cat = obj.vesselCatagory;
       if (cat === vesselCatagory.HARBOUR) return `Sub category should be empty for HARBOUR`;
-      if (cat === vesselCatagory.OSV) return `Invalid sub category for OSV`;
-      if (cat === vesselCatagory.JACKUP_BARGE) return `Invalid sub category for JACKUP_BARGE`;
+      if (cat === vesselCatagory.OSV) return `Invalid sub category for OSV. Allowed: ${OSV_SUB_CATEGORIES.join(', ')}`;
+      if (cat === vesselCatagory.JACKUP_BARGE) return `Invalid sub category for JACKUP_BARGE. Allowed: ${JACKUP_SUB_CATEGORIES.join(', ')}`;
       return 'Invalid sub category';
     }
   })
