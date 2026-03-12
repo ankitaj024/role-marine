@@ -151,22 +151,17 @@ export class VesselService {
             vesselStatus = VesselStatus.INACTIVE;
           }
 
-          // Convert isAssigned from string to boolean if present
-          const isAssignedBool =
-            isAssigned !== undefined
-              ? typeof isAssigned === 'string'
-                ? isAssigned === true
-                : Boolean(isAssigned)
-              : undefined;
+          // Convert isAssigned to boolean (it's already handled in mapRowToDto now, but keeping a failsafe)
+          const isAssignedBool = typeof dto.isAssigned === 'string'
+            ? (dto.isAssigned as string).toLowerCase() === 'true'
+            : Boolean(dto.isAssigned);
 
           // Create vessel (companyId comes from query)
           const vessel = await this.prisma.vessel.create({
             data: {
               ...dataPayload,
               status: vesselStatus,
-              ...(isAssignedBool !== undefined && {
-                isAssigned: isAssignedBool,
-              }),
+              isAssigned: isAssignedBool,
             } as any,
           });
 
@@ -176,7 +171,7 @@ export class VesselService {
         }
       }
 
-      return response(201, vesselCreatedSuccessfully + ' (CSV bulk)', {
+      return response(201, vesselCreatedSuccessfully, {
         successCount: success.length,
         failedCount: failed.length,
         success,
@@ -252,6 +247,15 @@ export class VesselService {
     if (dtoObj.depthMoulded) dtoObj.depthMoulded = Number(dtoObj.depthMoulded);
     if (dtoObj.breadthMoulded) dtoObj.breadthMoulded = Number(dtoObj.breadthMoulded);
     if (dtoObj.summerDraft) dtoObj.summerDraft = Number(dtoObj.summerDraft);
+
+    // Convert isAssigned to boolean if it's a string
+    if (dtoObj.isAssigned !== undefined) {
+      if (typeof dtoObj.isAssigned === 'string') {
+        dtoObj.isAssigned = dtoObj.isAssigned.toLowerCase() === 'true';
+      } else {
+        dtoObj.isAssigned = Boolean(dtoObj.isAssigned);
+      }
+    }
 
     // Status default
     if (!dtoObj.status) dtoObj.status = 'ACTIVE';
