@@ -72,7 +72,7 @@ export class DefectController {
   @Roles('vessel staff', 'superintendent')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
-  @ApiOperation({ summary: 'Upload CSV to bulk create defects' })
+  @ApiOperation({ summary: 'Upload Excel to bulk create defects' })
   @ApiBody({ type: ImportDefectDto })
   @ApiResponse({ status: 201, description: 'Defects created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
