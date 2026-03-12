@@ -241,17 +241,51 @@ export class DefectService {
             continue;
           }
 
-          // Generate unique defect number
+          // Validate createdById and assignedToId existence if provided
+          if (dto.createdById) {
+            const user = await this.prisma.user.findUnique({ where: { id: dto.createdById } });
+            if (!user) {
+              failed.push({ row, reason: `Created By User ID ${dto.createdById} not found` });
+              continue;
+            }
+          }
+
+          if (dto.assignedToId) {
+            const user = await this.prisma.user.findUnique({ where: { id: dto.assignedToId } });
+            if (!user) {
+              failed.push({ row, reason: `Assigned To User ID ${dto.assignedToId} not found` });
+              continue;
+            }
+          }
+
+          // Auto-populate vesselName if missing
+          const finalVesselName = dto.vesselName || vessel.vesselName;
+
+          // De-duplication check: Title + ReportedAt + Vessel
+          const existingDefect = await this.prisma.defect.findFirst({
+            where: {
+              title: dto.title,
+              reportedAt: dto.reportedAt ? new Date(dto.reportedAt) : undefined,            },
+          });
+
+          if (existingDefect) {
+            failed.push({
+              row,
+              reason: `Defect with title "${dto.title}" on this date already exists for this vessel`,
+            });
+            continue;
+          }
+
           // Generate unique defect number
           const defectNumber = await this.generateDefectNumber(vesselId, vessel.vesselName);
 
           // Create defect
-          // Note: using 'as any' to bypass specific type checks if needed, but best to type correctly.
           const defect = await this.prisma.defect.create({
             data: {
               ...dto,
+              vesselName: finalVesselName,
               defectNumber,
-              reportedAt: new Date(dto.reportedAt),
+              reportedAt: dto.reportedAt ? new Date(dto.reportedAt) : new Date(),
               // Optional dates
               defectActualDate: dto.defectActualDate ? new Date(dto.defectActualDate) : null,
               targetCloseDate: dto.targetCloseDate ? new Date(dto.targetCloseDate) : null,
@@ -274,7 +308,7 @@ export class DefectService {
         }
       }
 
-      return response(201, 'Defects imported successfully (CSV bulk)', {
+      return response(201, 'Defects imported successfully', {
         successCount: success.length,
         failedCount: failed.length,
         success,
@@ -366,11 +400,25 @@ export class DefectService {
       dtoObj.status = 'OPEN'; // DefectStatus default (IN_PROGRESS is WorkflowStatus, not DefectStatus)
     }
 
-    // Handle Arrays (equipmentTags) - check the DTO key because we already mapped it above
-    if (typeof dtoObj.equipmentTags === 'string' && dtoObj.equipmentTags.trim() !== '') {
-      dtoObj.equipmentTags = dtoObj.equipmentTags.split(';').map((t: string) => t.trim()).filter(Boolean);
-    } else if (!Array.isArray(dtoObj.equipmentTags)) {
-      delete dtoObj.equipmentTags;
+    // Enum normalization (ensure uppercase for Prisma)
+    const enumFields = [
+      'equipmentCategory', 'severity', 'rank', 'status', 'workflowStatus',
+      'department', 'defectCategory', 'shoreAssistRequired',
+      'sparesAvailableOnboard', 'impactOnOperation', 'plannedMaintenance'
+    ];
+    enumFields.forEach(field => {
+      if (typeof dtoObj[field] === 'string') {
+        dtoObj[field] = dtoObj[field].toUpperCase().replace(/\s+/g, '_');
+      }
+    });
+
+    // Handle Arrays (equipmentTags)
+    if (dtoObj.equipmentTags) {
+      if (typeof dtoObj.equipmentTags === 'string') {
+        dtoObj.equipmentTags = dtoObj.equipmentTags.split(/[;,]/).map((t: string) => t.trim()).filter(Boolean);
+      } else if (!Array.isArray(dtoObj.equipmentTags)) {
+        delete dtoObj.equipmentTags;
+      }
     }
 
     // Clean empty strings and nulls
