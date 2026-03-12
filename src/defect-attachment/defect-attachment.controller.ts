@@ -28,7 +28,8 @@ export class DefectAttachmentController {
     if (createDefectAttachmentDto.uploadedBy) {
       uploadedById = createDefectAttachmentDto.uploadedBy;
     }
-    return this.defectAttachmentService.create(createDefectAttachmentDto, uploadedById);
+    const companyId = req.user?.companyId;
+    return this.defectAttachmentService.create(createDefectAttachmentDto, uploadedById, companyId);
   }
 
 

@@ -75,7 +75,7 @@ export class FleetsController {
     }
 
     @Delete(':id')
-    // @Roles('SUPER-ADMIN', 'system administrator')
+    @Roles('SUPER-ADMIN', 'system administrator')
     @ApiOperation({ summary: 'Delete fleet' })
     remove(@Param('id', new ParseUUIDPipe()) id: string) {
         return this.fleetsService.remove(id);

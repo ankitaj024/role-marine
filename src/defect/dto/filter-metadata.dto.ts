@@ -1,5 +1,5 @@
 import { ApiProperty } from '@nestjs/swagger';
-import { DefectStatus, DefectSeverity, EquipmentCategory } from '@prisma/client';
+import { DefectStatus, DefectSeverity, EquipmentCategory, WorkflowStatus } from '@prisma/client';
 
 class IdNameDto {
     @ApiProperty()
@@ -24,4 +24,7 @@ export class FilterMetadataDto {
 
     @ApiProperty({ enum: EquipmentCategory, isArray: true })
     categories: EquipmentCategory[];
+
+    @ApiProperty({ enum: WorkflowStatus, isArray: true })
+    workflowStatuses: WorkflowStatus[];
 }

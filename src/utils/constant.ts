@@ -103,7 +103,7 @@ export const fleetUpdatedSuccessfully = "Fleet updated successfully";
 export const fleetDeletedSuccessfully = "Fleet deleted successfully";
 export const fleetCreatedSuccessfully = "Fleet created successfully";
 export const fleetFoundSuccessfully = "Fleet found successfully";
-export const fleetHasRelations = "Fleet cannot be deleted as it is associated with existing vessels or defects";
+export const fleetHasRelations = "Fleet cannot be deleted as it is associated with existing vessels";
 //auth-errors
 export const companyIdRequired = "Company ID is required to access";
 export const userNotAuthenticated = "User not authenticated";

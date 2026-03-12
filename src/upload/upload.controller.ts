@@ -6,7 +6,10 @@ import {
   UseGuards,
   Request,
   Query,
+  HttpException,
+  HttpStatus,
 } from '@nestjs/common';
+import { companyIdRequired } from '../utils/constant';
 import { FileInterceptor } from '@nestjs/platform-express';
 import {
   ApiTags,
@@ -22,12 +25,23 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 
+export enum UploadModuleType {
+  USER = 'USER',
+  VESSEL = 'VESSEL',
+  DEFECT = 'DEFECT',
+  DEFECT_ATTACHMENT = 'DEFECT_ATTACHMENT',
+  DEFECT_COMMENT = 'DEFECT_COMMENT',
+  COMPANY = 'COMPANY',
+}
+
 @ApiTags('Upload')
 @Controller('upload')
 export class UploadController {
-  constructor(private readonly uploadService: UploadService) {}
+  constructor(private readonly uploadService: UploadService) { }
 
- @Post()
+  @Post()
+  @UseGuards(JwtAuthGuard)
+  @ApiBearerAuth('JWT-auth')
   @UseInterceptors(FileInterceptor('file'))
   @ApiOperation({
     summary: 'Upload a file',
@@ -38,8 +52,7 @@ export class UploadController {
   @ApiQuery({
     name: 'type',
     required: true,
-    type: String,
-    example: 'USER|| VESSEL || DEFECT ',
+    enum: UploadModuleType,
     description: 'Upload category / usage type',
   })
   @ApiQuery({
@@ -95,42 +108,47 @@ export class UploadController {
     description: 'Internal server error',
   })
   async uploadToSpaces(
+    @Request() req: any,
     @UploadedFile() file: Express.Multer.File,
-    @Query('type') type: string,
+    @Query('type') type: UploadModuleType,
     @Query('id') id?: string,
   ) {
-    return this.uploadService.uploadFile(file, type, id);
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.uploadService.uploadFile(file, companyId, type, id);
   }
 
   @Post('common')
-@UseInterceptors(FileInterceptor('file'))
-@ApiOperation({
-  summary: 'Upload a common file',
-  description:
-    'Uploads a file to DigitalOcean Spaces under a common folder without type or ID.',
-})
-@ApiConsumes('multipart/form-data')
-@ApiBody({
-  schema: {
-    type: 'object',
-    required: ['file'],
-    properties: {
-      file: {
-        type: 'string',
-        format: 'binary',
-        description: 'File to upload',
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiOperation({
+    summary: 'Upload a common file',
+    description:
+      'Uploads a file to DigitalOcean Spaces under a common folder without type or ID.',
+  })
+  @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      required: ['file'],
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'File to upload',
+        },
       },
     },
-  },
-})
-@ApiResponse({
-  status: 200,
-  description: 'File uploaded successfully',
-})
-async uploadCommon(
-  @UploadedFile() file: Express.Multer.File,
-) {
-  return this.uploadService.uploadCommonFile(file);
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'File uploaded successfully',
+  })
+  async uploadCommon(
+    @UploadedFile() file: Express.Multer.File,
+  ) {
+    return this.uploadService.uploadCommonFile(file);
+  }
 }
 
-}

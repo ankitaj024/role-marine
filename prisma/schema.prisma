@@ -42,12 +42,19 @@ enum FleetStatus {
 // Defect lifecycle statuses
 enum DefectStatus {
   OPEN
-  IN_PROGRESS
-  PENDING_CLOSER
-  UNDER_REVIEW
+  REPAIR_COMPLETED
+  CLOSED
   DEFERRED
   CANCELLED
-  CLOSED
+}
+
+// Defect workflow/approval statuses
+enum WorkflowStatus {
+  IN_PROGRESS
+  UNDER_SUPDT_REVIEW
+  SUPDT_REVIEWED
+  UNDER_FM_REVIEW
+  FM_APPROVED
 }
 
 // Severity Levels
@@ -215,12 +222,17 @@ model company {
   updatedAt   DateTime      @updatedAt
   isDeleted   Boolean?      @default(false)
 
-  users      user[]
-  vessels    vessel[]
-  defects    defect[]
-  charterers charterer[]
-  tags       tag[]
-  fleets     fleet[]
+  users                 user[]
+  vessels               vessel[]
+  defects               defect[]
+  charterers            charterer[]
+  tags                  tag[]
+  fleets                fleet[]
+  defectComments        defectComment[]
+  defectAttachments     defectAttachment[]
+  defectStatusHistories defectStatusHistory[]
+  notifications         notification[]
+  apiLogs               apiLog[]
 }
 
 // Charterer
@@ -263,6 +275,7 @@ model user {
   vessels       vessel[]
   notifications notification[]
   vesselIds     String[]
+  apiLogs       apiLog[]
 }
 
 // Role
@@ -335,6 +348,8 @@ model defect {
 
   equipmentSubcatagory String?
 
+  equipmentName String?
+
   equipmentTags String[]
 
   // 6. Severity Level
@@ -378,10 +393,17 @@ model defect {
   chiefEngineerName String?
 
   // 19. Defect Status
-  status DefectStatus @default(IN_PROGRESS)
+  status DefectStatus @default(OPEN)
 
-  vesselReport         String?
-  superintendentReport String?
+  // 19b. Workflow Status (auto-set to UNDER_SUPDT_REVIEW when status = REPAIR_COMPLETED)
+  workflowStatus WorkflowStatus @default(IN_PROGRESS)
+
+  vesselReport             String?
+  vesselReportDate         DateTime?
+  superintendentReport     String?
+  superintendentReportDate DateTime?
+  fleetManagerReport       String?
+  fleetManagerReportDate   DateTime?
 
   // 20. Shore Assistance Required
   shoreAssistRequired ShoreAssistRequired?
@@ -419,6 +441,9 @@ model defect {
   // 31. Shore Remarks
   shoreRemarks String?
 
+  // workflow status    String  ------------
+  //vessle_eport ---------
+  //superintendednt report  String --------ngenerate intial password
   // 32. Attachments handled separately via defectAttachment table (see attachments relation below)
 
   // 33. Created By
@@ -450,12 +475,14 @@ model defectComment {
   id            String      @id @default(uuid())
   defectId      String
   authorId      String
+  companyId     String?
   comment       String
   attachmentKey String?
   commentType   CommentType @default(INTERNAL)
   createdAt     DateTime    @default(now())
   defect        defect      @relation(fields: [defectId], references: [id], onDelete: Cascade)
   author        user        @relation(fields: [authorId], references: [id])
+  company       company?    @relation(fields: [companyId], references: [id])
 }
 
 enum CommentType {
@@ -472,10 +499,12 @@ model defectAttachment {
   defectId   String
   fileUrl    String
   uploadedBy String
+  companyId  String?
   uploadedAt DateTime @default(now())
 
-  defect defect @relation(fields: [defectId], references: [id], onDelete: Cascade)
-  user   user   @relation(fields: [uploadedBy], references: [id])
+  defect  defect   @relation(fields: [defectId], references: [id], onDelete: Cascade)
+  user    user     @relation(fields: [uploadedBy], references: [id])
+  company company? @relation(fields: [companyId], references: [id])
 }
 
 // -------------------------------------------------
@@ -483,14 +512,17 @@ model defectAttachment {
 // -------------------------------------------------
 
 model defectStatusHistory {
-  id        String       @id @default(uuid())
-  defectId  String
-  status    DefectStatus
-  changedBy String
-  changedAt DateTime     @default(now())
+  id             String          @id @default(uuid())
+  defectId       String
+  status         DefectStatus?
+  workflowStatus WorkflowStatus?
+  changedBy      String
+  companyId      String?
+  changedAt      DateTime        @default(now())
 
-  defect defect @relation(fields: [defectId], references: [id], onDelete: Cascade)
-  user   user   @relation(fields: [changedBy], references: [id])
+  defect  defect   @relation(fields: [defectId], references: [id], onDelete: Cascade)
+  user    user     @relation(fields: [changedBy], references: [id])
+  company company? @relation(fields: [companyId], references: [id])
 }
 
 // -------------------------------------------------
@@ -534,6 +566,7 @@ model fleet {
 model notification {
   id        String   @id @default(uuid())
   userId    String
+  companyId String?
   title     String
   message   String
   type      String
@@ -542,7 +575,32 @@ model notification {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  user user @relation(fields: [userId], references: [id])
+  user    user     @relation(fields: [userId], references: [id])
+  company company? @relation(fields: [companyId], references: [id])
 
   @@index([userId, isRead])
+}
+
+// -------------------------------------------------
+// API LOGS
+// -------------------------------------------------
+
+model apiLog {
+  id              String   @id @default(uuid())
+  method          String
+  endpoint        String
+  statusCode      Int
+  durationMs      Int
+  dbQueryTimeMs   Int?
+  dbQueryCount    Int?
+  userId          String?
+  companyId       String?
+  userAgent       String?
+  requestBody     Json?
+  responseBody    Json?
+  errorMessage    String?
+  createdAt       DateTime @default(now())
+
+  user    user?    @relation(fields: [userId], references: [id])
+  company company? @relation(fields: [companyId], references: [id])
 }
