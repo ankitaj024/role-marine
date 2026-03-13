@@ -15,7 +15,7 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-import { CompanyStatus } from '@prisma/client';
+import { CompanyStatus, Prisma } from '@prisma/client';
 
 @Injectable()
 export class CompanyService {
@@ -58,20 +58,35 @@ export class CompanyService {
   // ----------------------------------------------
   async findAllCompanies(page: number, limit: number, search: string) {
     try {
-      const companies = await this.prisma.company.findMany({
-        skip: (page - 1) * limit,
-        take: limit,
-        where: {
-          OR: [
-            { name: { contains: search, mode: 'insensitive' } },
-            { email: { contains: search, mode: 'insensitive' } },
-          ],
-        },
-        orderBy: {
-          createdAt: 'desc',
+      const skip = (page - 1) * limit;
+      const where: Prisma.companyWhereInput = {
+        OR: [
+          { name: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
+          { email: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
+        ],
+      };
+
+      const [companies, total] = await Promise.all([
+        this.prisma.company.findMany({
+          skip,
+          take: limit,
+          where,
+          orderBy: {
+            createdAt: 'desc',
+          },
+        }),
+        this.prisma.company.count({ where }),
+      ]);
+
+      return response(HttpStatus.OK, companyfoundSuccessfully, {
+        companies,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
         },
       });
-      return response(HttpStatus.OK, companyfoundSuccessfully, companies);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
