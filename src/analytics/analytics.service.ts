@@ -12,7 +12,7 @@ import {
     AgingDataDto,
     DepartmentPieDataDto,
 } from './dto/dashboard-response.dto';
-import { DefectStatus } from '@prisma/client';
+import { DefectStatus, DefectSeverity, EquipmentCategory, WorkflowStatus } from '@prisma/client';
 
 @Injectable()
 export class AnalyticsService {
@@ -20,18 +20,89 @@ export class AnalyticsService {
 
     async getDashboardData(
         companyId: string,
-        vesselId?: string,
+        vesselIds?: string | string[],
+        fleetIds?: string | string[],
+        statuses?: string | string[],
+        severities?: string | string[],
+        categories?: string | string[],
+        workflowStatuses?: string | string[],
+        fromDate?: string,
+        toDate?: string,
     ): Promise<AnalyticsDashboardDataDto> {
         // 1. Fetch all relevant defects for aggregation (lightweight selection)
-        // We fetch enough data to perform in-memory aggregation for charts to avoid multiple heavy DB queries
-        // For 'tableData', we will do a separate limited query.
         const whereClause: any = {
             companyId,
             isDeleted: false,
         };
 
-        if (vesselId) {
-            whereClause.vesselId = vesselId;
+        const parseList = (val?: string | string[]) => {
+            if (!val) return undefined;
+            if (Array.isArray(val)) return val.map(item => item.trim()).filter(Boolean);
+
+            const trimmed = val.trim();
+            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) return parsed.map(item => String(item).trim()).filter(Boolean);
+                } catch (e) { /* fallback to split */ }
+            }
+            return trimmed.split(',').map(item => item.trim()).filter(Boolean);
+        };
+
+        const parseEnumList = (val?: string | string[]) => {
+            if (!val) return undefined;
+            if (Array.isArray(val)) return val.map(item => item.trim().toUpperCase()).filter(Boolean);
+
+            const trimmed = val.trim();
+            if (trimmed.startsWith('[') && trimmed.endsWith(']')) {
+                try {
+                    const parsed = JSON.parse(trimmed);
+                    if (Array.isArray(parsed)) return parsed.map(item => String(item).trim().toUpperCase()).filter(Boolean);
+                } catch (e) { /* fallback to split */ }
+            }
+            return trimmed.split(',').map(item => item.trim().toUpperCase()).filter(Boolean);
+        };
+
+        const parsedVesselIds = parseList(vesselIds);
+        if (parsedVesselIds && parsedVesselIds.length > 0) {
+            whereClause.vesselId = { in: parsedVesselIds };
+        }
+
+        const parsedFleetIds = parseList(fleetIds);
+        if (parsedFleetIds && parsedFleetIds.length > 0) {
+            whereClause.fleetId = { in: parsedFleetIds };
+        }
+
+        const parsedStatuses = parseEnumList(statuses);
+        if (parsedStatuses && parsedStatuses.length > 0) {
+            whereClause.status = { in: parsedStatuses as any[] };
+        }
+
+        const parsedSeverities = parseEnumList(severities);
+        if (parsedSeverities && parsedSeverities.length > 0) {
+            whereClause.severity = { in: parsedSeverities as any[] };
+        }
+
+        const parsedCategories = parseEnumList(categories);
+        if (parsedCategories && parsedCategories.length > 0) {
+            whereClause.equipmentCategory = { in: parsedCategories as any[] };
+        }
+
+        const parsedWorkflowStatuses = parseEnumList(workflowStatuses);
+        if (parsedWorkflowStatuses && parsedWorkflowStatuses.length > 0) {
+            whereClause.workflowStatus = { in: parsedWorkflowStatuses as any[] };
+        }
+
+        if (fromDate || toDate) {
+            whereClause.reportedAt = {};
+            if (fromDate) {
+                whereClause.reportedAt.gte = new Date(fromDate);
+            }
+            if (toDate) {
+                const to = new Date(toDate);
+                to.setHours(23, 59, 59, 999);
+                whereClause.reportedAt.lte = to;
+            }
         }
 
         const allDefects = await this.prisma.defect.findMany({
