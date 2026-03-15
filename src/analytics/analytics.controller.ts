@@ -15,16 +15,40 @@ export class AnalyticsController {
 
     @Get('dashboard')
     @ApiOperation({ summary: 'Get analytics dashboard data' })
-    @ApiQuery({ name: 'vesselId', required: false, type: String })
+    @ApiQuery({ name: 'vesselIds', required: false, type: String, description: 'Supports: Comma-separated ("id1,id2"), Multiple params (vesselIds=id1&vesselIds=id2), or JSON string (["id1","id2"])' })
+    @ApiQuery({ name: 'fleetIds', required: false, type: String, description: 'Supports: Comma-separated ("id1,id2"), Multiple params (fleetIds=id1&fleetIds=id2), or JSON string (["id1","id2"])' })
+    @ApiQuery({ name: 'statuses', required: false, type: String, description: 'Supports: Comma-separated ("OPEN,CLOSED"), Multiple params (statuses=OPEN&statuses=CLOSED), or JSON string (["OPEN","CLOSED"])' })
+    @ApiQuery({ name: 'severities', required: false, type: String, description: 'Supports: Comma-separated ("LOW,HIGH"), Multiple params (severities=LOW&severities=HIGH), or JSON string (["LOW","HIGH"])' })
+    @ApiQuery({ name: 'categories', required: false, type: String, description: 'Supports: Comma-separated ("MAIN_PROPULSION,BRIDGE"), Multiple params, or JSON string' })
+    @ApiQuery({ name: 'workflowStatuses', required: false, type: String, description: 'Supports: Comma-separated ("IN_PROGRESS,FM_APPROVED"), Multiple params, or JSON string' })
+    @ApiQuery({ name: 'fromDate', required: false, type: String, description: 'Filter reportedAt >= this date (ISO 8601, e.g. 2025-01-01)' })
+    @ApiQuery({ name: 'toDate', required: false, type: String, description: 'Filter reportedAt <= this date (ISO 8601, e.g. 2025-12-31)' })
     @ApiResponse({ status: 200, description: 'Dashboard data retrieved successfully', type: AnalyticsDashboardDataDto })
     async getDashboardData(
         @Request() req: any,
-        @Query('vesselId') vesselId?: string,
+        @Query('vesselIds') vesselIds?: string | string[],
+        @Query('fleetIds') fleetIds?: string | string[],
+        @Query('statuses') statuses?: string | string[],
+        @Query('severities') severities?: string | string[],
+        @Query('categories') categories?: string | string[],
+        @Query('workflowStatuses') workflowStatuses?: string | string[],
+        @Query('fromDate') fromDate?: string,
+        @Query('toDate') toDate?: string,
     ): Promise<AnalyticsDashboardDataDto> {
         const companyId = req.user?.companyId;
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
-        return this.analyticsService.getDashboardData(companyId, vesselId);
+        return this.analyticsService.getDashboardData(
+            companyId,
+            vesselIds,
+            fleetIds,
+            statuses,
+            severities,
+            categories,
+            workflowStatuses,
+            fromDate,
+            toDate,
+        );
     }
 }
