@@ -19,7 +19,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
-import { UserStatus } from '@prisma/client';
+import { UserStatus, Prisma } from '@prisma/client';
 import * as argon2 from 'argon2';
 
 
@@ -298,47 +298,46 @@ export class SuperAdminService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const users = await this.prisma.user.findMany({
-        skip: (page - 1) * limit,
-        take: limit,
-        where: {
-          companyId,
-          OR: [
-            {
-              name: {
-                contains: search,
-                mode: 'insensitive',
+      const where: Prisma.userWhereInput = {
+        companyId,
+        OR: [
+          { name: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
+          { email: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
+        ],
+      };
+
+      const [users, total] = await Promise.all([
+        this.prisma.user.findMany({
+          skip: (page - 1) * limit,
+          take: limit,
+          where,
+          include: {
+            role: true,
+            company: {
+              select: {
+                name: true,
               },
-            },
-            {
-              email: {
-                contains: search,
-                mode: 'insensitive',
-              },
-            },
-          ],
-        },
-        include: {
-          role: true,
-          company: {
-            select: {
-              name: true,
             },
           },
-        },
-        orderBy: {
-          createdAt: 'desc',
-        },
-      });
+          orderBy: {
+            createdAt: 'desc',
+          },
+        }),
+        this.prisma.user.count({ where }),
+      ]);
 
       // Remove passwords from response
       const usersWithoutPasswords = users.map(({ password, ...user }) => user);
 
-      return response(
-        HttpStatus.OK,
-        userfoundSuccessfully,
-        usersWithoutPasswords,
-      );
+      return response(HttpStatus.OK, userfoundSuccessfully, {
+        users: usersWithoutPasswords,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
+        },
+      });
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,

@@ -134,6 +134,12 @@ export class VesselController {
     type: String,
     description: 'Search term (name or imo)',
   })
+  @ApiQuery({
+    name: 'fleetId',
+    required: false,
+    type: String,
+    description: 'Filter by Fleet ID',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of vessels retrieved successfully',
@@ -143,12 +149,13 @@ export class VesselController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Request() req: any,
     @Query('search') search = '',
+    @Query('fleetId', new ParseUUIDPipe()) fleetId?: string,
   ) {
     const companyId = req.user?.companyId;
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.vesselService.findAll(companyId, page, limit, search);
+    return this.vesselService.findAll(companyId, page, limit, search, fleetId);
   }
 
   @Get('assigned-to/:userId')
