@@ -328,7 +328,7 @@ export class VesselService {
     return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
-  async findAll(companyId: string, page = 1, limit = 10, search = '') {
+  async findAll(companyId: string, page = 1, limit = 10, search = '', fleetId?: string) {
     try {
       // Check company exists
       const company = await this.prisma.company.findUnique({
@@ -340,10 +340,14 @@ export class VesselService {
 
       const where: any = {
         OR: [
-          { vesselName: { contains: search, mode: 'insensitive' } },],
+          { vesselName: { contains: search, mode: 'insensitive' } },
+        ],
+        companyId,
       };
 
-      where.companyId = companyId;
+      if (fleetId) {
+        where.fleetId = fleetId;
+      }
 
       const vessels = await this.prisma.vessel.findMany({
         skip: (page - 1) * limit,
