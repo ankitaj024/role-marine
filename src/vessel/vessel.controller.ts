@@ -149,7 +149,7 @@ export class VesselController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Request() req: any,
     @Query('search') search = '',
-    @Query('fleetId') fleetId?: string,
+    @Query('fleetId', new ParseUUIDPipe()) fleetId?: string,
   ) {
     const companyId = req.user?.companyId;
     if (!companyId) {
