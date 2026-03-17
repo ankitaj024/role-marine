@@ -3,6 +3,12 @@ export class StatsDto {
     openDefects: string;
     closedDefects: string;
     openDefectsPercentage: string;
+
+    // New Metrics
+    criticalDefects: string;
+    overdueDefects: string;
+    avgCloseTime: string;
+    rcaActive: string;
 }
 
 export class LineChartDataDto {

@@ -110,10 +110,14 @@ export class AnalyticsService {
             select: {
                 id: true,
                 status: true,
+                severity: true,
                 createdAt: true,
                 reportedAt: true,
+                targetCloseDate: true,
+                actualCloseDate: true,
                 defectCategory: true,
                 department: true,
+                rootCauseAnalysis: true,
                 vessel: {
                     select: {
                         id: true,
@@ -163,11 +167,43 @@ export class AnalyticsService {
             ? ((openDefects / totalDefects) * 100).toFixed(2) + '%'
             : '0%';
 
+        // 1. Critical Defects Count
+        const criticalDefects = defects.filter((d) => d.severity === DefectSeverity.CRITICAL).length;
+
+        // 2. Overdue Defects Count (Deadline passed & not closed)
+        const now = new Date();
+        const overdueDefects = defects.filter((d) =>
+            d.status !== DefectStatus.CLOSED &&
+            d.targetCloseDate &&
+            new Date(d.targetCloseDate) < now
+        ).length;
+
+        // 3. Average Close Time Math
+        const closedDefectsList = defects.filter((d) => d.status === DefectStatus.CLOSED && d.actualCloseDate && d.createdAt);
+        const totalCloseTime = closedDefectsList.reduce((sum, d) => {
+            const closed = new Date(d.actualCloseDate).getTime();
+            const created = new Date(d.createdAt).getTime();
+            return sum + (closed - created);
+        }, 0);
+        const avgCloseTimeMs = closedDefectsList.length > 0 ? totalCloseTime / closedDefectsList.length : 0;
+        const avgCloseTimeDays = (avgCloseTimeMs / (1000 * 60 * 60 * 24)).toFixed(1);
+
+        // 4. RCA Active Count
+        const rcaActive = defects.filter((d) =>
+            d.rootCauseAnalysis &&
+            d.rootCauseAnalysis.trim().length > 0 &&
+            d.status !== DefectStatus.CLOSED
+        ).length;
+
         return {
             totalDefects: totalDefects.toLocaleString(),
             openDefects: openDefects.toLocaleString(),
             closedDefects: closedDefects.toLocaleString(),
             openDefectsPercentage,
+            criticalDefects: criticalDefects.toLocaleString(),
+            overdueDefects: overdueDefects.toLocaleString(),
+            avgCloseTime: avgCloseTimeDays,
+            rcaActive: rcaActive.toLocaleString(),
         };
     }
 
