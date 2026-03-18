@@ -18,11 +18,12 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-import { VesselStatus } from '@prisma/client';
+import { VesselStatus, DefectStatus, DefectSeverity } from '@prisma/client';
 import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
+import { VesselStatsDto } from './dto/vessel-stats.dto';
 
 @Injectable()
 export class VesselService {
@@ -454,6 +455,90 @@ export class VesselService {
         throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
       }
       return response(HttpStatus.OK, vesselfoundSuccessfully, vessel);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async getVesselStats(id: string, companyId: string) {
+    try {
+      if (!id) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+      const vessel = await this.prisma.vessel.findFirst({
+        where: { id, companyId, isDeleted: false },
+      });
+      if (!vessel) {
+        throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+      }
+
+      const defects = await this.prisma.defect.findMany({
+        where: {
+          vesselId: id,
+          companyId,
+          isDeleted: false,
+        },
+        select: {
+          status: true,
+          severity: true,
+          createdAt: true,
+          targetCloseDate: true,
+          actualCloseDate: true,
+          rootCauseAnalysis: true,
+        },
+      });
+
+      const totalDefects = defects.length;
+      const closedDefects = defects.filter((d) => d.status === DefectStatus.CLOSED).length;
+      const openDefects = totalDefects - closedDefects;
+      const openDefectsPercentage = totalDefects > 0
+        ? ((openDefects / totalDefects) * 100).toFixed(2) + '%'
+        : '0%';
+
+      const criticalDefects = defects.filter((d) => d.severity === DefectSeverity.CRITICAL).length;
+
+      const now = new Date();
+      const overdueDefects = defects.filter((d) =>
+        d.status !== DefectStatus.CLOSED &&
+        d.targetCloseDate &&
+        new Date(d.targetCloseDate) < now
+      ).length;
+
+      const closedDefectsList = defects.filter((d) => d.status === DefectStatus.CLOSED && d.actualCloseDate && d.createdAt);
+      const totalCloseTime = closedDefectsList.reduce((sum, d) => {
+        const closed = new Date(d.actualCloseDate).getTime();
+        const created = new Date(d.createdAt).getTime();
+        return sum + (closed - created);
+      }, 0);
+      const avgCloseTimeMs = closedDefectsList.length > 0 ? totalCloseTime / closedDefectsList.length : 0;
+      const avgCloseTimeDays = (avgCloseTimeMs / (1000 * 60 * 60 * 24)).toFixed(1);
+
+      const rcaActive = defects.filter((d) =>
+        d.rootCauseAnalysis &&
+        d.rootCauseAnalysis.trim().length > 0 &&
+        d.status !== DefectStatus.CLOSED
+      ).length;
+
+      const resolutionRate = totalDefects > 0
+        ? ((closedDefects / totalDefects) * 100).toFixed(2) + '%'
+        : '0%';
+
+      const stats: VesselStatsDto = {
+        totalDefects: totalDefects.toLocaleString(),
+        openDefects: openDefects.toLocaleString(),
+        closedDefects: closedDefects.toLocaleString(),
+        openDefectsPercentage,
+        criticalDefects: criticalDefects.toLocaleString(),
+        overdueDefects: overdueDefects.toLocaleString(),
+        avgCloseTime: avgCloseTimeDays,
+        rcaActive: rcaActive.toLocaleString(),
+        resolutionRate,
+      };
+
+      return response(HttpStatus.OK, 'Vessel stats retrieved successfully', stats);
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
