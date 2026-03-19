@@ -208,6 +208,21 @@ export class VesselController {
   }
 
 
+  @Get(':id/stats')
+  @ApiOperation({ summary: 'Get vessel stats for dashboard cards' })
+  @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
+  @ApiResponse({ status: 200, description: 'Vessel stats retrieved successfully' })
+  getStats(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: any,
+  ) {
+    const companyId = req.user?.companyId;
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.vesselService.getVesselStats(id, companyId);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
