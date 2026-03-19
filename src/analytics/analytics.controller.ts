@@ -40,6 +40,7 @@ export class AnalyticsController {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
         return this.analyticsService.getDashboardData(
+            req.user,
             companyId,
             vesselIds,
             fleetIds,

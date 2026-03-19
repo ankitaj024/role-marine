@@ -7,7 +7,6 @@ import { companyIdRequired } from '../utils/constant';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorator/roles.decorator';
-// import { Roles } from '../auth/decorator/roles.decorator'; // Not restricting roles for now, or maybe only logged in users.
 
 @ApiTags('Tags')
 @ApiBearerAuth('JWT-auth')
@@ -30,7 +29,6 @@ export class TagsController {
     @ApiQuery({ name: 'page', type: Number, required: false, description: 'Page number' })
     @ApiQuery({ name: 'limit', type: Number, required: false, description: 'Items per page' })
     @ApiQuery({ name: 'search', type: String, required: false, description: 'Search term' })
-
     @ApiResponse({ status: 200, description: 'Tags found successfully' })
     findAll(
         @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
@@ -42,7 +40,7 @@ export class TagsController {
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
-        return this.tagsService.findAllTags(page, limit, search, companyId);
+        return this.tagsService.findAllTags(req.user, page, limit, search, companyId);
     }
 
     @Get(':id')
@@ -55,7 +53,7 @@ export class TagsController {
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
-        return this.tagsService.findTagById(id, companyId);
+        return this.tagsService.findTagById(req.user, id, companyId);
     }
 
     @Patch(':id')
@@ -64,8 +62,8 @@ export class TagsController {
     @ApiBody({ type: UpdateTagDto })
     @ApiResponse({ status: 200, description: 'Tag updated successfully' })
     @ApiResponse({ status: 404, description: 'Tag not found' })
-    update(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateTagDto: UpdateTagDto) {
-        return this.tagsService.updateTag(id, updateTagDto);
+    update(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateTagDto: UpdateTagDto, @Request() req: any) {
+        return this.tagsService.updateTag(req.user, id, updateTagDto);
     }
 
     @Delete(':id')
@@ -73,7 +71,7 @@ export class TagsController {
     @ApiParam({ name: 'id', type: String, description: 'Tag ID' })
     @ApiResponse({ status: 200, description: 'Tag deleted successfully' })
     @ApiResponse({ status: 404, description: 'Tag not found' })
-    remove(@Param('id', new ParseUUIDPipe()) id: string) {
-        return this.tagsService.deleteTag(id);
+    remove(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+        return this.tagsService.deleteTag(req.user, id);
     }
 }

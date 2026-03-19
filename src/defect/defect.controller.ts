@@ -58,15 +58,13 @@ export class DefectController {
   @ApiResponse({ status: 201, description: 'Defect created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
   create(@Body() createDefectDto: CreateDefectDto, @Request() req: any) {
-    // Set createdById from authenticated user if not provided
     if (!createDefectDto.createdById && req.user?.id) {
       createDefectDto.createdById = req.user.id;
     }
-    // Set companyId from authenticated user if not provided
     if (!createDefectDto.companyId && req.user?.companyId) {
       createDefectDto.companyId = req.user.companyId;
     }
-    return this.defectService.create(createDefectDto);
+    return this.defectService.create(req.user, createDefectDto);
   }
 
   @Post('bulk-upload')
@@ -96,7 +94,7 @@ export class DefectController {
     ) {
       return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
-    return this.defectService.createFromCsv(file, companyId, importDefectDto.vesselId);
+    return this.defectService.createFromCsv(req.user, file, companyId, importDefectDto.vesselId);
   }
 
   @Get('filters')
@@ -112,75 +110,21 @@ export class DefectController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     const role = req.user.role;
-    return this.defectService.getFilterMetadata(companyId, role);
+    return this.defectService.getFilterMetadata(req.user, companyId, role);
   }
 
   @Get()
-  @ApiOperation({
-    summary: 'Get all defects for a company (pagination & search)',
-  })
-
-  @ApiQuery({
-    name: 'vesselId',
-    required: false,
-    type: String,
-    description: 'Vessel ID to filter defects by',
-  })
-  @ApiQuery({
-    name: 'page',
-    required: false,
-    type: Number,
-    description: 'Page number',
-    example: 1,
-  })
-  @ApiQuery({
-    name: 'limit',
-    required: false,
-    type: Number,
-    description: 'Items per page',
-    example: 10,
-  })
-  @ApiQuery({
-    name: 'search',
-    required: false,
-    type: String,
-    description:
-      'Search term (defect number, title, equipment name, equipment subcategory, equipment tag, equipment priority, description, vessel name, reported by, client name, superintendent, master, or chief engineer)',
-  })
-  @ApiQuery({
-    name: 'status',
-    required: false,
-    enum: DefectStatus,
-    description: 'Filter by defect status',
-  })
-  @ApiQuery({
-    name: 'severity',
-    required: false,
-    enum: DefectSeverity,
-    description: 'Filter by defect severity',
-  })
-  @ApiQuery({
-    name: 'workflowStatus',
-    required: false,
-    enum: WorkflowStatus,
-    description: 'Filter by workflow status',
-  })
-  @ApiQuery({
-    name: 'fromDate',
-    required: false,
-    type: String,
-    description: 'Filter defects reported on or after this date (ISO 8601, e.g. 2025-01-01)',
-  })
-  @ApiQuery({
-    name: 'toDate',
-    required: false,
-    type: String,
-    description: 'Filter defects reported on or before this date (ISO 8601, e.g. 2025-12-31)',
-  })
-  @ApiResponse({
-    status: 200,
-    description: 'List of defects retrieved successfully',
-  })
+  @ApiOperation({ summary: 'Get all defects for a company (pagination & search)' })
+  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
+  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
+  @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
+  @ApiQuery({ name: 'workflowStatus', required: false, enum: WorkflowStatus, description: 'Filter by workflow status' })
+  @ApiQuery({ name: 'fromDate', required: false, type: String, description: 'Filter defects reported on or after this date (ISO 8601, e.g. 2025-01-01)' })
+  @ApiQuery({ name: 'toDate', required: false, type: String, description: 'Filter defects reported on or before this date (ISO 8601, e.g. 2025-12-31)' })
+  @ApiResponse({ status: 200, description: 'List of defects retrieved successfully' })
   findAll(
     @Request() req: any,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
@@ -199,6 +143,7 @@ export class DefectController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.defectService.findAll(
+      req.user,
       companyId || '',
       vesselId,
       page,
@@ -234,7 +179,7 @@ export class DefectController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role);
+    const buffer = await this.defectService.export(req.user, companyId, vesselId, search, status, severity, role);
     return new StreamableFile(Uint8Array.from(buffer));
   }
 
@@ -252,7 +197,7 @@ export class DefectController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.defectService.findOne(id, role, companyId);
+    return this.defectService.findOne(req.user, id, role, companyId);
   }
 
   @Patch(':id')
@@ -269,9 +214,9 @@ export class DefectController {
   ) {
     const role = req.user.role;
     const companyId = req.user?.companyId;
-    // Pass the authenticated user ID for status history tracking
     const changedByUserId = req.user?.id;
     return this.defectService.update(
+      req.user,
       id,
       companyId,
       updateDefectDto,
@@ -303,7 +248,7 @@ export class DefectController {
     const roleName: string = req.user?.role?.name ?? req.user?.role;
     const companyId = req.user?.companyId;
     const changedByUserId = req.user?.id;
-    return this.defectService.advanceDefectStatus(id, companyId, roleName, changedByUserId, dto.message);
+    return this.defectService.advanceDefectStatus(req.user, id, companyId, roleName, changedByUserId, dto.message);
   }
 
   @Delete(':id')
@@ -317,7 +262,7 @@ export class DefectController {
     @Request() req: any,
   ) {
     const role = req.user.role;
-    return this.defectService.delete(id, role);
+    return this.defectService.delete(req.user, id, role);
   }
 
 }

@@ -14,117 +14,33 @@ import {
     internalServerError,
     pleaseProvideValidId,
 } from '../utils/constant';
+import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 
 @Injectable()
 export class FleetsService {
     constructor(private readonly prisma: PrismaService) { }
 
-    async create(createFleetDto: CreateFleetDto) {
+    async create(user: RlsUserContext, createFleetDto: CreateFleetDto) {
         try {
-            const existing = await this.prisma.fleet.findFirst({
-                where: {
-                    name: { equals: createFleetDto.name, mode: 'insensitive' },
-                    companyId: createFleetDto.companyId,
-                    isDeleted: false,
-                },
-            });
-
-            if (existing) {
-                throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
-            }
-
-            const fleet = await this.prisma.fleet.create({
-                data: createFleetDto,
-            });
-
-            return response(HttpStatus.CREATED, fleetCreatedSuccessfully, fleet);
-        } catch (error) {
-            return errorResponse(
-                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-                error.message || internalServerError,
-            );
-        }
-    }
-
-    async findAll(companyId: string, search: string = '', page: number = 1, limit: number = 10) {
-        try {
-            const where: any = {
-                isDeleted: false,
-                name: { contains: search, mode: 'insensitive' },
-            };
-
-            where.companyId = companyId;
-
-            const fleets = await this.prisma.fleet.findMany({
-                where,
-                take: limit,
-                skip: (page - 1) * limit,
-                orderBy: { createdAt: 'desc' },
-            });
-
-            const total = await this.prisma.fleet.count({ where });
-
-            return response(HttpStatus.OK, fleetFoundSuccessfully, { fleets, total, page, limit });
-        } catch (error) {
-            return errorResponse(
-                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-                error.message || internalServerError,
-            );
-        }
-    }
-
-    async findOne(id: string, companyId?: string) {
-        try {
-            if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-
-            const where: any = { id, companyId };
-
-            const fleet = await this.prisma.fleet.findFirst({
-                where,
-            });
-
-            if (!fleet || fleet.isDeleted) {
-                throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
-            }
-
-            return response(HttpStatus.OK, fleetFoundSuccessfully, fleet);
-        } catch (error) {
-            return errorResponse(
-                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-                error.message || internalServerError,
-            );
-        }
-    }
-
-    async update(id: string, updateFleetDto: UpdateFleetDto) {
-        try {
-            if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-
-            const existing = await this.prisma.fleet.findUnique({ where: { id } });
-            if (!existing || existing.isDeleted) {
-                throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
-            }
-
-            if (updateFleetDto.name) {
-                const duplicate = await this.prisma.fleet.findFirst({
+            return await this.prisma.withRLS(user, async (tx) => {
+                const existing = await tx.fleet.findFirst({
                     where: {
-                        name: { equals: updateFleetDto.name, mode: 'insensitive' },
-                        companyId: existing.companyId,
-                        id: { not: id },
+                        name: { equals: createFleetDto.name, mode: 'insensitive' },
+                        companyId: createFleetDto.companyId,
                         isDeleted: false,
                     },
                 });
-                if (duplicate) {
+
+                if (existing) {
                     throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
                 }
-            }
 
-            const fleet = await this.prisma.fleet.update({
-                where: { id },
-                data: updateFleetDto,
+                const fleet = await tx.fleet.create({
+                    data: createFleetDto,
+                });
+
+                return response(HttpStatus.CREATED, fleetCreatedSuccessfully, fleet);
             });
-
-            return response(HttpStatus.OK, fleetUpdatedSuccessfully, fleet);
         } catch (error) {
             return errorResponse(
                 error.status || HttpStatus.INTERNAL_SERVER_ERROR,
@@ -133,31 +49,123 @@ export class FleetsService {
         }
     }
 
-    async remove(id: string) {
+    async findAll(user: RlsUserContext, companyId: string, search: string = '', page: number = 1, limit: number = 10) {
+        try {
+            return await this.prisma.withRLS(user, async (tx) => {
+                const where: any = {
+                    isDeleted: false,
+                    name: { contains: search, mode: 'insensitive' },
+                    companyId,
+                };
+
+                const fleets = await tx.fleet.findMany({
+                    where,
+                    take: limit,
+                    skip: (page - 1) * limit,
+                    orderBy: { createdAt: 'desc' },
+                });
+
+                const total = await tx.fleet.count({ where });
+
+                return response(HttpStatus.OK, fleetFoundSuccessfully, { fleets, total, page, limit });
+            });
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
+
+    async findOne(user: RlsUserContext, id: string, companyId?: string) {
         try {
             if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
 
-            const existing = await this.prisma.fleet.findUnique({ where: { id } });
-            if (!existing || existing.isDeleted) {
-                throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
-            }
+            return await this.prisma.withRLS(user, async (tx) => {
+                const where: any = { id, companyId };
 
-            // Check for related vessels or defects
-            const [vesselCount, defectCount] = await Promise.all([
-                this.prisma.vessel.count({ where: { fleetId: id, isDeleted: false } }),
-                this.prisma.defect.count({ where: { fleetId: id, isDeleted: false } }),
-            ]);
+                const fleet = await tx.fleet.findFirst({ where });
 
-            if (vesselCount > 0 || defectCount > 0) {
-                throw new HttpException(fleetHasRelations, HttpStatus.BAD_REQUEST);
-            }
+                if (!fleet || fleet.isDeleted) {
+                    throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+                }
 
-            await this.prisma.fleet.update({
-                where: { id },
-                data: { isDeleted: true },
+                return response(HttpStatus.OK, fleetFoundSuccessfully, fleet);
             });
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
 
-            return response(HttpStatus.OK, fleetDeletedSuccessfully, null);
+    async update(user: RlsUserContext, id: string, updateFleetDto: UpdateFleetDto) {
+        try {
+            if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+
+            return await this.prisma.withRLS(user, async (tx) => {
+                const existing = await tx.fleet.findUnique({ where: { id } });
+                if (!existing || existing.isDeleted) {
+                    throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+                }
+
+                if (updateFleetDto.name) {
+                    const duplicate = await tx.fleet.findFirst({
+                        where: {
+                            name: { equals: updateFleetDto.name, mode: 'insensitive' },
+                            companyId: existing.companyId,
+                            id: { not: id },
+                            isDeleted: false,
+                        },
+                    });
+                    if (duplicate) {
+                        throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
+                    }
+                }
+
+                const fleet = await tx.fleet.update({
+                    where: { id },
+                    data: updateFleetDto,
+                });
+
+                return response(HttpStatus.OK, fleetUpdatedSuccessfully, fleet);
+            });
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
+
+    async remove(user: RlsUserContext, id: string) {
+        try {
+            if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+
+            return await this.prisma.withRLS(user, async (tx) => {
+                const existing = await tx.fleet.findUnique({ where: { id } });
+                if (!existing || existing.isDeleted) {
+                    throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+                }
+
+                // Check for related vessels or defects
+                const [vesselCount, defectCount] = await Promise.all([
+                    tx.vessel.count({ where: { fleetId: id, isDeleted: false } }),
+                    tx.defect.count({ where: { fleetId: id, isDeleted: false } }),
+                ]);
+
+                if (vesselCount > 0 || defectCount > 0) {
+                    throw new HttpException(fleetHasRelations, HttpStatus.BAD_REQUEST);
+                }
+
+                await tx.fleet.update({
+                    where: { id },
+                    data: { isDeleted: true },
+                });
+
+                return response(HttpStatus.OK, fleetDeletedSuccessfully, null);
+            });
         } catch (error) {
             return errorResponse(
                 error.status || HttpStatus.INTERNAL_SERVER_ERROR,
