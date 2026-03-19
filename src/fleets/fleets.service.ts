@@ -1,0 +1,168 @@
+import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
+import { CreateFleetDto } from './dto/create-fleet.dto';
+import { UpdateFleetDto } from './dto/update-fleet.dto';
+import { PrismaService } from '../prisma/prisma.service';
+import { response, errorResponse } from '../utils/common';
+import {
+    fleetAlreadyExists,
+    fleetCreatedSuccessfully,
+    fleetDeletedSuccessfully,
+    fleetFoundSuccessfully,
+    fleetHasRelations,
+    fleetNotFound,
+    fleetUpdatedSuccessfully,
+    internalServerError,
+    pleaseProvideValidId,
+} from '../utils/constant';
+
+@Injectable()
+export class FleetsService {
+    constructor(private readonly prisma: PrismaService) { }
+
+    async create(createFleetDto: CreateFleetDto) {
+        try {
+            const existing = await this.prisma.fleet.findFirst({
+                where: {
+                    name: { equals: createFleetDto.name, mode: 'insensitive' },
+                    companyId: createFleetDto.companyId,
+                    isDeleted: false,
+                },
+            });
+
+            if (existing) {
+                throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
+            }
+
+            const fleet = await this.prisma.fleet.create({
+                data: createFleetDto,
+            });
+
+            return response(HttpStatus.CREATED, fleetCreatedSuccessfully, fleet);
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
+
+    async findAll(companyId: string, search: string = '', page: number = 1, limit: number = 10) {
+        try {
+            const where: any = {
+                isDeleted: false,
+                name: { contains: search, mode: 'insensitive' },
+            };
+
+            where.companyId = companyId;
+
+            const fleets = await this.prisma.fleet.findMany({
+                where,
+                take: limit,
+                skip: (page - 1) * limit,
+                orderBy: { createdAt: 'desc' },
+            });
+
+            const total = await this.prisma.fleet.count({ where });
+
+            return response(HttpStatus.OK, fleetFoundSuccessfully, { fleets, total, page, limit });
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
+
+    async findOne(id: string, companyId?: string) {
+        try {
+            if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+
+            const where: any = { id, companyId };
+
+            const fleet = await this.prisma.fleet.findFirst({
+                where,
+            });
+
+            if (!fleet || fleet.isDeleted) {
+                throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+            }
+
+            return response(HttpStatus.OK, fleetFoundSuccessfully, fleet);
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
+
+    async update(id: string, updateFleetDto: UpdateFleetDto) {
+        try {
+            if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+
+            const existing = await this.prisma.fleet.findUnique({ where: { id } });
+            if (!existing || existing.isDeleted) {
+                throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+            }
+
+            if (updateFleetDto.name) {
+                const duplicate = await this.prisma.fleet.findFirst({
+                    where: {
+                        name: { equals: updateFleetDto.name, mode: 'insensitive' },
+                        companyId: existing.companyId,
+                        id: { not: id },
+                        isDeleted: false,
+                    },
+                });
+                if (duplicate) {
+                    throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
+                }
+            }
+
+            const fleet = await this.prisma.fleet.update({
+                where: { id },
+                data: updateFleetDto,
+            });
+
+            return response(HttpStatus.OK, fleetUpdatedSuccessfully, fleet);
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
+
+    async remove(id: string) {
+        try {
+            if (!id) throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+
+            const existing = await this.prisma.fleet.findUnique({ where: { id } });
+            if (!existing || existing.isDeleted) {
+                throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+            }
+
+            // Check for related vessels or defects
+            const [vesselCount, defectCount] = await Promise.all([
+                this.prisma.vessel.count({ where: { fleetId: id, isDeleted: false } }),
+                this.prisma.defect.count({ where: { fleetId: id, isDeleted: false } }),
+            ]);
+
+            if (vesselCount > 0 || defectCount > 0) {
+                throw new HttpException(fleetHasRelations, HttpStatus.BAD_REQUEST);
+            }
+
+            await this.prisma.fleet.update({
+                where: { id },
+                data: { isDeleted: true },
+            });
+
+            return response(HttpStatus.OK, fleetDeletedSuccessfully, null);
+        } catch (error) {
+            return errorResponse(
+                error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+                error.message || internalServerError,
+            );
+        }
+    }
+}
