@@ -5,24 +5,24 @@ export class CreateAuthSuperAdminDto {
     @ApiProperty({ example: 'superadmin@example.com', description: 'Super admin email address' })
     @IsEmail()
     @IsNotEmpty()
-    email:string
+    email: string
 
     @ApiProperty({ example: 'password123', description: 'Super admin password', minLength: 6 })
     @IsString()
     @IsNotEmpty()
-    password:string
+    password: string
 }
 
 export class CreateAuthUserDto {
     @ApiProperty({ example: 'user@example.com', description: 'User email address' })
     @IsEmail()
     @IsNotEmpty()
-    email:string
+    email: string
 
     @ApiProperty({ example: 'password123', description: 'User password', minLength: 6 })
     @IsString()
     @IsNotEmpty()
-    password:string
+    password: string
 }
 
 export class ForgotPasswordDto {
@@ -56,7 +56,7 @@ export class UpdatePasswordDto {
     @IsString()
     @IsNotEmpty()
     password: string;
-    
+
     @ApiProperty({ example: 'confirmNewPassword', description: 'Confrim New password', minLength: 6 })
     @IsString()
     @IsNotEmpty()
@@ -64,6 +64,18 @@ export class UpdatePasswordDto {
     @ApiProperty({ example: 'token', description: 'JWT token' })
     @IsString()
     @IsNotEmpty()
-    token:string
+    token: string
 
+}
+
+export class ChangePasswordDto {
+    @ApiProperty({ example: 'currentPassword123', description: 'Current password', minLength: 6 })
+    @IsString()
+    @IsNotEmpty()
+    currentPassword: string;
+
+    @ApiProperty({ example: 'newPassword123', description: 'New password', minLength: 6 })
+    @IsString()
+    @IsNotEmpty()
+    newPassword: string;
 }

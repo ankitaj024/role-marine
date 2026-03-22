@@ -24,6 +24,7 @@ export const userNotFoundWithIdAssign = 'User not found with user id provided in
 //auth
 export const loginSuccessful = "Login successful";
 export const invalidCredentials = "Invalid email or password";
+export const invalidCurrentPassword = "Invalid current password";
 export const userNotFoundForLogin = "User not found";
 export const passwordUpdateSuccess = "Password updated successfully";
 export const otpExpired = 'OTP has expired. Please request a new one.'
@@ -106,6 +107,7 @@ export const fleetFoundSuccessfully = "Fleet found successfully";
 export const fleetHasRelations = "Fleet cannot be deleted as it is associated with existing vessels";
 //auth-errors
 export const companyIdRequired = "Company ID is required to access";
+export const companyInactive = "Company is inactive, please contact admin";
 export const userNotAuthenticated = "User not authenticated";
 export const updateOwnAttachmentOnly = "You can only update your own attachments";
 export const deleteOwnAttachmentOnly = "You can only delete your own attachments";
