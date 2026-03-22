@@ -11,12 +11,15 @@ import {
   ForgotPasswordDto,
   ResetPasswordDto,
   UpdatePasswordDto,
+  ChangePasswordDto,
 } from './dto/create-auth.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import * as argon2 from 'argon2';
 import {
   loginSuccessful,
   invalidCredentials,
+  invalidCurrentPassword,
+  companyInactive,
   internalServerError,
   pleaseProvideRequireFields,
   inActiveAccount,
@@ -134,6 +137,10 @@ export class AuthService {
         throw new HttpException(inActiveAccount, HttpStatus.FORBIDDEN);
       }
 
+      if (user.company?.status === 'INACTIVE') {
+        throw new HttpException(companyInactive, HttpStatus.FORBIDDEN);
+      }
+
       const isPasswordValid = await argon2.verify(
         user.password,
         createAuthDto.password,
@@ -184,7 +191,8 @@ export class AuthService {
             vesselName: true,
             imoNumber: true,
             reportStatDate: true,
-            fleet: true
+            fleet: true,
+            status: true
           }
         });
 
@@ -194,6 +202,7 @@ export class AuthService {
           imoNumber: v.imoNumber,
           reportStatDate: v.reportStatDate,
           fleet: v.fleet,
+          status: v.status
         }));
       }
 
@@ -358,6 +367,39 @@ export class AuthService {
         name: user.name,
         email: user.email,
       });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async changePassword(userId: string, changePasswordDto: ChangePasswordDto) {
+    try {
+      const { currentPassword, newPassword } = changePasswordDto;
+
+      const user = await this.prisma.user.findUnique({
+        where: { id: userId },
+      });
+
+      if (!user) {
+        throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
+      }
+
+      const isPasswordValid = await argon2.verify(user.password, currentPassword);
+      if (!isPasswordValid) {
+        throw new HttpException(invalidCurrentPassword, HttpStatus.BAD_REQUEST);
+      }
+
+      const hashedPassword = await argon2.hash(newPassword);
+
+      await this.prisma.user.update({
+        where: { id: userId },
+        data: { password: hashedPassword },
+      });
+
+      return response(HttpStatus.OK, passwordUpdateSuccess, {});
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
