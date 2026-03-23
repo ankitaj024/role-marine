@@ -24,6 +24,8 @@ import {
   pleaseProvideRequireFields,
   inActiveAccount,
   userNotFound,
+  userNotFoundForLogin,
+  vesselInactive,
   otpSent,
   passwordResetSuccess,
   passwordResetPasswordNotMatch,
@@ -129,8 +131,12 @@ export class AuthService {
         include: { role: true, company: true },
       });
 
-      if (!user || user.isDeleted === true) {
+      if (!user) {
         throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
+      }
+
+      if (user.isDeleted === true) {
+        throw new HttpException(userNotFoundForLogin, HttpStatus.NOT_FOUND);
       }
 
       if (user.status === 'INACTIVE') {
@@ -139,6 +145,21 @@ export class AuthService {
 
       if (user.company?.status === 'INACTIVE') {
         throw new HttpException(companyInactive, HttpStatus.FORBIDDEN);
+      }
+
+      // Vessel staff: block login if all assigned vessels are inactive
+      if (user.role?.name === 'vessel staff' && user.vesselIds && user.vesselIds.length > 0) {
+        const activeVesselCount = await this.prisma.vessel.count({
+          where: {
+            id: { in: user.vesselIds },
+            status: 'ACTIVE',
+            isDeleted: false,
+          },
+        });
+
+        if (activeVesselCount === 0) {
+          throw new HttpException(vesselInactive, HttpStatus.FORBIDDEN);
+        }
       }
 
       const isPasswordValid = await argon2.verify(

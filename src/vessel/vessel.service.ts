@@ -53,6 +53,24 @@ export class VesselService {
         }
       }
 
+      if (createVesselDto.masterId) {
+        const master = await this.prisma.user.findUnique({
+          where: { id: createVesselDto.masterId },
+        });
+        if (!master) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      if (createVesselDto.chiefEngineerId) {
+        const chiefEngineer = await this.prisma.user.findUnique({
+          where: { id: createVesselDto.chiefEngineerId },
+        });
+        if (!chiefEngineer) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
       if (createVesselDto.fleetId) {
         const fleet = await this.prisma.fleet.findUnique({
           where: { id: createVesselDto.fleetId },
@@ -637,6 +655,25 @@ export class VesselService {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
         }
       }
+
+      if (updateVesselDto.masterId) {
+        const master = await this.prisma.user.findUnique({
+          where: { id: updateVesselDto.masterId },
+        });
+        if (!master) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      if (updateVesselDto.chiefEngineerId) {
+        const chiefEngineer = await this.prisma.user.findUnique({
+          where: { id: updateVesselDto.chiefEngineerId },
+        });
+        if (!chiefEngineer) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
       if (updateVesselDto.fleetId) {
         const fleet = await this.prisma.fleet.findUnique({
           where: { id: updateVesselDto.fleetId },

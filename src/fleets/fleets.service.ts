@@ -33,6 +33,15 @@ export class FleetsService {
                 throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
             }
 
+            if (createFleetDto.fleetManagerId) {
+                const manager = await this.prisma.user.findUnique({
+                    where: { id: createFleetDto.fleetManagerId },
+                });
+                if (!manager) {
+                    throw new HttpException('Fleet manager user not found', HttpStatus.NOT_FOUND);
+                }
+            }
+
             const fleet = await this.prisma.fleet.create({
                 data: createFleetDto,
             });
@@ -116,6 +125,15 @@ export class FleetsService {
                 });
                 if (duplicate) {
                     throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
+                }
+            }
+
+            if (updateFleetDto.fleetManagerId) {
+                const manager = await this.prisma.user.findUnique({
+                    where: { id: updateFleetDto.fleetManagerId },
+                });
+                if (!manager) {
+                    throw new HttpException('Fleet manager user not found', HttpStatus.NOT_FOUND);
                 }
             }
 
