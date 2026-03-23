@@ -109,16 +109,33 @@ export class DefectService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      // Check vessel exists and get vessel name
+      // Check vessel exists and get vessel name + assigned personnel
       const vessel = await this.prisma.vessel.findFirst({
         where: {
           id: createDefectDto.vesselId,
           companyId: createDefectDto.companyId,
         },
-        select: { id: true, vesselName: true },
+        select: {
+          id: true,
+          vesselName: true,
+          assignedTo: { select: { name: true } },
+          master: { select: { name: true } },
+          chiefEngineer: { select: { name: true } },
+        },
       });
       if (!vessel) {
         throw new HttpException(vesselNotFoundWithId, HttpStatus.NOT_FOUND);
+      }
+
+      // Auto-populate name fields from vessel FK relations if not explicitly provided
+      if (!createDefectDto.superintendentName && vessel.assignedTo?.name) {
+        createDefectDto.superintendentName = vessel.assignedTo.name;
+      }
+      if (!createDefectDto.masterName && vessel.master?.name) {
+        createDefectDto.masterName = vessel.master.name;
+      }
+      if (!createDefectDto.chiefEngineerName && vessel.chiefEngineer?.name) {
+        createDefectDto.chiefEngineerName = vessel.chiefEngineer.name;
       }
 
       // Check createdBy user exists

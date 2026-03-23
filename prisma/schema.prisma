@@ -259,23 +259,28 @@ model user {
   status      UserStatus @default(ACTIVE)
   isDeleted   Boolean?   @default(false)
   fleetName   String?
+  fleetId     String?
   createdAt   DateTime   @default(now())
   updatedAt   DateTime   @updatedAt
   phoneNumber String?
 
   role    role    @relation(fields: [roleId], references: [id])
   company company @relation(fields: [companyId], references: [id])
+  fleet   fleet?  @relation("UserFleet", fields: [fleetId], references: [id])
 
   createdDefects  defect[] @relation("CreatedByUser")
   assignedDefects defect[] @relation("AssignedToUser")
 
-  comments      defectComment[]
-  attachments   defectAttachment[]
-  history       defectStatusHistory[]
-  vessels       vessel[]
-  notifications notification[]
-  vesselIds     String[]
-  apiLogs       apiLog[]
+  comments             defectComment[]
+  attachments          defectAttachment[]
+  history              defectStatusHistory[]
+  vessels              vessel[]              @relation("VesselSuperintendent")
+  masterVessels        vessel[]              @relation("VesselMaster")
+  chiefEngineerVessels vessel[]              @relation("VesselChiefEngineer")
+  managedFleets        fleet[]              @relation("FleetManager")
+  notifications        notification[]
+  vesselIds            String[]
+  apiLogs              apiLog[]
 }
 
 // Role
@@ -316,7 +321,11 @@ model vessel {
   isDeleted                   Boolean?           @default(false)
   isAssigned                  Boolean?           @default(false)
   assignedToId                String?
-  assignedTo                  user?              @relation(fields: [assignedToId], references: [id])
+  masterId                    String?
+  chiefEngineerId             String?
+  assignedTo                  user?              @relation("VesselSuperintendent", fields: [assignedToId], references: [id])
+  master                      user?              @relation("VesselMaster", fields: [masterId], references: [id])
+  chiefEngineer               user?              @relation("VesselChiefEngineer", fields: [chiefEngineerId], references: [id])
   status                      VesselStatus       @default(ACTIVE)
   createdAt                   DateTime           @default(now())
   updatedAt                   DateTime           @updatedAt
@@ -546,17 +555,20 @@ model tag {
 // -------------------------------------------------
 
 model fleet {
-  id        String      @id @default(uuid())
-  name      String
-  companyId String
-  status    FleetStatus @default(ACTIVE)
-  isDeleted Boolean?    @default(false)
-  createdAt DateTime    @default(now())
-  updatedAt DateTime    @updatedAt
+  id             String      @id @default(uuid())
+  name           String
+  companyId      String
+  fleetManagerId String?
+  status         FleetStatus @default(ACTIVE)
+  isDeleted      Boolean?    @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
 
-  company company  @relation(fields: [companyId], references: [id])
-  vessels vessel[]
-  defects defect[]
+  company      company  @relation(fields: [companyId], references: [id])
+  fleetManager user?    @relation("FleetManager", fields: [fleetManagerId], references: [id])
+  vessels      vessel[]
+  defects      defect[]
+  members      user[]   @relation("UserFleet")
 }
 
 // -------------------------------------------------

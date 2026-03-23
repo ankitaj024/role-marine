@@ -13,6 +13,11 @@ export class CreateFleetDto {
     @IsNotEmpty()
     companyId: string;
 
+    @ApiProperty({ example: 'uuid-user-id', description: 'Fleet Manager user ID', required: false })
+    @IsUUID()
+    @IsOptional()
+    fleetManagerId?: string;
+
     @ApiProperty({ example: 'ACTIVE', description: 'Status of the fleet', enum: FleetStatus, required: false })
     @IsEnum(FleetStatus)
     @IsOptional()

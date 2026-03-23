@@ -53,6 +53,24 @@ export class VesselService {
         }
       }
 
+      if (createVesselDto.masterId) {
+        const master = await this.prisma.user.findUnique({
+          where: { id: createVesselDto.masterId },
+        });
+        if (!master) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      if (createVesselDto.chiefEngineerId) {
+        const chiefEngineer = await this.prisma.user.findUnique({
+          where: { id: createVesselDto.chiefEngineerId },
+        });
+        if (!chiefEngineer) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
       if (createVesselDto.fleetId) {
         const fleet = await this.prisma.fleet.findUnique({
           where: { id: createVesselDto.fleetId },
@@ -123,6 +141,17 @@ export class VesselService {
           // Map row → DTO (without companyId)
           const dto = this.mapRowToDto(row);
           dto.companyId = companyId;
+
+          // Resolve fleet name → fleetId
+          const fleetName = row['Fleet'];
+          if (fleetName) {
+            const fleet = await this.prisma.fleet.findFirst({
+              where: { name: { equals: String(fleetName), mode: 'insensitive' }, companyId },
+            });
+            if (fleet) {
+              dto.fleetId = fleet.id;
+            }
+          }
           // Validate DTO
           const errors = await validate(dto);
           if (errors.length > 0) {
@@ -194,31 +223,43 @@ export class VesselService {
     return jsonData;
   }
 
-  // Mapping for Realistic CSV Headers -> DTO Properties
+  // Mapping for CSV Headers -> DTO Properties (aligned to Template for Vessel Data Entry)
   private readonly CSV_HEADER_MAPPING = {
     'Vessel Name': 'vesselName',
-    'Vessel Code': 'vesselCode',
+    'Vessel Code (4-5 letters)': 'vesselCode',
     'IMO Number': 'imoNumber',
     'Vessel Type': 'vesselType',
     'Vessel Category': 'vesselCatagory',
-    'Vessel Subcategory': 'vesselSubCatagory',
     'Flag': 'vesselFlag',
     'Local Mobile Number': 'localMobileNumber',
     'Satellite Phone Number': 'satellitePhoneNumber',
-    'Report Stat Date': 'reportStatDate',
+    'Report Start Date': 'reportStatDate',
     'Year of Build': 'yearOfBuild',
     'Classification Society': 'vesselClassificationSociety',
-    'Gross Register Tonnage': 'grossRegisterTonnage',
-    'Net Register Tonnage': 'netRegisterTonnage',
-    'Deadweight': 'deadWeight',
-    'Length Overall': 'lengthOverall',
-    'Length BP': 'lengthBetweenPerpendiculars',
-    'Depth Moulded': 'depthMoulded',
-    'Breadth Moulded': 'breadthMoulded',
-    'Summer Draft': 'summerDraft',
+    'Gross Register Tonnage (Tons)': 'grossRegisterTonnage',
+    'Net Register Tonnage (Tons)': 'netRegisterTonnage',
+    'Deadweight (Tons)': 'deadWeight',
+    'Length Overall (meters)': 'lengthOverall',
+    'Length BP (meters)': 'lengthBetweenPerpendiculars',
+    'Depth Moulded (meters)': 'depthMoulded',
+    'Breadth Moulded (meters)': 'breadthMoulded',
+    'Summer Draft (meters)': 'summerDraft',
     'Status': 'status',
-    'Is Assigned': 'isAssigned'
   };
+
+  private normalizeSubCategory(value: string): string {
+    const map: Record<string, string> = {
+      'Non DP': 'NON_DP',
+      'DP-1': 'DP_1',
+      'DP-2': 'DP_2',
+      'DP-3': 'DP_3',
+      'Self Propelled': 'SLEF_PROPELLED',
+      'Non Self Propelled': 'NON_SELF_PROPELLED',
+      'Self Propelled with DP': 'SLEF_PROPELLED',
+      'Other': 'OTHER',
+    };
+    return map[value] ?? value.toUpperCase().replace(/-/g, '_').replace(/\s+/g, '_');
+  }
 
   mapRowToDto(row: any): CreateVesselDto {
     const dtoObj: any = {};
@@ -248,6 +289,15 @@ export class VesselService {
     if (dtoObj.depthMoulded) dtoObj.depthMoulded = Number(dtoObj.depthMoulded);
     if (dtoObj.breadthMoulded) dtoObj.breadthMoulded = Number(dtoObj.breadthMoulded);
     if (dtoObj.summerDraft) dtoObj.summerDraft = Number(dtoObj.summerDraft);
+
+    // Handle sub-category from the two template columns (OSV DP Category / JUB Sub-type)
+    // These take priority over the legacy 'Vessel Subcategory' column
+    const osvDpCategory = row['OSV DP Category'];
+    const jubSubType = row['JUB Sub-type'];
+    const subCatRaw = osvDpCategory || jubSubType;
+    if (subCatRaw) {
+      dtoObj.vesselSubCatagory = this.normalizeSubCategory(subCatRaw);
+    }
 
     // Convert isAssigned to boolean if it's a string
     if (dtoObj.isAssigned !== undefined) {
@@ -605,6 +655,25 @@ export class VesselService {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
         }
       }
+
+      if (updateVesselDto.masterId) {
+        const master = await this.prisma.user.findUnique({
+          where: { id: updateVesselDto.masterId },
+        });
+        if (!master) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
+      if (updateVesselDto.chiefEngineerId) {
+        const chiefEngineer = await this.prisma.user.findUnique({
+          where: { id: updateVesselDto.chiefEngineerId },
+        });
+        if (!chiefEngineer) {
+          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+        }
+      }
+
       if (updateVesselDto.fleetId) {
         const fleet = await this.prisma.fleet.findUnique({
           where: { id: updateVesselDto.fleetId },

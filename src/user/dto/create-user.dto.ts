@@ -41,6 +41,11 @@ export class CreateUserDto {
     @IsOptional()
     fleetName: string
 
+    @ApiProperty({ example: 'uuid-fleet-id', description: 'Fleet ID (FK) for fleet manager association', required: false })
+    @IsString()
+    @IsOptional()
+    fleetId?: string
+
     @ApiProperty({ example: ['uuid-vessel-1', 'uuid-vessel-2'], description: 'Array of Vessel IDs to assign', required: false })
     @IsOptional()
     @IsArray()

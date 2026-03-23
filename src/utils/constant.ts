@@ -108,6 +108,7 @@ export const fleetHasRelations = "Fleet cannot be deleted as it is associated wi
 //auth-errors
 export const companyIdRequired = "Company ID is required to access";
 export const companyInactive = "Company is inactive, please contact admin";
+export const vesselInactive = "Your assigned vessel is no longer active. Please contact your administrator.";
 export const userNotAuthenticated = "User not authenticated";
 export const updateOwnAttachmentOnly = "You can only update your own attachments";
 export const deleteOwnAttachmentOnly = "You can only delete your own attachments";
