@@ -172,12 +172,13 @@ export class VesselService {
             continue;
           }
 
-          // Extract fields
-          const { status, isAssigned, ...dataPayload } = dto;
+          // Safe Serialization to plain object to avoid Class instance Spread issues with Prisma
+          const plainDto = JSON.parse(JSON.stringify(dto));
+          const { status, isAssigned, ...dataPayload } = plainDto;
 
           // Enum
           let vesselStatus: VesselStatus = VesselStatus.ACTIVE;
-          if (status && status.toUpperCase() === 'INACTIVE') {
+          if (status && String(status).toUpperCase() === 'INACTIVE') {
             vesselStatus = VesselStatus.INACTIVE;
           }
 
@@ -185,7 +186,7 @@ export class VesselService {
           const isAssignedBool = typeof dto.isAssigned === 'string'
             ? (dto.isAssigned as string).toLowerCase() === 'true'
             : Boolean(dto.isAssigned);
-
+            
           // Create vessel (companyId comes from query)
           const vessel = await this.prisma.vessel.create({
             data: {
@@ -297,6 +298,18 @@ export class VesselService {
     const subCatRaw = osvDpCategory || jubSubType;
     if (subCatRaw) {
       dtoObj.vesselSubCatagory = this.normalizeSubCategory(subCatRaw);
+    }
+
+    // Fix Date validation failure for Excel-serialized dates (numbers)
+    if (dtoObj.reportStatDate && typeof dtoObj.reportStatDate === 'number') {
+      try {
+        const date = new Date((dtoObj.reportStatDate - 25569) * 86400 * 1000);
+        dtoObj.reportStatDate = date.toISOString();
+      } catch (e) {
+        dtoObj.reportStatDate = String(dtoObj.reportStatDate);
+      }
+    } else if (dtoObj.reportStatDate) {
+      dtoObj.reportStatDate = String(dtoObj.reportStatDate);
     }
 
     // Convert isAssigned to boolean if it's a string
