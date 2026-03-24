@@ -150,6 +150,8 @@ export class VesselService {
             });
             if (fleet) {
               dto.fleetId = fleet.id;
+            } else {
+              throw new Error(`Fleet '${fleetName}' not found`);
             }
           }
           // Validate DTO
@@ -186,7 +188,7 @@ export class VesselService {
           const isAssignedBool = typeof dto.isAssigned === 'string'
             ? (dto.isAssigned as string).toLowerCase() === 'true'
             : Boolean(dto.isAssigned);
-            
+
           // Create vessel (companyId comes from query)
           const vessel = await this.prisma.vessel.create({
             data: {
@@ -250,24 +252,27 @@ export class VesselService {
 
   private normalizeSubCategory(value: string): string {
     const map: Record<string, string> = {
-      'Non DP': 'NON_DP',
+      'NON DP': 'NON_DP',
       'DP-1': 'DP_1',
       'DP-2': 'DP_2',
       'DP-3': 'DP_3',
-      'Self Propelled': 'SLEF_PROPELLED',
-      'Non Self Propelled': 'NON_SELF_PROPELLED',
-      'Self Propelled with DP': 'SLEF_PROPELLED',
-      'Other': 'OTHER',
+      'SELF PROPELLED': 'SLEF_PROPELLED',
+      'NON SELF PROPELLED': 'NON_SELF_PROPELLED',
+      'SELF PROPELLED WITH DP': 'SLEF_PROPELLED',
+      'OTHER': 'OTHER',
     };
-    return map[value] ?? value.toUpperCase().replace(/-/g, '_').replace(/\s+/g, '_');
+    const key = value.toUpperCase().trim();
+    return map[key] ?? key.replace(/-/g, '_').replace(/\s+/g, '_');
   }
 
   mapRowToDto(row: any): CreateVesselDto {
     const dtoObj: any = {};
 
-    // Iterate over the mapping to extract values from the row using 'realistic' keys
+    // Iterate over the mapping to extract values from the row using space-tolerant matching
     for (const [csvHeader, dtoKey] of Object.entries(this.CSV_HEADER_MAPPING)) {
-      let value = row[csvHeader];
+      // Find key in row that matches csvHeader regardless of leading/trailing spaces
+      const rowKey = Object.keys(row).find(k => k.trim().toLowerCase() === csvHeader.trim().toLowerCase());
+      let value = rowKey ? row[rowKey] : undefined;
 
       // If not found, fall back to the DTO key (legacy support)
       if (value === undefined) {
@@ -275,7 +280,8 @@ export class VesselService {
       }
 
       if (value !== undefined) {
-        dtoObj[dtoKey] = value;
+        // Trim string values to safeguard against spreadsheet space typos
+        dtoObj[dtoKey] = typeof value === 'string' ? value.trim() : value;
       }
     }
 
