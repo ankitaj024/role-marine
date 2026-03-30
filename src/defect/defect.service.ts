@@ -475,66 +475,87 @@ export class DefectService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role, workflowStatus, fromDate, toDate);
+      const where = this.buildWhereClause(
+        companyId,
+        vesselId,
+        search,
+        status,
+        severity,
+        role,
+        workflowStatus,
+        fromDate,
+        toDate,
+      );
 
-      const defects = await this.prisma.defect.findMany({
-        skip: (page - 1) * limit,
-        take: limit,
-        where,
-        include: {
-          company: {
-            select: {
-              id: true,
-              name: true,
+      const [defects, total] = await Promise.all([
+        this.prisma.defect.findMany({
+          skip: (page - 1) * limit,
+          take: limit,
+          where,
+          include: {
+            company: {
+              select: {
+                id: true,
+                name: true,
+              },
+            },
+            vessel: {
+              select: {
+                id: true,
+                vesselName: true,
+                imoNumber: true,
+              },
+            },
+            createdBy: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+            assignedTo: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+            attachments: {
+              select: {
+                id: true,
+                fileUrl: true,
+                uploadedAt: true,
+              },
+            },
+            comments: {
+              select: {
+                id: true,
+                comment: true,
+              },
+            },
+            fleet: {
+              select: {
+                id: true,
+                name: true,
+              },
             },
           },
-          vessel: {
-            select: {
-              id: true,
-              vesselName: true,
-              imoNumber: true,
-            },
+          orderBy: {
+            createdAt: 'desc',
           },
-          createdBy: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-          assignedTo: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-          attachments: {
-            select: {
-              id: true,
-              fileUrl: true,
-              uploadedAt: true,
-            },
-          },
-          comments: {
-            select: {
-              id: true,
-              comment: true,
-            },
-          },
-          fleet: {
-            select: {
-              id: true,
-              name: true,
-            },
-          },
-        },
-        orderBy: {
-          createdAt: 'desc',
+        }),
+        this.prisma.defect.count({ where }),
+      ]);
+
+      return response(HttpStatus.OK, defectfoundSuccessfully, {
+        defects,
+        meta: {
+          total,
+          page,
+          limit,
+          totalPages: Math.ceil(total / limit),
         },
       });
-
-      return response(HttpStatus.OK, defectfoundSuccessfully, defects);
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
