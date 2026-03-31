@@ -260,6 +260,7 @@ export class VesselService {
       'NON SELF PROPELLED': 'NON_SELF_PROPELLED',
       'SELF PROPELLED WITH DP': 'SLEF_PROPELLED',
       'OTHER': 'OTHER',
+      'ACCOMMODATION': 'OTHER',
     };
     const key = value.toUpperCase().trim();
     return map[key] ?? key.replace(/-/g, '_').replace(/\s+/g, '_');
@@ -301,7 +302,8 @@ export class VesselService {
     // These take priority over the legacy 'Vessel Subcategory' column
     const osvDpCategory = row['OSV DP Category'];
     const jubSubType = row['JUB Sub-type'];
-    const subCatRaw = osvDpCategory || jubSubType;
+    const jubType = row['JUB Type'];
+    const subCatRaw = osvDpCategory || jubSubType || jubType;
     if (subCatRaw) {
       dtoObj.vesselSubCatagory = this.normalizeSubCategory(subCatRaw);
     }
