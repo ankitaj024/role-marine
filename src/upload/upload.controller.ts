@@ -24,6 +24,7 @@ import { UploadService } from './upload.service';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { extractCompanyId } from '../utils/common';
 
 export enum UploadModuleType {
   USER = 'USER',
@@ -43,6 +44,7 @@ export class UploadController {
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @UseInterceptors(FileInterceptor('file'))
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiOperation({
     summary: 'Upload a file',
     description:
@@ -113,7 +115,7 @@ export class UploadController {
     @Query('type') type: UploadModuleType,
     @Query('id') id?: string,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }

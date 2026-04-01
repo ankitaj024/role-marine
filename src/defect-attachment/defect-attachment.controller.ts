@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { companyIdRequired, userNotAuthenticated } from '../utils/constant';
+import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Defect Attachments')
 @ApiBearerAuth('JWT-auth')
@@ -19,6 +20,7 @@ export class DefectAttachmentController {
 
   @Post()
   @ApiOperation({ summary: 'Create a new defect attachment' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiBody({ type: CreateDefectAttachmentDto })
   @ApiResponse({ status: 201, description: 'Defect attachment created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
@@ -28,13 +30,14 @@ export class DefectAttachmentController {
     if (createDefectAttachmentDto.uploadedBy) {
       uploadedById = createDefectAttachmentDto.uploadedBy;
     }
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     return this.defectAttachmentService.create(createDefectAttachmentDto, uploadedById, companyId);
   }
 
 
   @Get('defect/:defectId')
   @ApiOperation({ summary: 'Get all attachments for a defect' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'defectId', type: String, description: 'Defect ID' })
 
   @ApiResponse({ status: 200, description: 'List of attachments retrieved successfully' })
@@ -44,7 +47,7 @@ export class DefectAttachmentController {
     @Request() req: any
   ) {
     // Use companyId from authenticated user if not provided
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -55,6 +58,7 @@ export class DefectAttachmentController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get defect attachment by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
   @ApiResponse({ status: 200, description: 'Attachment found successfully' })
   @ApiResponse({ status: 404, description: 'Attachment not found' })
@@ -62,7 +66,7 @@ export class DefectAttachmentController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -71,6 +75,7 @@ export class DefectAttachmentController {
 
   @Patch(':id',)
   @ApiOperation({ summary: 'Update defect attachment by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
   @ApiBody({ type: UpdateDefectAttachmentDto })
   @ApiResponse({ status: 200, description: 'Attachment updated successfully' })
@@ -81,7 +86,7 @@ export class DefectAttachmentController {
     @Body() updateDefectAttachmentDto: UpdateDefectAttachmentDto,
     @Request() req: any
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     const userId = req.user?.id;
     if (!userId) {
       throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);

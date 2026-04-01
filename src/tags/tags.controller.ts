@@ -7,6 +7,7 @@ import { companyIdRequired } from '../utils/constant';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from 'src/auth/decorator/roles.decorator';
+import { extractCompanyId } from '../utils/common';
 // import { Roles } from '../auth/decorator/roles.decorator'; // Not restricting roles for now, or maybe only logged in users.
 
 @ApiTags('Tags')
@@ -27,6 +28,7 @@ export class TagsController {
 
     @Get()
     @ApiOperation({ summary: 'Get all tags' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     @ApiQuery({ name: 'page', type: Number, required: false, description: 'Page number' })
     @ApiQuery({ name: 'limit', type: Number, required: false, description: 'Items per page' })
     @ApiQuery({ name: 'search', type: String, required: false, description: 'Search term' })
@@ -38,7 +40,7 @@ export class TagsController {
         @Query('search') search: string = '',
         @Request() req: any,
     ) {
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
@@ -47,11 +49,12 @@ export class TagsController {
 
     @Get(':id')
     @ApiOperation({ summary: 'Get tag by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     @ApiParam({ name: 'id', type: String, description: 'Tag ID' })
     @ApiResponse({ status: 200, description: 'Tag found successfully' })
     @ApiResponse({ status: 404, description: 'Tag not found' })
     findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }

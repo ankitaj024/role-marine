@@ -38,6 +38,7 @@ import { Roles } from '../auth/decorator/roles.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
 import { companyIdRequired } from '../utils/constant';
+import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
@@ -71,11 +72,12 @@ export class VesselController {
     },
   })
   @ApiOperation({ summary: 'Upload Excel to bulk create vessels' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   async uploadCsv(
     @UploadedFile() file: any,
     @Request() req: any,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       return errorResponse(400, companyIdRequired);
     }
@@ -97,11 +99,12 @@ export class VesselController {
   @Get('export')
   @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
   @ApiOperation({ summary: 'Export all vessels to Excel (.xlsx)' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiResponse({ status: 200, description: 'Excel file downloaded successfully' })
   @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
   @Header('Content-Disposition', 'attachment; filename="vessels.xlsx"')
   async exportToExcel(@Request() req: any) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -110,6 +113,7 @@ export class VesselController {
   }
 
   @Get()
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiOperation({
     summary: 'Get all vessels for a company (pagination & search)',
   })
@@ -151,7 +155,7 @@ export class VesselController {
     @Query('search') search = '',
     @Query('fleetId') fleetId?: string,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -159,6 +163,7 @@ export class VesselController {
   }
 
   @Get('assigned-to/:userId')
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiOperation({
     summary: 'Get all vessels assigned to a specific user',
   })
@@ -200,7 +205,7 @@ export class VesselController {
     @Request() req: any,
     @Query('search') search = '',
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -210,13 +215,14 @@ export class VesselController {
 
   @Get(':id/stats')
   @ApiOperation({ summary: 'Get vessel stats for dashboard cards' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
   @ApiResponse({ status: 200, description: 'Vessel stats retrieved successfully' })
   getStats(
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -225,6 +231,7 @@ export class VesselController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
   @ApiResponse({ status: 200, description: 'Vessel found successfully' })
   @ApiResponse({ status: 404, description: 'Vessel not found' })
@@ -232,7 +239,7 @@ export class VesselController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -242,6 +249,7 @@ export class VesselController {
   @Patch(':id')
   @Roles('system administrator')
   @ApiOperation({ summary: 'Update vessel by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
   @ApiBody({ type: UpdateVesselDto })
   @ApiResponse({ status: 200, description: 'Vessel updated successfully' })
@@ -251,7 +259,7 @@ export class VesselController {
     @Body() updateVesselDto: UpdateVesselDto,
     @Request() req: any,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     return this.vesselService.update(id, companyId, updateVesselDto);
   }
 

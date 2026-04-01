@@ -4,6 +4,7 @@ import { NotificationService } from './notification.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { ApiTags, ApiOperation, ApiBearerAuth, ApiQuery } from '@nestjs/swagger';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Notifications')
 @ApiBearerAuth('JWT-auth')
@@ -27,6 +28,7 @@ export class NotificationController {
 
     @Get()
     @ApiOperation({ summary: 'Get all notifications for the current user' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     @ApiQuery({ name: 'page', required: false, type: Number })
     @ApiQuery({ name: 'limit', required: false, type: Number })
     @ApiQuery({ name: 'isRead', required: false, type: Boolean })
@@ -39,7 +41,7 @@ export class NotificationController {
         // Assuming req.user.id exists (populated by AuthGuard)
         // I need to find how user is attached.
         const userId = req.user?.id;
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
 
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
@@ -51,9 +53,10 @@ export class NotificationController {
 
     @Patch('read-all')
     @ApiOperation({ summary: 'Mark all notifications as read' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     markAllAsRead(@Req() req) {
         const userId = req.user?.id;
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
@@ -62,9 +65,10 @@ export class NotificationController {
 
     @Patch(':id/read')
     @ApiOperation({ summary: 'Mark a notification as read' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     markAsRead(@Param('id') id: string, @Req() req) {
         const userId = req.user?.id;
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
@@ -73,9 +77,10 @@ export class NotificationController {
 
     @Delete(':id')
     @ApiOperation({ summary: 'Delete a notification' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     remove(@Param('id') id: string, @Req() req) {
         const userId = req.user?.id;
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
