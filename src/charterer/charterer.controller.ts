@@ -31,6 +31,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { companyIdRequired } from '../utils/constant';
+import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Charterers')
 @ApiBearerAuth('JWT-auth')
@@ -49,6 +50,7 @@ export class ChartererController {
   }
 
   @Get()
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiOperation({
     summary: 'Get all charterers for a company (pagination & search)',
   })
@@ -83,7 +85,7 @@ export class ChartererController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -92,6 +94,7 @@ export class ChartererController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get charterer by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
   @ApiResponse({ status: 200, description: 'Charterer found successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
@@ -99,7 +102,7 @@ export class ChartererController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -108,6 +111,7 @@ export class ChartererController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update charterer by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
   @ApiBody({ type: UpdateChartererDto })
   @ApiResponse({ status: 200, description: 'Charterer updated successfully' })
@@ -117,7 +121,7 @@ export class ChartererController {
     @Body() updateChartererDto: UpdateChartererDto,
     @Request() req: any,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     return this.chartererService.update(id, companyId, updateChartererDto);
   }
 

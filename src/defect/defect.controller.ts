@@ -43,6 +43,7 @@ import { errorResponse } from 'src/utils/common';
 import { ImportDefectDto } from './dto/import-defect.dto';
 import { FilterMetadataDto } from './dto/filter-metadata.dto';
 import { companyIdRequired } from '../utils/constant';
+import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Defects')
 @ApiBearerAuth('JWT-auth')
@@ -74,6 +75,7 @@ export class DefectController {
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload Excel to bulk create defects' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiBody({ type: ImportDefectDto })
   @ApiResponse({ status: 201, description: 'Defects created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
@@ -82,7 +84,7 @@ export class DefectController {
     @Body() importDefectDto: ImportDefectDto,
     @Request() req: any,
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       return errorResponse(400, companyIdRequired);
     }
@@ -101,13 +103,14 @@ export class DefectController {
 
   @Get('filters')
   @ApiOperation({ summary: 'Get metadata for defect filters' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiResponse({
     status: 200,
     description: 'Filter metadata retrieved successfully',
     type: FilterMetadataDto,
   })
   async getFilters(@Request() req: any) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -116,6 +119,7 @@ export class DefectController {
   }
 
   @Get()
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiOperation({
     summary: 'Get all defects for a company (pagination & search)',
   })
@@ -194,7 +198,7 @@ export class DefectController {
     @Query('toDate') toDate?: string,
   ) {
     const role = req.user.role;
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -216,6 +220,7 @@ export class DefectController {
   @Get('export')
   @Roles('superintendent', 'fleet manager', 'senior management', 'system administrator', 'hsseq')
   @ApiOperation({ summary: 'Export defects to Excel (.xlsx)' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Vessel ID to filter defects by' })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
   @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
@@ -230,7 +235,7 @@ export class DefectController {
     @Query('severity') severity?: DefectSeverity,
   ) {
     const role = req.user.role;
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -240,6 +245,7 @@ export class DefectController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get defect by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
   @ApiResponse({ status: 200, description: 'Defect found successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
@@ -248,7 +254,7 @@ export class DefectController {
     @Request() req: any,
   ) {
     const role = req.user.role;
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
@@ -258,6 +264,7 @@ export class DefectController {
   @Patch(':id')
   @Roles('superintendent', 'fleet manager')
   @ApiOperation({ summary: 'Update defect by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
   @ApiBody({ type: UpdateDefectDto })
   @ApiResponse({ status: 200, description: 'Defect updated successfully' })
@@ -268,7 +275,7 @@ export class DefectController {
     @Request() req: any,
   ) {
     const role = req.user.role;
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     // Pass the authenticated user ID for status history tracking
     const changedByUserId = req.user?.id;
     return this.defectService.update(
@@ -282,6 +289,7 @@ export class DefectController {
 
   @Patch(':id/status')
   @Roles('vessel staff', 'superintendent', 'fleet manager')
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiOperation({
     summary: 'Advance defect status (role-based)',
     description: `Advances defect status based on the caller's role:
@@ -301,7 +309,7 @@ export class DefectController {
     @Request() req: any,
   ) {
     const roleName: string = req.user?.role?.name ?? req.user?.role;
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     const changedByUserId = req.user?.id;
     return this.defectService.advanceDefectStatus(id, companyId, roleName, changedByUserId, dto.message);
   }
