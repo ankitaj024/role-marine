@@ -18,6 +18,7 @@ import {
   HttpException,
   HttpStatus,
   StreamableFile,
+  Res,
 } from '@nestjs/common';
 import {
   ApiTags,
@@ -225,8 +226,6 @@ export class DefectController {
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
   @ApiQuery({ name: 'status', required: false, enum: DefectStatus, description: 'Filter by defect status' })
   @ApiQuery({ name: 'severity', required: false, enum: DefectSeverity, description: 'Filter by defect severity' })
-  @Header('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')
-  @Header('Content-Disposition', 'attachment; filename="defects.xlsx"')
   async export(
     @Request() req: any,
     @Query('vesselId') vesselId?: string,
@@ -240,7 +239,11 @@ export class DefectController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role);
-    return new StreamableFile(Uint8Array.from(buffer));
+    const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
+    return new StreamableFile(Uint8Array.from(buffer), {
+      type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+      disposition: `attachment; filename="Exported_Defect_report_${dateStr}.xlsx"`,
+    });
   }
 
   @Get(':id')

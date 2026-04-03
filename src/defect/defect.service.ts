@@ -355,6 +355,7 @@ export class DefectService {
   // Mapping for Realistic CSV Headers -> DTO Properties
   private readonly CSV_HEADER_MAPPING = {
     'Defect Title': 'title',
+    'Title': 'title',
     'Equipment Category': 'equipmentCategory',
     'Equipment Subcategory': 'equipmentSubcatagory',
     'Equipment Name': 'equipmentName',
@@ -362,6 +363,8 @@ export class DefectService {
     'Reported By': 'reportedByName',
     'Rank': 'rank',
     'Status': 'status',
+    'Defect Status': 'status',
+    'Workflow Status': 'workflowStatus',
     'Client Name': 'clientName',
     'Superintendent Name': 'superintendentName',
     'Master Name': 'masterName',
@@ -370,19 +373,27 @@ export class DefectService {
     'Fleet ID': 'fleetId',
     'Defect Category': 'defectCategory',
     'Shore Asst. Required': 'shoreAssistRequired',
+    'Shore Assist Required': 'shoreAssistRequired',
     'Spares Available': 'sparesAvailableOnboard',
     'Impact on Ops': 'impactOnOperation',
+    'Impact on Operation': 'impactOnOperation',
     'PMS Status': 'plannedMaintenance',
     'VRN No': 'vrnNumber',
+    'VRN Number': 'vrnNumber',
     'Reported Date': 'reportedAt',
+    'Reported At': 'reportedAt',
     'Actual Date': 'defectActualDate',
     'Target Close Date': 'targetCloseDate',
     'Closed Date': 'actualCloseDate',
+    'Actual Close Date': 'actualCloseDate',
     'Description': 'descriptionOfDefect',
+    'Description of Defect': 'descriptionOfDefect',
     'Scope Repair': 'scopeOfRepair',
+    'Scope of Repair': 'scopeOfRepair',
     'Immediate Action': 'immediateActionTaken',
     'Root Cause': 'rootCauseAnalysis',
     'Prevent Action': 'actionToPreventRecurrence',
+    'Action to Prevent Recurrence': 'actionToPreventRecurrence',
     'Shore Remarks': 'shoreRemarks',
     'Assigned To ID': 'assignedToId',
     'Created By ID': 'createdById',
@@ -431,12 +442,20 @@ export class DefectService {
     });
 
     // Handle Arrays (equipmentTags)
+    const individualTags = [row['Equipment Tag 1'], row['Equipment Tag 2'], row['Equipment Tag 3']].filter(Boolean);
+
     if (dtoObj.equipmentTags) {
       if (typeof dtoObj.equipmentTags === 'string') {
         dtoObj.equipmentTags = dtoObj.equipmentTags.split(/[;,]/).map((t: string) => t.trim()).filter(Boolean);
       } else if (!Array.isArray(dtoObj.equipmentTags)) {
         delete dtoObj.equipmentTags;
       }
+    }
+
+    // Merge individual tags from Desktop template if any exist
+    if (individualTags.length > 0) {
+      if (!dtoObj.equipmentTags) dtoObj.equipmentTags = [];
+      dtoObj.equipmentTags = [...new Set([...dtoObj.equipmentTags, ...individualTags])];
     }
 
     // Clean empty strings and nulls
@@ -718,57 +737,45 @@ export class DefectService {
       d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
     const headers = [
-      'Defect Number', 'Title', 'Status', 'Workflow Status', 'Severity',
-      'Vessel Name', 'Vessel IMO', 'Fleet', 'Department',
-      'Reported By', 'Rank', 'Reported At', 'Target Close Date', 'Actual Close Date',
-      'Equipment Category', 'Equipment Subcategory', 'Equipment Name',
-      'Defect Category', 'Shore Assist Required', 'Spares Available',
-      'Impact on Operation', 'PMS Status', 'VRN Number',
-      'Description', 'Scope of Repair', 'Immediate Action',
-      'Root Cause', 'Action to Prevent Recurrence', 'Shore Remarks',
-      'Vessel Report', 'Vessel Report Date', 'Superintendent Report', 'Superintendent Report Date', 'Fleet Manager Report', 'Fleet Manager Report Date',
-      'Created By', 'Assigned To', 'Created At',
+      'Defect Number',
+      'Vessel Name',
+      'Equipment Name',
+      'Title',
+      'Description',
+      'Immediate Action',
+      'Supdt. Closeout Remarks',
+      'Severity',
+      'Defect Status',
+      'Workflow Status',
+      'Department',
+      'Assigned To',
+      'Defect Category',
+      'VRN Number',
+      'Reported On',
+      'Target Close Date',
+      'Actual Close Date',
+      'Aging'
     ];
 
     const rows = defects.map(d => [
-      d.defectNumber,
-      d.title,
-      d.status,
-      d.workflowStatus,
-      d.severity,
+      d.defectNumber || '',
       d.vesselName || d.vessel?.vesselName || '',
-      d.vessel?.imoNumber ? d.vessel.imoNumber.toString() : '',
-      d.fleet?.name || '',
+      d.equipmentName || '',
+      d.title || '',
+      d.descriptionOfDefect || '',
+      d.immediateActionTaken || '',
+      d.shoreRemarks || '',
+      d.severity || '',
+      d.status || '',
+      d.workflowStatus || '',
       d.department || '',
-      d.reportedByName || '',
-      d.rank || '',
+      d.assignedTo?.name || '',
+      d.defectCategory || '',
+      d.vrnNumber || '',
       fmt(d.reportedAt),
       fmt(d.targetCloseDate),
       fmt(d.actualCloseDate),
-      d.equipmentCategory,
-      d.equipmentSubcatagory || '',
-      d.equipmentName || '',
-      d.defectCategory || '',
-      d.shoreAssistRequired || '',
-      d.sparesAvailableOnboard || '',
-      d.impactOnOperation || '',
-      d.plannedMaintenance || '',
-      d.vrnNumber || '',
-      d.descriptionOfDefect || '',
-      d.scopeOfRepair || '',
-      d.immediateActionTaken || '',
-      d.rootCauseAnalysis || '',
-      d.actionToPreventRecurrence || '',
-      d.shoreRemarks || '',
-      d.vesselReport || '',
-      fmt(d.vesselReportDate),
-      d.superintendentReport || '',
-      fmt(d.superintendentReportDate),
-      d.fleetManagerReport || '',
-      fmt(d.fleetManagerReportDate),
-      d.createdBy?.name || '',
-      d.assignedTo?.name || '',
-      fmt(d.createdAt),
+      d.reportedAt ? Math.floor(((d.actualCloseDate ? new Date(d.actualCloseDate).getTime() : new Date().getTime()) - new Date(d.reportedAt).getTime()) / (1000 * 3600 * 24)) : ''
     ]);
 
     const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);

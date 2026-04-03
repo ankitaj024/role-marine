@@ -46,7 +46,7 @@ export class UploadService {
     const name = this.randomId();
 
     // Common upload path
-    const key = `uploads/common/sample-vessel-data.xlsx`;
+    const key = `uploads/common/${name}.${ext}`;
 
     await this.s3.send(
       new PutObjectCommand({
