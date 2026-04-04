@@ -114,3 +114,4 @@ export const updateOwnAttachmentOnly = "You can only update your own attachments
 export const deleteOwnAttachmentOnly = "You can only delete your own attachments";
 export const updateOwnCommentOnly = "You can only update your own comments";
 export const deleteOwnCommentOnly = "You can only delete your own comments";
+export const onlySuperintendentCanBeAssigned = "Only user with superintendent role can be assigned to a defect";

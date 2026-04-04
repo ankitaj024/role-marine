@@ -1,7 +1,3 @@
-// -------------------------------------------------
-// PRISMA SETUP
-// -------------------------------------------------
-
 generator client {
   provider = "prisma-client-js"
 }
@@ -11,9 +7,293 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
-// -------------------------------------------------
-// GLOBAL ENUMS
-// -------------------------------------------------
+model admin {
+  id        String     @id @default(uuid())
+  name      String
+  email     String     @unique
+  password  String
+  status    UserStatus @default(ACTIVE)
+  role      String     @default("SUPER-ADMIN")
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+}
+
+model company {
+  id                    String                @id @default(uuid())
+  name                  String
+  email                 String                @unique
+  status                CompanyStatus         @default(ACTIVE)
+  createdAt             DateTime              @default(now())
+  updatedAt             DateTime              @updatedAt
+  address               String?
+  logoUrl               String?
+  color                 String?
+  phoneNumber           String?
+  isDeleted             Boolean?              @default(false)
+  apiLogs               apiLog[]
+  charterers            charterer[]
+  defects               defect[]
+  defectAttachments     defectAttachment[]
+  defectComments        defectComment[]
+  defectStatusHistories defectStatusHistory[]
+  fleets                fleet[]
+  notifications         notification[]
+  tags                  tag[]
+  users                 user[]
+  vessels               vessel[]
+}
+
+model charterer {
+  id        String   @id @default(uuid())
+  companyId String
+  name      String
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  company   company  @relation(fields: [companyId], references: [id])
+}
+
+model user {
+  id                   String                @id @default(uuid())
+  name                 String
+  email                String                @unique
+  password             String?
+  roleId               String
+  companyId            String
+  status               UserStatus            @default(ACTIVE)
+  createdAt            DateTime              @default(now())
+  updatedAt            DateTime              @updatedAt
+  isDeleted            Boolean?              @default(false)
+  otp                  String?
+  otpExpiry            DateTime?
+  fleetName            String?
+  vesselIds            String[]
+  phoneNumber          String?
+  fleetId              String?
+  apiLogs              apiLog[]
+  assignedDefects      defect[]              @relation("AssignedToUser")
+  createdDefects       defect[]              @relation("CreatedByUser")
+  attachments          defectAttachment[]
+  comments             defectComment[]
+  history              defectStatusHistory[]
+  managedFleets        fleet[]               @relation("FleetManager")
+  notifications        notification[]
+  company              company               @relation(fields: [companyId], references: [id])
+  fleet                fleet?                @relation("UserFleet", fields: [fleetId], references: [id])
+  role                 role                  @relation(fields: [roleId], references: [id])
+  vessels              vessel[]              @relation("VesselSuperintendent")
+  chiefEngineerVessels vessel[]              @relation("VesselChiefEngineer")
+  masterVessels        vessel[]              @relation("VesselMaster")
+}
+
+model role {
+  id        String   @id @default(uuid())
+  name      String   @unique
+  createdAt DateTime @default(now())
+  users     user[]
+}
+
+model vessel {
+  id                          String             @id @default(uuid())
+  companyId                   String
+  vesselName                  String
+  imoNumber                   BigInt
+  vesselType                  String?
+  vesselFlag                  String?
+  localMobileNumber           String?
+  satellitePhoneNumber        String?
+  reportStatDate              String?
+  yearOfBuild                 Int?
+  vesselClassificationSociety String?
+  grossRegisterTonnage        Int?
+  netRegisterTonnage          Int?
+  deadWeight                  Int?
+  lengthOverall               Float?
+  breadthMoulded              Float?
+  summerDraft                 Float?
+  status                      VesselStatus       @default(ACTIVE)
+  createdAt                   DateTime           @default(now())
+  updatedAt                   DateTime           @updatedAt
+  attachmentKey               String?
+  isDeleted                   Boolean?           @default(false)
+  isAssigned                  Boolean?           @default(false)
+  depthMoulded                Float?
+  lengthBetweenPerpendiculars Float?
+  assignedToId                String?
+  fleetId                     String?
+  vesselSubCatagory           vesselSubCatagory?
+  vesselCatagory              vesselCatagory?
+  vesselCode                  String?
+  chiefEngineerId             String?
+  masterId                    String?
+  defects                     defect[]
+  assignedTo                  user?              @relation("VesselSuperintendent", fields: [assignedToId], references: [id])
+  chiefEngineer               user?              @relation("VesselChiefEngineer", fields: [chiefEngineerId], references: [id])
+  company                     company            @relation(fields: [companyId], references: [id])
+  fleet                       fleet?             @relation(fields: [fleetId], references: [id])
+  master                      user?              @relation("VesselMaster", fields: [masterId], references: [id])
+}
+
+model defect {
+  id                        String                    @id @default(uuid())
+  companyId                 String
+  vesselId                  String
+  severity                  DefectSeverity            @default(MEDIUM)
+  status                    DefectStatus              @default(OPEN)
+  targetCloseDate           DateTime?
+  actualCloseDate           DateTime?
+  createdById               String?
+  assignedToId              String?
+  createdAt                 DateTime                  @default(now())
+  updatedAt                 DateTime                  @updatedAt
+  actionToPreventRecurrence String?
+  defectActualDate          DateTime?
+  defectCategory            DefectCategory?
+  defectNumber              String                    @unique
+  department                Department?
+  descriptionOfDefect       String?
+  equipmentCategory         EquipmentCategory
+  immediateActionTaken      String?
+  impactOnOperation         ImpactOnOperation?
+  plannedMaintenance        PlannedMaintenanceStatus?
+  rank                      Rank?
+  reportedAt                DateTime
+  rootCauseAnalysis         String?
+  scopeOfRepair             String?
+  shoreAssistRequired       ShoreAssistRequired?
+  shoreRemarks              String?
+  sparesAvailableOnboard    SparesAvailability?
+  title                     String
+  vesselName                String?
+  vrnNumber                 String?
+  chiefEngineerName         String?
+  clientName                String?
+  masterName                String?
+  reportedByName            String?
+  superintendentName        String?
+  equipmentSubcatagory      String?
+  isDeleted                 Boolean?                  @default(false)
+  equipmentTags             String[]
+  fleetId                   String?
+  superintendentReport      String?
+  vesselReport              String?
+  workflowStatus            WorkflowStatus            @default(IN_PROGRESS)
+  fleetManagerReport        String?
+  equipmentName             String?
+  fleetManagerReportDate    DateTime?
+  superintendentReportDate  DateTime?
+  vesselReportDate          DateTime?
+  vesselOSVDPType           String?
+  assignedTo                user?                     @relation("AssignedToUser", fields: [assignedToId], references: [id])
+  company                   company                   @relation(fields: [companyId], references: [id])
+  createdBy                 user?                     @relation("CreatedByUser", fields: [createdById], references: [id])
+  fleet                     fleet?                    @relation(fields: [fleetId], references: [id])
+  vessel                    vessel                    @relation(fields: [vesselId], references: [id])
+  attachments               defectAttachment[]
+  comments                  defectComment[]
+  history                   defectStatusHistory[]
+}
+
+model defectComment {
+  id            String      @id @default(uuid())
+  defectId      String
+  authorId      String
+  comment       String
+  attachmentKey String?
+  commentType   CommentType @default(INTERNAL)
+  createdAt     DateTime    @default(now())
+  companyId     String?
+  author        user        @relation(fields: [authorId], references: [id])
+  company       company?    @relation(fields: [companyId], references: [id])
+  defect        defect      @relation(fields: [defectId], references: [id], onDelete: Cascade)
+}
+
+model defectAttachment {
+  id         String   @id @default(uuid())
+  defectId   String
+  fileUrl    String
+  uploadedBy String
+  uploadedAt DateTime @default(now())
+  companyId  String?
+  company    company? @relation(fields: [companyId], references: [id])
+  defect     defect   @relation(fields: [defectId], references: [id], onDelete: Cascade)
+  user       user     @relation(fields: [uploadedBy], references: [id])
+}
+
+model defectStatusHistory {
+  id             String          @id @default(uuid())
+  defectId       String
+  status         DefectStatus?
+  changedBy      String
+  changedAt      DateTime        @default(now())
+  workflowStatus WorkflowStatus?
+  companyId      String?
+  user           user            @relation(fields: [changedBy], references: [id])
+  company        company?        @relation(fields: [companyId], references: [id])
+  defect         defect          @relation(fields: [defectId], references: [id], onDelete: Cascade)
+}
+
+model tag {
+  id        String   @id @default(uuid())
+  title     String
+  companyId String
+  isDeleted Boolean? @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  color     String?
+  company   company  @relation(fields: [companyId], references: [id])
+}
+
+model fleet {
+  id             String      @id @default(uuid())
+  name           String
+  companyId      String
+  status         FleetStatus @default(ACTIVE)
+  isDeleted      Boolean?    @default(false)
+  createdAt      DateTime    @default(now())
+  updatedAt      DateTime    @updatedAt
+  fleetManagerId String?
+  defects        defect[]
+  company        company     @relation(fields: [companyId], references: [id])
+  fleetManager   user?       @relation("FleetManager", fields: [fleetManagerId], references: [id])
+  members        user[]      @relation("UserFleet")
+  vessels        vessel[]
+}
+
+model notification {
+  id        String   @id @default(uuid())
+  userId    String
+  title     String
+  message   String
+  type      String
+  isRead    Boolean  @default(false)
+  metadata  Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  companyId String?
+  company   company? @relation(fields: [companyId], references: [id])
+  user      user     @relation(fields: [userId], references: [id])
+
+  @@index([userId, isRead])
+}
+
+model apiLog {
+  id            String   @id @default(uuid())
+  method        String
+  endpoint      String
+  statusCode    Int
+  durationMs    Int
+  userId        String?
+  companyId     String?
+  userAgent     String?
+  requestBody   Json?
+  responseBody  Json?
+  errorMessage  String?
+  createdAt     DateTime @default(now())
+  dbQueryCount  Int?
+  dbQueryTimeMs Int?
+  company       company? @relation(fields: [companyId], references: [id])
+  user          user?    @relation(fields: [userId], references: [id])
+}
 
 enum UserStatus {
   ACTIVE
@@ -35,11 +315,6 @@ enum FleetStatus {
   INACTIVE
 }
 
-// -------------------------------------------------
-// DEFECT ENUMS (Based on your Excel sheet)
-// -------------------------------------------------
-
-// Defect lifecycle statuses
 enum DefectStatus {
   OPEN
   REPAIR_COMPLETED
@@ -48,7 +323,6 @@ enum DefectStatus {
   CANCELLED
 }
 
-// Defect workflow/approval statuses
 enum WorkflowStatus {
   IN_PROGRESS
   UNDER_SUPDT_REVIEW
@@ -57,7 +331,6 @@ enum WorkflowStatus {
   FM_APPROVED
 }
 
-// Severity Levels
 enum DefectSeverity {
   LOW
   MEDIUM
@@ -65,7 +338,6 @@ enum DefectSeverity {
   CRITICAL
 }
 
-// Equipment Categories
 enum EquipmentCategory {
   ACCOMMODATION_AND_GALLEY
   AH_TOW_WINCH
@@ -83,12 +355,11 @@ enum EquipmentCategory {
   ENGINE_ROOM_EQUIPMENT
   STEERING_GEAR
   STERN_THRUSTER
+  OTHERS
   ALTERNATORS
   SAFETY
-  OTHERS
 }
 
-// Rank (Reported By)
 enum Rank {
   MASTER
   CHIEF_OFFICER
@@ -106,7 +377,6 @@ enum Rank {
   OTHERS
 }
 
-// Department
 enum Department {
   TECHNICAL
   MARINE
@@ -118,7 +388,6 @@ enum Department {
   OTHERS
 }
 
-// Fleet Number
 enum FleetNumber {
   FLEET_A
   FLEET_B
@@ -130,7 +399,6 @@ enum FleetNumber {
   FLEET_4
 }
 
-// Defect Category
 enum DefectCategory {
   TECHNICAL_ISSUE
   LACK_OF_SPARES
@@ -144,26 +412,23 @@ enum DefectCategory {
   CLIENT_RELATED
   HUMAN_ERROR
   MATERIAL_FAILURE
+  OTHERS
   EXTERNAL
   AGING
-  OTHERS
 }
 
-// Shore Assistance Required?
 enum ShoreAssistRequired {
   NO_ASSISTANCE
   YES_TECHNICAL_SUPPORT
   STANDBY_TECHNICAL_SUPPORT
 }
 
-// Spares Availability On Board
 enum SparesAvailability {
   AVAILABLE
   PARTIALLY_AVAILABLE
   NOT_AVAILABLE
 }
 
-// Impact on Operation
 enum ImpactOnOperation {
   NO_IMPACT
   LIKELY_OFFHIRED
@@ -186,433 +451,12 @@ enum vesselSubCatagory {
   OTHER
 }
 
-// PMS Overdue?
 enum PlannedMaintenanceStatus {
   YES
   NO
 }
 
-// -------------------------------------------------
-// MODELS
-// -------------------------------------------------
-
-// Admin
-model admin {
-  id        String     @id @default(uuid())
-  name      String
-  email     String     @unique
-  password  String
-  status    UserStatus @default(ACTIVE)
-  role      String     @default("SUPER-ADMIN")
-  createdAt DateTime   @default(now())
-  updatedAt DateTime   @updatedAt
-}
-
-// Company
-model company {
-  id          String        @id @default(uuid())
-  name        String
-  email       String        @unique
-  color       String?
-  phoneNumber String?
-  address     String?
-  logoUrl     String?
-  status      CompanyStatus @default(ACTIVE)
-  createdAt   DateTime      @default(now())
-  updatedAt   DateTime      @updatedAt
-  isDeleted   Boolean?      @default(false)
-
-  users                 user[]
-  vessels               vessel[]
-  defects               defect[]
-  charterers            charterer[]
-  tags                  tag[]
-  fleets                fleet[]
-  defectComments        defectComment[]
-  defectAttachments     defectAttachment[]
-  defectStatusHistories defectStatusHistory[]
-  notifications         notification[]
-  apiLogs               apiLog[]
-}
-
-// Charterer
-model charterer {
-  id        String   @id @default(uuid())
-  companyId String
-  name      String
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  company company @relation(fields: [companyId], references: [id])
-}
-
-// User
-model user {
-  id          String     @id @default(uuid())
-  name        String
-  email       String     @unique
-  password    String?
-  roleId      String
-  companyId   String
-  otp         String?
-  otpExpiry   DateTime?
-  status      UserStatus @default(ACTIVE)
-  isDeleted   Boolean?   @default(false)
-  fleetName   String?
-  fleetId     String?
-  createdAt   DateTime   @default(now())
-  updatedAt   DateTime   @updatedAt
-  phoneNumber String?
-
-  role    role    @relation(fields: [roleId], references: [id])
-  company company @relation(fields: [companyId], references: [id])
-  fleet   fleet?  @relation("UserFleet", fields: [fleetId], references: [id])
-
-  createdDefects  defect[] @relation("CreatedByUser")
-  assignedDefects defect[] @relation("AssignedToUser")
-
-  comments             defectComment[]
-  attachments          defectAttachment[]
-  history              defectStatusHistory[]
-  vessels              vessel[]              @relation("VesselSuperintendent")
-  masterVessels        vessel[]              @relation("VesselMaster")
-  chiefEngineerVessels vessel[]              @relation("VesselChiefEngineer")
-  managedFleets        fleet[]              @relation("FleetManager")
-  notifications        notification[]
-  vesselIds            String[]
-  apiLogs              apiLog[]
-}
-
-// Role
-model role {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  createdAt DateTime @default(now())
-  users     user[]
-}
-
-// Vessel
-model vessel {
-  id                          String             @id @default(uuid())
-  companyId                   String
-  vesselName                  String
-  imoNumber                   BigInt
-  vesselType                  String?
-  vesselCode                  String?
-  vesselCatagory              vesselCatagory?
-  vesselSubCatagory           vesselSubCatagory?
-  vesselFlag                  String?
-  localMobileNumber           String?
-  satellitePhoneNumber        String?
-  reportStatDate              String?
-  yearOfBuild                 Int?
-  vesselClassificationSociety String?
-  grossRegisterTonnage        Int?
-  netRegisterTonnage          Int?
-  deadWeight                  Int?
-  lengthOverall               Float?
-  lengthBetweenPerpendiculars Float?
-  depthMoulded                Float?
-  breadthMoulded              Float?
-  summerDraft                 Float?
-  fleetId                     String?
-  fleet                       fleet?             @relation(fields: [fleetId], references: [id])
-  attachmentKey               String?
-  isDeleted                   Boolean?           @default(false)
-  isAssigned                  Boolean?           @default(false)
-  assignedToId                String?
-  masterId                    String?
-  chiefEngineerId             String?
-  assignedTo                  user?              @relation("VesselSuperintendent", fields: [assignedToId], references: [id])
-  master                      user?              @relation("VesselMaster", fields: [masterId], references: [id])
-  chiefEngineer               user?              @relation("VesselChiefEngineer", fields: [chiefEngineerId], references: [id])
-  status                      VesselStatus       @default(ACTIVE)
-  createdAt                   DateTime           @default(now())
-  updatedAt                   DateTime           @updatedAt
-
-  company company  @relation(fields: [companyId], references: [id])
-  defects defect[]
-}
-
-// ----------------------------------------------------------
-// UPDATED DEFECT MODEL — Matches ALL 34 Fields (Excel Sheet)
-// ----------------------------------------------------------
-
-model defect {
-  id        String @id @default(uuid())
-  companyId String
-  vesselId  String
-
-  // 1. Defect No.
-  defectNumber String @unique
-
-  // 2. Title
-  title String
-
-  // 3. Vessel Name
-  vesselName String?
-
-  // 5. Equipment Category
-  equipmentCategory EquipmentCategory
-
-  equipmentSubcatagory String?
-
-  equipmentName String?
-
-  equipmentTags String[]
-
-  // 6. Severity Level
-  severity DefectSeverity @default(MEDIUM)
-
-  // 7. Reported By Name
-  reportedByName String?
-
-  // 8. Rank
-  rank Rank?
-
-  // 9. Reported Date
-  reportedAt DateTime
-
-  // 10. Defect Actual Date
-  defectActualDate DateTime?
-
-  // 11. Client Name
-  clientName String?
-
-  // 12. Target Closing Date
-  targetCloseDate DateTime?
-
-  // 13. Actual Closed Date
-  actualCloseDate DateTime?
-
-  // 14. Department
-  department Department?
-
-  // 15. Fleet Number
-  fleetId String?
-  fleet   fleet?  @relation(fields: [fleetId], references: [id])
-
-  // 16. Supdt. Name
-  superintendentName String?
-
-  // 17. Master Name
-  masterName String?
-
-  // 18. Chief Engineer Name
-  chiefEngineerName String?
-
-  // 19. Defect Status
-  status DefectStatus @default(OPEN)
-
-  // 19b. Workflow Status (auto-set to UNDER_SUPDT_REVIEW when status = REPAIR_COMPLETED)
-  workflowStatus WorkflowStatus @default(IN_PROGRESS)
-
-  vesselReport             String?
-  vesselReportDate         DateTime?
-  superintendentReport     String?
-  superintendentReportDate DateTime?
-  fleetManagerReport       String?
-  fleetManagerReportDate   DateTime?
-
-  // 20. Shore Assistance Required
-  shoreAssistRequired ShoreAssistRequired?
-
-  // 21. Spares Available Onboard
-  sparesAvailableOnboard SparesAvailability?
-
-  // 22. VRN Number
-  vrnNumber String?
-
-  // 23. Defect Category
-  defectCategory DefectCategory?
-
-  // 24. Impact on Operation
-  impactOnOperation ImpactOnOperation?
-
-  // 25. Planned Maintenance Overdue?
-  plannedMaintenance PlannedMaintenanceStatus?
-
-  // 26. Description of Defect
-  descriptionOfDefect String?
-
-  // 27. Scope of Repair
-  scopeOfRepair String?
-
-  // 28. Immediate Action Taken
-  immediateActionTaken String?
-
-  // 29. Root Cause Analysis
-  rootCauseAnalysis String?
-
-  // 30. Action to Prevent Recurrence
-  actionToPreventRecurrence String?
-
-  // 31. Shore Remarks
-  shoreRemarks String?
-
-  // workflow status    String  ------------
-  //vessle_eport ---------
-  //superintendednt report  String --------ngenerate intial password
-  // 32. Attachments handled separately via defectAttachment table (see attachments relation below)
-
-  // 33. Created By
-  createdById String?
-
-  // 34. Assigned To
-  assignedToId String?
-
-  isDeleted Boolean? @default(false)
-
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  company    company @relation(fields: [companyId], references: [id])
-  vessel     vessel  @relation(fields: [vesselId], references: [id])
-  createdBy  user?   @relation("CreatedByUser", fields: [createdById], references: [id])
-  assignedTo user?   @relation("AssignedToUser", fields: [assignedToId], references: [id])
-
-  comments    defectComment[]
-  attachments defectAttachment[]
-  history     defectStatusHistory[]
-}
-
-// -------------------------------------------------
-// DEFECT COMMENT
-// -------------------------------------------------
-
-model defectComment {
-  id            String      @id @default(uuid())
-  defectId      String
-  authorId      String
-  companyId     String?
-  comment       String
-  attachmentKey String?
-  commentType   CommentType @default(INTERNAL)
-  createdAt     DateTime    @default(now())
-  defect        defect      @relation(fields: [defectId], references: [id], onDelete: Cascade)
-  author        user        @relation(fields: [authorId], references: [id])
-  company       company?    @relation(fields: [companyId], references: [id])
-}
-
 enum CommentType {
   INTERNAL
   EXTERNAL
-}
-
-// -------------------------------------------------
-// DEFECT ATTACHMENTS
-// -------------------------------------------------
-
-model defectAttachment {
-  id         String   @id @default(uuid())
-  defectId   String
-  fileUrl    String
-  uploadedBy String
-  companyId  String?
-  uploadedAt DateTime @default(now())
-
-  defect  defect   @relation(fields: [defectId], references: [id], onDelete: Cascade)
-  user    user     @relation(fields: [uploadedBy], references: [id])
-  company company? @relation(fields: [companyId], references: [id])
-}
-
-// -------------------------------------------------
-// DEFECT STATUS HISTORY
-// -------------------------------------------------
-
-model defectStatusHistory {
-  id             String          @id @default(uuid())
-  defectId       String
-  status         DefectStatus?
-  workflowStatus WorkflowStatus?
-  changedBy      String
-  companyId      String?
-  changedAt      DateTime        @default(now())
-
-  defect  defect   @relation(fields: [defectId], references: [id], onDelete: Cascade)
-  user    user     @relation(fields: [changedBy], references: [id])
-  company company? @relation(fields: [companyId], references: [id])
-}
-
-// -------------------------------------------------
-// TAGS
-// -------------------------------------------------
-
-model tag {
-  id        String   @id @default(uuid())
-  title     String
-  color     String?
-  companyId String
-  isDeleted Boolean? @default(false)
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  company company @relation(fields: [companyId], references: [id])
-}
-
-// -------------------------------------------------
-// FLEETS
-// -------------------------------------------------
-
-model fleet {
-  id             String      @id @default(uuid())
-  name           String
-  companyId      String
-  fleetManagerId String?
-  status         FleetStatus @default(ACTIVE)
-  isDeleted      Boolean?    @default(false)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
-
-  company      company  @relation(fields: [companyId], references: [id])
-  fleetManager user?    @relation("FleetManager", fields: [fleetManagerId], references: [id])
-  vessels      vessel[]
-  defects      defect[]
-  members      user[]   @relation("UserFleet")
-}
-
-// -------------------------------------------------
-// NOTIFICATIONS
-// -------------------------------------------------
-
-model notification {
-  id        String   @id @default(uuid())
-  userId    String
-  companyId String?
-  title     String
-  message   String
-  type      String
-  isRead    Boolean  @default(false)
-  metadata  Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  user    user     @relation(fields: [userId], references: [id])
-  company company? @relation(fields: [companyId], references: [id])
-
-  @@index([userId, isRead])
-}
-
-// -------------------------------------------------
-// API LOGS
-// -------------------------------------------------
-
-model apiLog {
-  id              String   @id @default(uuid())
-  method          String
-  endpoint        String
-  statusCode      Int
-  durationMs      Int
-  dbQueryTimeMs   Int?
-  dbQueryCount    Int?
-  userId          String?
-  companyId       String?
-  userAgent       String?
-  requestBody     Json?
-  responseBody    Json?
-  errorMessage    String?
-  createdAt       DateTime @default(now())
-
-  user    user?    @relation(fields: [userId], references: [id])
-  company company? @relation(fields: [companyId], references: [id])
 }

@@ -33,6 +33,8 @@ import { SkipRoleCheck } from '../auth/decorator/roles.decorator';
 import { CompanyService } from '../company/company.service';
 import { CreateCompanyDto } from '../company/dto/create-company.dto';
 import { UpdateCompanyDto } from '../company/dto/update-company.dto';
+import { StatsQueryDto } from './dto/stats-query.dto';
+import { DefectStatus } from '@prisma/client';
 
 @ApiTags('Super Admin')
 @ApiBearerAuth('JWT-auth')
@@ -44,7 +46,7 @@ export class SuperAdminController {
     private readonly superAdminService: SuperAdminService,
     private readonly roleService: RoleService,
     private readonly companyService: CompanyService,
-  ) {}
+  ) { }
 
   @Post()
   @ApiOperation({ summary: 'Create a new super admin' })
@@ -242,5 +244,12 @@ export class SuperAdminController {
   @ApiResponse({ status: 404, description: 'User not found' })
   getUserById(@Param('id', new ParseUUIDPipe()) id: string, @Query('companyId') companyId: string) {
     return this.superAdminService.getUserById(id, companyId);
+  }
+
+  @Get('stats')
+  @ApiOperation({ summary: 'Get dashboard statistics for super admin' })
+  @ApiResponse({ status: 200, description: 'Dashboard statistics retrieved successfully' })
+  getStats(@Query() query: StatsQueryDto) {
+    return this.superAdminService.getStats(query.companyId, query.vesselId);
   }
 }
