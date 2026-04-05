@@ -135,6 +135,7 @@ export class AuthService {
         throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
 
+      
       if (user.isDeleted === true) {
         throw new HttpException(userNotFoundForLogin, HttpStatus.NOT_FOUND);
       }

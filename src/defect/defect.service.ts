@@ -18,6 +18,7 @@ import {
   userNotFoundWithIdAssign,
   fleetNotFound,
   pleaseProvideValidCompanyId,
+  onlySuperintendentCanBeAssigned,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -146,13 +147,17 @@ export class DefectService {
         throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      // Check assignedTo user exists if provided
+      // Check assignedTo user exists if provided and is a superintendent
       if (createDefectDto.assignedToId) {
         const assignedToUser = await this.prisma.user.findUnique({
           where: { id: createDefectDto.assignedToId },
+          include: { role: true },
         });
         if (!assignedToUser) {
           throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
+        }
+        if (assignedToUser.role.name !== 'superintendent') {
+          throw new HttpException(onlySuperintendentCanBeAssigned, HttpStatus.BAD_REQUEST);
         }
       }
 
@@ -268,9 +273,16 @@ export class DefectService {
           }
 
           if (dto.assignedToId) {
-            const user = await this.prisma.user.findUnique({ where: { id: dto.assignedToId } });
+            const user = await this.prisma.user.findUnique({
+              where: { id: dto.assignedToId },
+              include: { role: true },
+            });
             if (!user) {
               failed.push({ row, reason: `Assigned To User ID ${dto.assignedToId} not found` });
+              continue;
+            }
+            if (user.role.name !== 'superintendent') {
+              failed.push({ row, reason: onlySuperintendentCanBeAssigned });
               continue;
             }
           }
@@ -943,13 +955,17 @@ export class DefectService {
         updateData.vesselName = defect.vesselName;
       }
 
-      // Check assignedTo user exists if being updated
+      // Check assignedTo user exists if being updated and is a superintendent
       if (updateDefectDto.assignedToId) {
         const assignedToUser = await this.prisma.user.findUnique({
           where: { id: updateDefectDto.assignedToId },
+          include: { role: true },
         });
         if (!assignedToUser) {
           throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
+        }
+        if (assignedToUser.role.name !== 'superintendent') {
+          throw new HttpException(onlySuperintendentCanBeAssigned, HttpStatus.BAD_REQUEST);
         }
       }
 

@@ -14,12 +14,13 @@ import {
   invalidEmail,
   userfoundSuccessfully,
   userNotFound,
-
+  vesselNotFoundWithId,
+  companyNotFoundWithId,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import * as bcrypt from 'bcrypt';
-import { UserStatus, Prisma } from '@prisma/client';
+import { UserStatus, Prisma, DefectStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 
 
@@ -387,5 +388,56 @@ export class SuperAdminService {
     }
   }
 
+  async getStats(companyId?: string, vesselId?: string) {
+    try {
+      const whereCompany: Prisma.companyWhereInput = {};
+      const whereVessel: Prisma.vesselWhereInput = {};
+      const whereDefect: Prisma.defectWhereInput = {
+        status: { in: ['OPEN', 'REPAIR_COMPLETED'] as DefectStatus[] },
+      };
 
+      if (companyId) {
+        whereCompany.id = companyId;
+        whereVessel.companyId = companyId;
+        whereDefect.companyId = companyId;
+      }
+
+      if (vesselId) {
+        const vessel = await this.prisma.vessel.findUnique({
+          where: { id: vesselId },
+          select: { companyId: true },
+        });
+        if (vessel) {
+          whereCompany.id = vessel.companyId;
+          whereVessel.id = vesselId;
+          whereDefect.vesselId = vesselId;
+        }
+      }
+
+      const [totalCompanies, totalVessels, openDefects, criticalDefects, overdueDefects] = await Promise.all([
+        this.prisma.company.count({ where: whereCompany }),
+        this.prisma.vessel.count({ where: whereVessel }),
+        this.prisma.defect.count({ where: whereDefect }),
+        this.prisma.defect.count({
+          where: { ...whereDefect, severity: 'CRITICAL' },
+        }),
+        this.prisma.defect.count({
+          where: { ...whereDefect, targetCloseDate: { lt: new Date() } },
+        }),
+      ]);
+
+      return response(HttpStatus.OK, 'Dashboard statistics retrieved successfully', {
+        totalCompanies,
+        totalVessels,
+        openDefects,
+        criticalDefects,
+        overdueDefects,
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
 }
