@@ -222,11 +222,13 @@ export class VesselController {
     @Param('id', new ParseUUIDPipe()) id: string,
     @Request() req: any,
   ) {
+    const role = req.user.role;
+    const userId = req.user.id;
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.vesselService.getVesselStats(id, companyId);
+    return this.vesselService.getVesselStats(id, companyId, userId, role);
   }
 
   @Get(':id')

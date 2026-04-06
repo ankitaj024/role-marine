@@ -219,5 +219,10 @@ export class CreateDefectDto {
   @IsOptional()
   superintendentReport?: string;
 
+  @ApiProperty({ example: 'DP 1', description: 'Vessel OSV DP Type', required: false })
+  @IsString()
+  @IsOptional()
+  vesselOSVDPType?: string;
+
 }
 
