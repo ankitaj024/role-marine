@@ -216,14 +216,13 @@ export class VesselController {
   }
 
 
-  @Get(':id/stats')
-  @ApiOperation({ summary: 'Get vessel stats for dashboard cards' })
+  @Get('stats')
+  @ApiOperation({ summary: 'Get aggregated vessel stats based on user role' })
   @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
-  @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
-  @ApiResponse({ status: 200, description: 'Vessel stats retrieved successfully' })
-  getStats(
-    @Param('id', new ParseUUIDPipe()) id: string,
+  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Optional Vessel ID' })
+  getAggregatedStats(
     @Request() req: any,
+    @Query('vesselId') vesselId?: string,
   ) {
     const role = req.user.role;
     const userId = req.user.id;
@@ -231,8 +230,26 @@ export class VesselController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.vesselService.getVesselStats(id, companyId, userId, role);
+    return this.vesselService.getVesselStats(companyId, vesselId, userId, role);
   }
+
+  // @Get(':id/stats')
+  // @ApiOperation({ summary: 'Get vessel stats for dashboard cards' })
+  // @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
+  // @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
+  // @ApiResponse({ status: 200, description: 'Vessel stats retrieved successfully' })
+  // getStats(
+  //   @Param('id', new ParseUUIDPipe()) id: string,
+  //   @Request() req: any,
+  // ) {
+  //   const role = req.user.role;
+  //   const userId = req.user.id;
+  //   const companyId = extractCompanyId(req);
+  //   if (!companyId) {
+  //     throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+  //   }
+  //   return this.vesselService.getVesselStats(companyId, id, userId, role);
+  // }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get vessel by ID' })
