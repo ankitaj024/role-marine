@@ -1,0 +1,23 @@
+export const response = (status: number, message: string, data: any) => {
+    return {
+        status,
+        message,
+        data,
+    }
+}
+
+export const errorResponse = (status: number, message: string) => {
+    return {
+        status,
+        message,
+    }
+}
+
+export const extractCompanyId = (req: any): string | undefined => {
+    let companyId = req.user?.companyId;
+    const roleName = req.user?.role?.name || req.user?.role;
+    if (!companyId && req.query?.companyId && roleName === 'SUPER-ADMIN') {
+        companyId = req.query.companyId as string;
+    }
+    return companyId;
+};
