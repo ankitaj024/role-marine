@@ -293,6 +293,9 @@ export class SuperAdminService {
     page: number,
     limit: number,
     search: string,
+    sortByName: 'asc' | 'desc' = 'asc',
+    isDeleted?: boolean | string,
+    status?: UserStatus,
   ) {
     try {
       if (!companyId) {
@@ -306,6 +309,14 @@ export class SuperAdminService {
           { email: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
         ],
       };
+
+      if (isDeleted !== undefined) {
+        where.isDeleted = typeof isDeleted === 'string' ? isDeleted === 'true' : isDeleted;
+      }
+
+      if (status) {
+        where.status = status;
+      }
 
       const [users, total] = await Promise.all([
         this.prisma.user.findMany({
@@ -321,7 +332,7 @@ export class SuperAdminService {
             },
           },
           orderBy: {
-            createdAt: 'desc',
+            name: sortByName,
           },
         }),
         this.prisma.user.count({ where }),
