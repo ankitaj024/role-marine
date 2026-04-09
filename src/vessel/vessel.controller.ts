@@ -155,7 +155,10 @@ export class VesselController {
     @Request() req: any,
     @Query('search') search = '',
     @Query('fleetId') fleetId?: string,
+<<<<<<< HEAD
     @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
+=======
+>>>>>>> 142810ef78ea94c991f51440575e3c3c10226fb7
   ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
@@ -206,7 +209,10 @@ export class VesselController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Request() req: any,
     @Query('search') search = '',
+<<<<<<< HEAD
     @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
+=======
+>>>>>>> 142810ef78ea94c991f51440575e3c3c10226fb7
   ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {

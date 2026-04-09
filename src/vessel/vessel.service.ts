@@ -426,7 +426,11 @@ export class VesselService {
           skip: (page - 1) * limit,
           take: limit,
           where,
+<<<<<<< HEAD
           orderBy: { vesselName: sortByName },
+=======
+          orderBy: { createdAt: 'desc' },
+>>>>>>> 142810ef78ea94c991f51440575e3c3c10226fb7
           include: {
             fleet: true,
             assignedTo: {
@@ -494,7 +498,11 @@ export class VesselService {
           skip: (page - 1) * limit,
           take: limit,
           where,
+<<<<<<< HEAD
           orderBy: { vesselName: sortByName },
+=======
+          orderBy: { createdAt: 'desc' },
+>>>>>>> 142810ef78ea94c991f51440575e3c3c10226fb7
           include: {
             fleet: true,
             assignedTo: {
