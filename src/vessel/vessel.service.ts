@@ -400,7 +400,7 @@ export class VesselService {
     return XLSX.write(workbook, { type: 'buffer', bookType: 'xlsx' }) as Buffer;
   }
 
-  async findAll(companyId: string, page = 1, limit = 10, search = '', fleetId?: string) {
+  async findAll(companyId: string, page = 1, limit = 10, search = '', fleetId?: string, sortByName: 'asc' | 'desc' = 'asc') {
     try {
       // Check company exists
       const company = await this.prisma.company.findUnique({
@@ -426,7 +426,7 @@ export class VesselService {
           skip: (page - 1) * limit,
           take: limit,
           where,
-          orderBy: { createdAt: 'desc' },
+          orderBy: { vesselName: sortByName },
           include: {
             fleet: true,
             assignedTo: {
@@ -458,7 +458,7 @@ export class VesselService {
     }
   }
 
-  async findAssignedToUser(userId: string, companyId: string, page = 1, limit = 10, search = '') {
+  async findAssignedToUser(userId: string, companyId: string, page = 1, limit = 10, search = '', sortByName: 'asc' | 'desc' = 'asc') {
     try {
       if (!userId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -494,7 +494,7 @@ export class VesselService {
           skip: (page - 1) * limit,
           take: limit,
           where,
-          orderBy: { createdAt: 'desc' },
+          orderBy: { vesselName: sortByName },
           include: {
             fleet: true,
             assignedTo: {

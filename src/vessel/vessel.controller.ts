@@ -144,6 +144,7 @@ export class VesselController {
     type: String,
     description: 'Filter by Fleet ID',
   })
+  @ApiQuery({ name: 'sortByName', required: false, enum: ['asc', 'desc'], description: 'Sort by vessel name (asc or desc)', example: 'asc' })
   @ApiResponse({
     status: 200,
     description: 'List of vessels retrieved successfully',
@@ -154,12 +155,13 @@ export class VesselController {
     @Request() req: any,
     @Query('search') search = '',
     @Query('fleetId') fleetId?: string,
+    @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
   ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.vesselService.findAll(companyId, page, limit, search, fleetId);
+    return this.vesselService.findAll(companyId, page, limit, search, fleetId, sortByName);
   }
 
   @Get('assigned-to/:userId')
@@ -204,12 +206,13 @@ export class VesselController {
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Request() req: any,
     @Query('search') search = '',
+    @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
   ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.vesselService.findAssignedToUser(userId, companyId, page, limit, search);
+    return this.vesselService.findAssignedToUser(userId, companyId, page, limit, search, sortByName);
   }
 
 

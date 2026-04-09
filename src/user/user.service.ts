@@ -145,7 +145,8 @@ export class UserService {
     page: number,
     limit: number,
     search: string,
-    role: string
+    role: string,
+    sortByName: 'asc' | 'desc' = 'asc'
   ) {
     try {
       // Check if company exists
@@ -178,7 +179,7 @@ export class UserService {
             ...(role === 'SUPER-ADMIN' && { company: { select: { name: true } } }),
           },
           orderBy: {
-            createdAt: 'desc',
+            name: sortByName,
           },
         }),
         this.prisma.user.count({ where }),

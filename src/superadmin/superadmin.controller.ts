@@ -34,7 +34,7 @@ import { CompanyService } from '../company/company.service';
 import { CreateCompanyDto } from '../company/dto/create-company.dto';
 import { UpdateCompanyDto } from '../company/dto/update-company.dto';
 import { StatsQueryDto } from './dto/stats-query.dto';
-import { DefectStatus } from '@prisma/client';
+import { DefectStatus, UserStatus } from '@prisma/client';
 
 @ApiTags('Super Admin')
 @ApiBearerAuth('JWT-auth')
@@ -199,6 +199,7 @@ export class SuperAdminController {
     type: String,
     description: 'Search term',
   })
+  @ApiQuery({ name: 'sortByName', required: false, enum: ['asc', 'desc'], description: 'Sort by name (asc or desc)', example: 'asc' })
   @ApiResponse({
     status: 200,
     description: 'List of companies retrieved successfully',
@@ -207,8 +208,9 @@ export class SuperAdminController {
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
+    @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
   ) {
-    return this.companyService.findAllCompanies(page, limit, search);
+    return this.companyService.findAllCompanies(page, limit, search, sortByName);
   }
 
   @Delete('company/:id')
@@ -226,14 +228,20 @@ export class SuperAdminController {
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiQuery({ name: 'sortByName', required: false, enum: ['asc', 'desc'], description: 'Sort by name (asc or desc)', example: 'asc' })
+  @ApiQuery({ name: 'isDeleted', required: false, type: Boolean, description: 'Filter by deleted status' })
+  @ApiQuery({ name: 'status', required: false, enum: UserStatus, description: 'Filter by user status' })
   @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
   getUsersByCompany(
     @Query('companyId') companyId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
+    @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
+    @Query('isDeleted') isDeleted?: string,
+    @Query('status') status?: UserStatus,
   ) {
-    return this.superAdminService.getUsersByCompany(companyId, page, limit, search);
+    return this.superAdminService.getUsersByCompany(companyId, page, limit, search, sortByName, isDeleted, status);
   }
 
   @Get('user/:id')

@@ -32,11 +32,13 @@ export class UserController {
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiQuery({ name: 'sortByName', required: false, enum: ['asc', 'desc'], description: 'Sort by name (asc or desc)', example: 'asc' })
   @ApiResponse({ status: 200, description: 'List of users retrieved successfully' })
   findAllUsers(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
+    @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
     @Request() req: any
   ) {
     const companyId = extractCompanyId(req);
@@ -44,7 +46,7 @@ export class UserController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     const role = req.user.role
-    return this.userService.findAllUsers(companyId, page, limit, search, role);
+    return this.userService.findAllUsers(companyId, page, limit, search, role, sortByName);
   }
 
   @Get(':id')
