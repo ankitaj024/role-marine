@@ -199,6 +199,7 @@ export class DefectController {
     @Query('toDate') toDate?: string,
   ) {
     const role = req.user.role;
+    const userId = req.user.id;
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
@@ -212,6 +213,7 @@ export class DefectController {
       status,
       severity,
       role,
+      userId,
       workflowStatus,
       fromDate,
       toDate,
@@ -234,11 +236,12 @@ export class DefectController {
     @Query('severity') severity?: DefectSeverity,
   ) {
     const role = req.user.role;
+    const userId = req.user.id;
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role);
+    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role, userId);
     const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
     return new StreamableFile(Uint8Array.from(buffer), {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',

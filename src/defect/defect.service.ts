@@ -411,7 +411,10 @@ export class DefectService {
     'Created By ID': 'createdById',
     'Vessel Report': 'vesselReport',
     'Superintendent Report': 'superintendentReport',
-    'Equipment Tags': 'equipmentTags' // Special handling
+    'Equipment Tags': 'equipmentTags', // Special handling
+    'Vessel OSV DP Type': 'vesselOSVDPType',
+    'Vessel OSVDP Type': 'vesselOSVDPType',
+    'OSV DP Type': 'vesselOSVDPType',
   };
 
   mapRowToDto(row: any): CreateDefectCsvRowDto {
@@ -493,6 +496,7 @@ export class DefectService {
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
+    userId?: string,
     workflowStatus?: WorkflowStatus,
     fromDate?: string,
     toDate?: string,
@@ -506,13 +510,14 @@ export class DefectService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      const where = this.buildWhereClause(
+      const where = await this.buildWhereClause(
         companyId,
         vesselId,
         search,
         status,
         severity,
         role,
+        userId,
         workflowStatus,
         fromDate,
         toDate,
@@ -653,19 +658,25 @@ export class DefectService {
   }
 
   // Helper to build where clause
-  private buildWhereClause(
+  private async buildWhereClause(
     companyId: string,
     vesselId?: string,
     search: string = '',
     status?: DefectStatus,
     severity?: DefectSeverity,
-    role?: string,
+    role?: any,
+    userId?: string,
     workflowStatus?: WorkflowStatus,
     fromDate?: string,
     toDate?: string,
-  ): any {
-    const where: any = {
-      OR: [
+  ): Promise<any> {
+    const rawRole = typeof role === 'string' ? role : role?.name;
+    const roleName = rawRole?.toLowerCase()?.trim();
+
+    const where: any = {};
+
+    if (search && search.trim() !== '' && search !== 'search') {
+      where.OR = [
         { defectNumber: { contains: search, mode: 'insensitive' } },
         { title: { contains: search, mode: 'insensitive' } },
         { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
@@ -676,17 +687,50 @@ export class DefectService {
         { superintendentName: { contains: search, mode: 'insensitive' } },
         { masterName: { contains: search, mode: 'insensitive' } },
         { chiefEngineerName: { contains: search, mode: 'insensitive' } },
-      ],
-    };
+        { vesselOSVDPType: { contains: search, mode: 'insensitive' } },
+      ];
+    }
 
-    if (role !== 'SUPER-ADMIN') {
+    const adminRoles = ['super-admin', 'super admin', 'system administrator', 'system adminstrator'];
+    if (!roleName || !adminRoles.includes(roleName)) {
       where.isDeleted = false;
     }
 
     where.companyId = companyId;
 
-    if (vesselId) {
-      where.vesselId = vesselId;
+    // Role-based filtering logic
+    if (userId && roleName) {
+      if (roleName === 'fleet manager') {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { fleetId: true },
+        });
+        if (user?.fleetId) {
+          where.fleetId = user.fleetId;
+        }
+      } else if (roleName === 'superintendent' || roleName === 'vessel staff') {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { vesselIds: true },
+        });
+        if (user?.vesselIds && user.vesselIds.length > 0) {
+          where.vesselId = { in: user.vesselIds };
+        }
+      }
+    }
+
+    if (vesselId && vesselId !== 'vesselId') {
+      // If a specific vesselId is requested, we ensure it's within the allowed vessels for the user
+      if (where.vesselId && typeof where.vesselId === 'object' && where.vesselId.in) {
+        if (where.vesselId.in.includes(vesselId)) {
+          where.vesselId = vesselId;
+        } else {
+          // If the requested vesselId is not in the allowed list, return nothing
+          where.vesselId = '00000000-0000-0000-0000-000000000000'; // Invalid UUID instead of 'none' to avoid type errors
+        }
+      } else {
+        where.vesselId = vesselId;
+      }
     }
 
     if (status) {
@@ -701,15 +745,24 @@ export class DefectService {
       where.workflowStatus = workflowStatus;
     }
 
-    if (fromDate || toDate) {
+    if ((fromDate && fromDate !== 'fromDate') || (toDate && toDate !== 'toDate')) {
       where.reportedAt = {};
-      if (fromDate) {
-        where.reportedAt.gte = new Date(fromDate);
+      if (fromDate && fromDate !== 'fromDate') {
+        const from = new Date(fromDate);
+        if (!isNaN(from.getTime())) {
+          where.reportedAt.gte = from;
+        }
       }
-      if (toDate) {
+      if (toDate && toDate !== 'toDate') {
         const to = new Date(toDate);
-        to.setHours(23, 59, 59, 999);
-        where.reportedAt.lte = to;
+        if (!isNaN(to.getTime())) {
+          to.setHours(23, 59, 59, 999);
+          where.reportedAt.lte = to;
+        }
+      }
+      // If no valid dates were added, remove the reportedAt filter
+      if (Object.keys(where.reportedAt).length === 0) {
+        delete where.reportedAt;
       }
     }
 
@@ -726,13 +779,14 @@ export class DefectService {
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
+    userId?: string,
   ): Promise<Buffer> {
     const company = await this.prisma.company.findUnique({ where: { id: companyId } });
     if (!company) {
       throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
     }
 
-    const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
+    const where = await this.buildWhereClause(companyId, vesselId, search, status, severity, role, userId);
 
     const defects = await this.prisma.defect.findMany({
       where,
@@ -766,6 +820,7 @@ export class DefectService {
       'Reported On',
       'Target Close Date',
       'Actual Close Date',
+      'Vessel OSV DP Type',
       'Aging'
     ];
 
@@ -787,6 +842,7 @@ export class DefectService {
       fmt(d.reportedAt),
       fmt(d.targetCloseDate),
       fmt(d.actualCloseDate),
+      d.vesselOSVDPType || '',
       d.reportedAt ? Math.floor(((d.actualCloseDate ? new Date(d.actualCloseDate).getTime() : new Date().getTime()) - new Date(d.reportedAt).getTime()) / (1000 * 3600 * 24)) : ''
     ]);
 
