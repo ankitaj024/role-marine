@@ -557,11 +557,41 @@ export class VesselService {
     }
   }
 
-  async getVesselStats(id: string, companyId: string) {
+  async getVesselStats(id: string, companyId: string, userId?: string, role?: any) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
+
+      const rawRole = typeof role === 'string' ? role : role?.name;
+      const roleName = rawRole?.toLowerCase()?.trim();
+      const adminRoles = ['super-admin', 'super admin', 'system administrator', 'system adminstrator'];
+
+      const isSubAdmin = !roleName || !adminRoles.includes(roleName);
+
+      if (userId && isSubAdmin) {
+        const user = await this.prisma.user.findUnique({
+          where: { id: userId },
+          select: { fleetId: true, vesselIds: true },
+        });
+
+        if (user) {
+          if (roleName === 'fleet manager') {
+            const vessel = await this.prisma.vessel.findUnique({
+              where: { id },
+              select: { fleetId: true },
+            });
+            if (!vessel || vessel.fleetId !== user.fleetId) {
+              throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+            }
+          } else if (roleName === 'superintendent' || roleName === 'vessel staff') {
+            if (!user.vesselIds || !user.vesselIds.includes(id)) {
+              throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+            }
+          }
+        }
+      }
+
       const vessel = await this.prisma.vessel.findFirst({
         where: { id, companyId, isDeleted: false },
       });
