@@ -18,7 +18,7 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-import { VesselStatus, DefectStatus, DefectSeverity } from '@prisma/client';
+import { VesselStatus, DefectStatus, DefectSeverity, Prisma } from '@prisma/client';
 import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
 import { plainToInstance } from 'class-transformer';
@@ -557,18 +557,15 @@ export class VesselService {
     }
   }
 
-  async getVesselStats(id: string, companyId: string, userId?: string, role?: any) {
+  async getVesselStats(companyId: string, id?: string, userId?: string, role?: any) {
     try {
-      if (!id) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-
       const rawRole = typeof role === 'string' ? role : role?.name;
       const roleName = rawRole?.toLowerCase()?.trim();
       const adminRoles = ['super-admin', 'super admin', 'system administrator', 'system adminstrator'];
 
       const isSubAdmin = !roleName || !adminRoles.includes(roleName);
 
+      let allowedVesselIds: string[] = [];
       if (userId && isSubAdmin) {
         const user = await this.prisma.user.findUnique({
           where: { id: userId },
@@ -577,31 +574,61 @@ export class VesselService {
 
         if (user) {
           if (roleName === 'fleet manager') {
-            const vessel = await this.prisma.vessel.findUnique({
-              where: { id },
-              select: { fleetId: true },
+            const vessels = await this.prisma.vessel.findMany({
+              where: { fleetId: user.fleetId, companyId, isDeleted: false },
+              select: { id: true },
             });
-            if (!vessel || vessel.fleetId !== user.fleetId) {
-              throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
-            }
+            allowedVesselIds = vessels.map(v => v.id);
           } else if (roleName === 'superintendent' || roleName === 'vessel staff') {
-            if (!user.vesselIds || !user.vesselIds.includes(id)) {
-              throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
-            }
+            allowedVesselIds = user.vesselIds || [];
           }
         }
       }
 
-      const vessel = await this.prisma.vessel.findFirst({
-        where: { id, companyId, isDeleted: false },
+      // Final where clause for vessels
+      const vesselWhere: Prisma.vesselWhereInput = {
+        companyId,
+        isDeleted: false,
+      };
+
+      if (isSubAdmin && userId) {
+        vesselWhere.id = { in: allowedVesselIds };
+      }
+
+      if (id) {
+        // If a specific ID is provided, it must be within allowedVesselIds if sub-admin
+        if (isSubAdmin && userId && !allowedVesselIds.includes(id)) {
+          throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+        }
+        vesselWhere.id = id;
+      }
+
+      // Check if any vessels exist for this filter
+      const vessels = await this.prisma.vessel.findMany({
+        where: vesselWhere,
+        select: { id: true },
       });
-      if (!vessel) {
-        throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+
+      const currentVesselIds = vessels.map(v => v.id);
+      if (currentVesselIds.length === 0) {
+        if (id) throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+        // If aggregated, return empty stats
+        return response(HttpStatus.OK, 'No vessels found for the given filters', {
+          totalDefects: "0",
+          openDefects: "0",
+          closedDefects: "0",
+          openDefectsPercentage: '0%',
+          criticalDefects: "0",
+          overdueDefects: "0",
+          avgCloseTime: '0.0',
+          rcaActive: "0",
+          resolutionRate: '0%',
+        });
       }
 
       const defects = await this.prisma.defect.findMany({
         where: {
-          vesselId: id,
+          vesselId: { in: currentVesselIds },
           companyId,
           isDeleted: false,
         },
