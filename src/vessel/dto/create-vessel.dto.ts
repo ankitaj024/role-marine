@@ -233,12 +233,30 @@ export class CreateVesselDto {
 
   @ApiProperty({
     example: 'uuid-user-id',
-    description: 'Assigned to user ID',
+    description: 'Assigned to user ID (Superintendent)',
     required: false,
   })
   @IsUUID()
   @IsOptional()
   assignedToId?: string;
+
+  @ApiProperty({
+    example: 'uuid-user-id',
+    description: 'Master (Captain) user ID',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  masterId?: string;
+
+  @ApiProperty({
+    example: 'uuid-user-id',
+    description: 'Chief Engineer user ID',
+    required: false,
+  })
+  @IsUUID()
+  @IsOptional()
+  chiefEngineerId?: string;
 }
 
 const OSV_SUB_CATEGORIES: vesselSubCatagory[] = [

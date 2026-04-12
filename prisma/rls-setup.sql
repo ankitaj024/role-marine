@@ -22,9 +22,8 @@ EXCEPTION WHEN duplicate_object THEN
   RAISE NOTICE 'Role "app_user" already exists — skipping CREATE.';
 END $$;
 
--- Allow the connection user to switch to app_user.
--- Replace neondb_owner with your DATABASE_URL user if different.
-GRANT app_user TO neondb_owner;
+-- Replace pulsemarine with your DATABASE_URL user if different.
+GRANT app_user TO pulsemarine;
 
 -- Grant schema visibility
 GRANT USAGE ON SCHEMA public TO app_user;

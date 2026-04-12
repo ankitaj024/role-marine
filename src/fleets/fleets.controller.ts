@@ -23,6 +23,7 @@ import { ApiBearerAuth, ApiOperation, ApiQuery, ApiResponse, ApiTags } from '@ne
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Fleets')
 @ApiBearerAuth('JWT-auth')
@@ -41,6 +42,7 @@ export class FleetsController {
 
     @Get()
     @ApiOperation({ summary: 'Get all fleets (filtered by company)' })
+    @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     @ApiQuery({ name: 'search', required: false, type: String })
     @ApiQuery({ name: 'page', required: false, type: Number })
     @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -50,7 +52,7 @@ export class FleetsController {
         @Query('page', new DefaultValuePipe(1), ParseIntPipe) page?: number,
         @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit?: number,
     ) {
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
@@ -59,8 +61,9 @@ export class FleetsController {
 
     @Get(':id')
     @ApiOperation({ summary: 'Get fleet by ID' })
+    @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
-        const companyId = req.user?.companyId;
+        const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }

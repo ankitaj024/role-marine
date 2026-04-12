@@ -56,7 +56,12 @@ export class CompanyService {
   // ----------------------------------------------
   // GET ALL COMPANIES
   // ----------------------------------------------
-  async findAllCompanies(page: number, limit: number, search: string) {
+  async findAllCompanies(
+    page: number,
+    limit: number,
+    search: string,
+    sortByName: 'asc' | 'desc' = 'asc'
+  ) {
     try {
       const skip = (page - 1) * limit;
       const where: Prisma.companyWhereInput = {
@@ -72,7 +77,7 @@ export class CompanyService {
           take: limit,
           where,
           orderBy: {
-            createdAt: 'desc',
+            name: sortByName,
           },
         }),
         this.prisma.company.count({ where }),

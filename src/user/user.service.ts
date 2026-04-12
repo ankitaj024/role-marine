@@ -145,7 +145,8 @@ export class UserService {
     page: number,
     limit: number,
     search: string,
-    role: string
+    role: string,
+    sortByName: 'asc' | 'desc' = 'asc'
   ) {
     try {
       // Check if company exists
@@ -178,7 +179,7 @@ export class UserService {
             ...(role === 'SUPER-ADMIN' && { company: { select: { name: true } } }),
           },
           orderBy: {
-            createdAt: 'desc',
+            name: sortByName,
           },
         }),
         this.prisma.user.count({ where }),
@@ -251,8 +252,13 @@ export class UserService {
         vesselWhereClauses.push({ id: { in: user.vesselIds } });
       }
 
-      if (user.role?.name === 'fleet manager' && user.fleetName) {
-        vesselWhereClauses.push({ fleet: { name: user.fleetName } });
+      if (user.role?.name === 'fleet manager') {
+        if (user.fleetId) {
+          vesselWhereClauses.push({ fleetId: user.fleetId });
+        } else if (user.fleetName) {
+          // fallback: legacy string-based lookup
+          vesselWhereClauses.push({ fleet: { name: user.fleetName } });
+        }
       }
 
       if (vesselWhereClauses.length > 0) {
@@ -349,6 +355,8 @@ export class UserService {
       if (updateUserDto.status) updateData.status = updateUserDto.status;
       if (updateUserDto.vesselIds) updateData.vesselIds = updateUserDto.vesselIds;
       if (updateUserDto.phoneNumber) updateData.phoneNumber = updateUserDto.phoneNumber;
+      if (updateUserDto.fleetId !== undefined) updateData.fleetId = updateUserDto.fleetId;
+      if (updateUserDto.fleetName !== undefined) updateData.fleetName = updateUserDto.fleetName;
       const updatedUser = await this.prisma.user.update({
         where: { id },
         data: updateData,

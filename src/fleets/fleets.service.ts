@@ -35,6 +35,15 @@ export class FleetsService {
                     throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
                 }
 
+                if (createFleetDto.fleetManagerId) {
+                    const manager = await tx.user.findUnique({
+                        where: { id: createFleetDto.fleetManagerId },
+                    });
+                    if (!manager) {
+                        throw new HttpException('Fleet manager user not found', HttpStatus.NOT_FOUND);
+                    }
+                }
+
                 const fleet = await tx.fleet.create({
                     data: createFleetDto,
                 });
@@ -58,14 +67,15 @@ export class FleetsService {
                     companyId,
                 };
 
-                const fleets = await tx.fleet.findMany({
-                    where,
-                    take: limit,
-                    skip: (page - 1) * limit,
-                    orderBy: { createdAt: 'desc' },
-                });
-
-                const total = await tx.fleet.count({ where });
+                const [fleets, total] = await Promise.all([
+                    tx.fleet.findMany({
+                        where,
+                        take: limit,
+                        skip: (page - 1) * limit,
+                        orderBy: { createdAt: 'desc' },
+                    }),
+                    tx.fleet.count({ where }),
+                ]);
 
                 return response(HttpStatus.OK, fleetFoundSuccessfully, { fleets, total, page, limit });
             });
@@ -121,6 +131,15 @@ export class FleetsService {
                     });
                     if (duplicate) {
                         throw new HttpException(fleetAlreadyExists, HttpStatus.BAD_REQUEST);
+                    }
+                }
+
+                if (updateFleetDto.fleetManagerId) {
+                    const manager = await tx.user.findUnique({
+                        where: { id: updateFleetDto.fleetManagerId },
+                    });
+                    if (!manager) {
+                        throw new HttpException('Fleet manager user not found', HttpStatus.NOT_FOUND);
                     }
                 }
 

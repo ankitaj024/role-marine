@@ -7,6 +7,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { companyIdRequired } from '../utils/constant';
+import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Users')
 @ApiBearerAuth('JWT-auth')
@@ -26,27 +27,31 @@ export class UserController {
 
   @Get()
   @ApiOperation({ summary: 'Get all users with pagination and search' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
 
   @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
+  @ApiQuery({ name: 'sortByName', required: false, enum: ['asc', 'desc'], description: 'Sort by name (asc or desc)', example: 'asc' })
   @ApiResponse({ status: 200, description: 'List of users retrieved successfully' })
   findAllUsers(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search') search: string = '',
+    @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
     @Request() req: any
   ) {
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     const role = req.user.role
-    return this.userService.findAllUsers(companyId, page, limit, search, role);
+    return this.userService.findAllUsers(companyId, page, limit, search, role, sortByName);
   }
 
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
   @ApiResponse({ status: 200, description: 'User found successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
@@ -55,7 +60,7 @@ export class UserController {
     @Request() req: any
   ) {
     const role = req.user.role;
-    const companyId = req.user?.companyId;
+    const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }

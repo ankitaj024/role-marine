@@ -18,6 +18,7 @@ import {
   userNotFoundWithIdAssign,
   fleetNotFound,
   pleaseProvideValidCompanyId,
+  onlySuperintendentCanBeAssigned,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -103,7 +104,8 @@ export class DefectService {
           throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
-        const vessel = await tx.vessel.findFirst({
+        // Check vessel exists and get vessel name
+        const vessel = await this.prisma.vessel.findFirst({
           where: {
             id: createDefectDto.vesselId,
             companyId: createDefectDto.companyId,
@@ -121,8 +123,9 @@ export class DefectService {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
+        // Check assignedTo user exists if provided
         if (createDefectDto.assignedToId) {
-          const assignedToUser = await tx.user.findUnique({
+          const assignedToUser = await this.prisma.user.findUnique({
             where: { id: createDefectDto.assignedToId },
           });
           if (!assignedToUser) {
@@ -232,12 +235,13 @@ export class DefectService {
             }
 
             if (dto.assignedToId) {
-              const assignedToUser = await tx.user.findUnique({ where: { id: dto.assignedToId } });
-              if (!assignedToUser) {
+              const usr = await tx.user.findUnique({ where: { id: dto.assignedToId } });
+              if (!usr) {
                 throw new HttpException(`Assigned To User ID ${dto.assignedToId} not found`, HttpStatus.BAD_REQUEST);
               }
             }
 
+            // Auto-populate vesselName if missing
             const finalVesselName = dto.vesselName || vessel.vesselName;
 
             const existingDefect = await tx.defect.findFirst({
@@ -298,6 +302,7 @@ export class DefectService {
   // Mapping for Realistic CSV Headers -> DTO Properties
   private readonly CSV_HEADER_MAPPING = {
     'Defect Title': 'title',
+    'Title': 'title',
     'Equipment Category': 'equipmentCategory',
     'Equipment Subcategory': 'equipmentSubcatagory',
     'Equipment Name': 'equipmentName',
@@ -305,6 +310,8 @@ export class DefectService {
     'Reported By': 'reportedByName',
     'Rank': 'rank',
     'Status': 'status',
+    'Defect Status': 'status',
+    'Workflow Status': 'workflowStatus',
     'Client Name': 'clientName',
     'Superintendent Name': 'superintendentName',
     'Master Name': 'masterName',
@@ -313,25 +320,33 @@ export class DefectService {
     'Fleet ID': 'fleetId',
     'Defect Category': 'defectCategory',
     'Shore Asst. Required': 'shoreAssistRequired',
+    'Shore Assist Required': 'shoreAssistRequired',
     'Spares Available': 'sparesAvailableOnboard',
     'Impact on Ops': 'impactOnOperation',
+    'Impact on Operation': 'impactOnOperation',
     'PMS Status': 'plannedMaintenance',
     'VRN No': 'vrnNumber',
+    'VRN Number': 'vrnNumber',
     'Reported Date': 'reportedAt',
+    'Reported At': 'reportedAt',
     'Actual Date': 'defectActualDate',
     'Target Close Date': 'targetCloseDate',
     'Closed Date': 'actualCloseDate',
+    'Actual Close Date': 'actualCloseDate',
     'Description': 'descriptionOfDefect',
+    'Description of Defect': 'descriptionOfDefect',
     'Scope Repair': 'scopeOfRepair',
+    'Scope of Repair': 'scopeOfRepair',
     'Immediate Action': 'immediateActionTaken',
     'Root Cause': 'rootCauseAnalysis',
     'Prevent Action': 'actionToPreventRecurrence',
+    'Action to Prevent Recurrence': 'actionToPreventRecurrence',
     'Shore Remarks': 'shoreRemarks',
     'Assigned To ID': 'assignedToId',
     'Created By ID': 'createdById',
     'Vessel Report': 'vesselReport',
     'Superintendent Report': 'superintendentReport',
-    'Equipment Tags': 'equipmentTags'
+    'Equipment Tags': 'equipmentTags' // Special handling
   };
 
   mapRowToDto(row: any): CreateDefectCsvRowDto {
@@ -364,12 +379,33 @@ export class DefectService {
       }
     });
 
+    const individualTags = [];
+    const desktopTagHeaders = [
+      'Engine (Main, Aux, Emerg)', 'Steering (Gear, Rudders)', 'Propellers (Fixed, CPP, Thrusters)',
+      'Navigation / Bridge', 'LSA, FFA & Deck equipment', 'Electrical / Automation',
+      'Auxiliary system (Air, cooling, fuel)', 'Ballast / Bilge / Bunker / Cargo',
+      'Air Conditioning / Ventilation / Galley', 'Accommodation / Domestic',
+      'Safety and Security (Bridge/Deck)', 'Hull Structure'
+    ];
+    desktopTagHeaders.forEach(header => {
+      if (row[header] && (row[header] === 'Y' || row[header] === 'y' || row[header] === true)) {
+        individualTags.push(header);
+      }
+    });
+
+    // Handle Arrays (equipmentTags)
     if (dtoObj.equipmentTags) {
       if (typeof dtoObj.equipmentTags === 'string') {
         dtoObj.equipmentTags = dtoObj.equipmentTags.split(/[;,]/).map((t: string) => t.trim()).filter(Boolean);
       } else if (!Array.isArray(dtoObj.equipmentTags)) {
         delete dtoObj.equipmentTags;
       }
+    }
+
+    // Merge individual tags from Desktop template if any exist
+    if (individualTags.length > 0) {
+      if (!dtoObj.equipmentTags) dtoObj.equipmentTags = [];
+      dtoObj.equipmentTags = [...new Set([...dtoObj.equipmentTags, ...individualTags])];
     }
 
     Object.keys(dtoObj).forEach((key) => {
@@ -394,6 +430,7 @@ export class DefectService {
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
+    userId?: string,
     workflowStatus?: WorkflowStatus,
     fromDate?: string,
     toDate?: string,
@@ -407,25 +444,69 @@ export class DefectService {
           throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
-        const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role, workflowStatus, fromDate, toDate);
+        const where = await this.buildWhereClause(tx, companyId, vesselId, search, status, severity, role, userId, workflowStatus, fromDate, toDate);
 
-        const defects = await tx.defect.findMany({
-          skip: (page - 1) * limit,
-          take: limit,
-          where,
-          include: {
-            company: { select: { id: true, name: true } },
-            vessel: { select: { id: true, vesselName: true, imoNumber: true } },
-            createdBy: { select: { id: true, name: true, email: true } },
-            assignedTo: { select: { id: true, name: true, email: true } },
-            attachments: { select: { id: true, fileUrl: true, uploadedAt: true } },
-            comments: { select: { id: true, comment: true } },
-            fleet: { select: { id: true, name: true } },
-          },
-          orderBy: { createdAt: 'desc' },
-        });
+        const [defects, total] = await Promise.all([
+          tx.defect.findMany({
+            skip: (page - 1) * limit,
+            take: limit,
+            where,
+            include: {
+              company: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+              vessel: {
+                select: {
+                  id: true,
+                  vesselName: true,
+                  imoNumber: true,
+                },
+              },
+              createdBy: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                },
+              },
+              assignedTo: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                },
+              },
+              attachments: {
+                select: {
+                  id: true,
+                  fileUrl: true,
+                  uploadedAt: true,
+                },
+              },
+              comments: {
+                select: {
+                  id: true,
+                  comment: true,
+                },
+              },
+              fleet: {
+                select: {
+                  id: true,
+                  name: true,
+                },
+              },
+            },
+            orderBy: {
+              createdAt: 'desc',
+            },
+          }),
+          tx.defect.count({ where }),
+        ]);
 
-        return response(HttpStatus.OK, defectfoundSuccessfully, defects);
+        return response(HttpStatus.OK, defectfoundSuccessfully, { defects, total, page, limit });
       });
     } catch (error) {
       return errorResponse(
@@ -475,20 +556,27 @@ export class DefectService {
     }
   }
 
-  // Helper to build where clause — no DB calls, no changes needed
-  private buildWhereClause(
+  // Helper to build where clause
+  private async buildWhereClause(
+    tx: any,
     companyId: string,
     vesselId?: string,
     search: string = '',
     status?: DefectStatus,
     severity?: DefectSeverity,
-    role?: string,
+    role?: any,
+    userId?: string,
     workflowStatus?: WorkflowStatus,
     fromDate?: string,
     toDate?: string,
-  ): any {
-    const where: any = {
-      OR: [
+  ): Promise<any> {
+    const rawRole = typeof role === 'string' ? role : role?.name;
+    const roleName = rawRole?.toLowerCase()?.trim();
+
+    const where: any = {};
+
+    if (search && search.trim() !== '' && search !== 'search') {
+      where.OR = [
         { defectNumber: { contains: search, mode: 'insensitive' } },
         { title: { contains: search, mode: 'insensitive' } },
         { equipmentSubcatagory: { contains: search, mode: 'insensitive' } },
@@ -499,17 +587,50 @@ export class DefectService {
         { superintendentName: { contains: search, mode: 'insensitive' } },
         { masterName: { contains: search, mode: 'insensitive' } },
         { chiefEngineerName: { contains: search, mode: 'insensitive' } },
-      ],
-    };
+        { vesselOSVDPType: { contains: search, mode: 'insensitive' } },
+      ];
+    }
 
-    if (role !== 'SUPER-ADMIN') {
+    const adminRoles = ['super-admin', 'super admin', 'system administrator', 'system adminstrator'];
+    if (!roleName || !adminRoles.includes(roleName)) {
       where.isDeleted = false;
     }
 
     where.companyId = companyId;
 
-    if (vesselId) {
-      where.vesselId = vesselId;
+    // Role-based filtering logic
+    if (userId && roleName) {
+      if (roleName === 'fleet manager') {
+        const usr = await tx.user.findUnique({
+          where: { id: userId },
+          select: { fleetId: true },
+        });
+        if (usr?.fleetId) {
+          where.fleetId = usr.fleetId;
+        }
+      } else if (roleName === 'superintendent' || roleName === 'vessel staff') {
+        const usr = await tx.user.findUnique({
+          where: { id: userId },
+          select: { vesselIds: true },
+        });
+        if (usr?.vesselIds && usr.vesselIds.length > 0) {
+          where.vesselId = { in: usr.vesselIds };
+        }
+      }
+    }
+
+    if (vesselId && vesselId !== 'vesselId') {
+      // If a specific vesselId is requested, we ensure it's within the allowed vessels for the user
+      if (where.vesselId && typeof where.vesselId === 'object' && where.vesselId.in) {
+        if (where.vesselId.in.includes(vesselId)) {
+          where.vesselId = vesselId;
+        } else {
+          // If the requested vesselId is not in the allowed list, return nothing
+          where.vesselId = '00000000-0000-0000-0000-000000000000'; // Invalid UUID instead of 'none' to avoid type errors
+        }
+      } else {
+        where.vesselId = vesselId;
+      }
     }
 
     if (status) {
@@ -524,15 +645,24 @@ export class DefectService {
       where.workflowStatus = workflowStatus;
     }
 
-    if (fromDate || toDate) {
+    if ((fromDate && fromDate !== 'fromDate') || (toDate && toDate !== 'toDate')) {
       where.reportedAt = {};
-      if (fromDate) {
-        where.reportedAt.gte = new Date(fromDate);
+      if (fromDate && fromDate !== 'fromDate') {
+        const from = new Date(fromDate);
+        if (!isNaN(from.getTime())) {
+          where.reportedAt.gte = from;
+        }
       }
-      if (toDate) {
+      if (toDate && toDate !== 'toDate') {
         const to = new Date(toDate);
-        to.setHours(23, 59, 59, 999);
-        where.reportedAt.lte = to;
+        if (!isNaN(to.getTime())) {
+          to.setHours(23, 59, 59, 999);
+          where.reportedAt.lte = to;
+        }
+      }
+      // If no valid dates were added, remove the reportedAt filter
+      if (Object.keys(where.reportedAt).length === 0) {
+        delete where.reportedAt;
       }
     }
 
@@ -550,6 +680,7 @@ export class DefectService {
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
+    userId?: string,
   ): Promise<Buffer> {
     const defects = await this.prisma.withRLS(user, async (tx) => {
       const company = await tx.company.findUnique({ where: { id: companyId } });
@@ -557,7 +688,7 @@ export class DefectService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      const where = this.buildWhereClause(companyId, vesselId, search, status, severity, role);
+      const where = await this.buildWhereClause(tx, companyId, vesselId, search, status, severity, role, userId);
 
       return tx.defect.findMany({
         where,
@@ -569,63 +700,53 @@ export class DefectService {
         },
         orderBy: { createdAt: 'desc' },
       });
-    });
+    }) as any[];
 
     const fmt = (d: Date | null) =>
       d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
 
     const headers = [
-      'Defect Number', 'Title', 'Status', 'Workflow Status', 'Severity',
-      'Vessel Name', 'Vessel IMO', 'Fleet', 'Department',
-      'Reported By', 'Rank', 'Reported At', 'Target Close Date', 'Actual Close Date',
-      'Equipment Category', 'Equipment Subcategory', 'Equipment Name',
-      'Defect Category', 'Shore Assist Required', 'Spares Available',
-      'Impact on Operation', 'PMS Status', 'VRN Number',
-      'Description', 'Scope of Repair', 'Immediate Action',
-      'Root Cause', 'Action to Prevent Recurrence', 'Shore Remarks',
-      'Vessel Report', 'Vessel Report Date', 'Superintendent Report', 'Superintendent Report Date', 'Fleet Manager Report', 'Fleet Manager Report Date',
-      'Created By', 'Assigned To', 'Created At',
+      'Defect Number',
+      'Vessel Name',
+      'Equipment Name',
+      'Title',
+      'Description',
+      'Immediate Action',
+      'Supdt. Closeout Remarks',
+      'Severity',
+      'Defect Status',
+      'Workflow Status',
+      'Department',
+      'Assigned To',
+      'Defect Category',
+      'VRN Number',
+      'Reported On',
+      'Target Close Date',
+      'Actual Close Date',
+      'Vessel OSV DP Type',
+      'Aging'
     ];
 
     const rows = defects.map(d => [
-      d.defectNumber,
-      d.title,
-      d.status,
-      d.workflowStatus,
-      d.severity,
+      d.defectNumber || '',
       d.vesselName || d.vessel?.vesselName || '',
-      d.vessel?.imoNumber ? d.vessel.imoNumber.toString() : '',
-      d.fleet?.name || '',
+      d.equipmentName || '',
+      d.title || '',
+      d.descriptionOfDefect || '',
+      d.immediateActionTaken || '',
+      d.shoreRemarks || '',
+      d.severity || '',
+      d.status || '',
+      d.workflowStatus || '',
       d.department || '',
-      d.reportedByName || '',
-      d.rank || '',
+      d.assignedTo?.name || '',
+      d.defectCategory || '',
+      d.vrnNumber || '',
       fmt(d.reportedAt),
       fmt(d.targetCloseDate),
       fmt(d.actualCloseDate),
-      d.equipmentCategory,
-      d.equipmentSubcatagory || '',
-      d.equipmentName || '',
-      d.defectCategory || '',
-      d.shoreAssistRequired || '',
-      d.sparesAvailableOnboard || '',
-      d.impactOnOperation || '',
-      d.plannedMaintenance || '',
-      d.vrnNumber || '',
-      d.descriptionOfDefect || '',
-      d.scopeOfRepair || '',
-      d.immediateActionTaken || '',
-      d.rootCauseAnalysis || '',
-      d.actionToPreventRecurrence || '',
-      d.shoreRemarks || '',
-      d.vesselReport || '',
-      fmt(d.vesselReportDate),
-      d.superintendentReport || '',
-      fmt(d.superintendentReportDate),
-      d.fleetManagerReport || '',
-      fmt(d.fleetManagerReportDate),
-      d.createdBy?.name || '',
-      d.assignedTo?.name || '',
-      fmt(d.createdAt),
+      d.vesselOSVDPType || '',
+      d.reportedAt ? Math.floor(((d.actualCloseDate ? new Date(d.actualCloseDate).getTime() : new Date().getTime()) - new Date(d.reportedAt).getTime()) / (1000 * 3600 * 24)) : ''
     ]);
 
     const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
@@ -737,8 +858,9 @@ export class DefectService {
           updateData.vesselName = defect.vesselName;
         }
 
+        // Check assignedTo user exists if being updated
         if (updateDefectDto.assignedToId) {
-          const assignedToUser = await tx.user.findUnique({
+          const assignedToUser = await this.prisma.user.findUnique({
             where: { id: updateDefectDto.assignedToId },
           });
           if (!assignedToUser) {
