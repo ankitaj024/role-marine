@@ -26,26 +26,24 @@ export class DefectCommentController {
   create(@Body() createDefectCommentDto: CreateDefectCommentDto, @Request() req: any) {
     const authorId = req.user?.id;
     const companyId = extractCompanyId(req);
-    return this.defectCommentService.create(createDefectCommentDto, authorId, companyId);
+    return this.defectCommentService.create(req.user, createDefectCommentDto, authorId, companyId);
   }
 
   @Get('defect/:defectId')
   @ApiOperation({ summary: 'Get all comments for a defect' })
   @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'defectId', type: String, description: 'Defect ID' })
-
   @ApiResponse({ status: 200, description: 'List of comments retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findAll(
     @Param('defectId', new ParseUUIDPipe()) defectId: string,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.defectCommentService.findAll(defectId, companyId);
+    return this.defectCommentService.findAll(req.user, defectId, companyId);
   }
 
   @Get(':id')
@@ -62,7 +60,7 @@ export class DefectCommentController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.defectCommentService.findOne(id, companyId);
+    return this.defectCommentService.findOne(req.user, id, companyId);
   }
 
   @Patch(':id')
@@ -78,13 +76,12 @@ export class DefectCommentController {
     @Body() updateDefectCommentDto: UpdateDefectCommentDto,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
     const companyId = extractCompanyId(req);
     const userId = req.user?.id;
     if (!userId) {
       throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
-    return this.defectCommentService.update(id, companyId, updateDefectCommentDto, userId);
+    return this.defectCommentService.update(req.user, id, companyId, updateDefectCommentDto, userId);
   }
 
   @Delete(':id')
@@ -101,7 +98,6 @@ export class DefectCommentController {
     if (!userId) {
       throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
-    return this.defectCommentService.delete(id, userId);
+    return this.defectCommentService.delete(req.user, id, userId);
   }
 }
-

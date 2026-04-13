@@ -13,12 +13,14 @@ import {
     DepartmentPieDataDto,
 } from './dto/dashboard-response.dto';
 import { DefectStatus, DefectSeverity, EquipmentCategory, WorkflowStatus } from '@prisma/client';
+import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 
 @Injectable()
 export class AnalyticsService {
     constructor(private readonly prisma: PrismaService) { }
 
     async getDashboardData(
+        user: RlsUserContext,
         companyId: string,
         vesselIds?: string | string[],
         fleetIds?: string | string[],
@@ -105,32 +107,38 @@ export class AnalyticsService {
             }
         }
 
-        const allDefects = await this.prisma.defect.findMany({
-            where: whereClause,
-            select: {
-                id: true,
-                status: true,
-                severity: true,
-                createdAt: true,
-                reportedAt: true,
-                targetCloseDate: true,
-                actualCloseDate: true,
-                defectCategory: true,
-                department: true,
-                rootCauseAnalysis: true,
-                vessel: {
-                    select: {
-                        id: true,
-                        vesselName: true,
+        const { allDefects, tableData } = await this.prisma.withRLS(user, async (tx) => {
+            const allDefects = await tx.defect.findMany({
+                where: whereClause,
+                select: {
+                    id: true,
+                    status: true,
+                    severity: true,
+                    createdAt: true,
+                    reportedAt: true,
+                    targetCloseDate: true,
+                    actualCloseDate: true,
+                    defectCategory: true,
+                    department: true,
+                    rootCauseAnalysis: true,
+                    vessel: {
+                        select: {
+                            id: true,
+                            vesselName: true,
+                        },
+                    },
+                    fleet: {
+                        select: {
+                            id: true,
+                            name: true,
+                        },
                     },
                 },
-                fleet: {
-                    select: {
-                        id: true,
-                        name: true,
-                    },
-                },
-            },
+            });
+
+            const tableData = await this.fetchTableData(tx, whereClause);
+
+            return { allDefects, tableData };
         });
 
         const stats = this.calculateStats(allDefects);
@@ -141,9 +149,6 @@ export class AnalyticsService {
         const eventCategoryData = this.calculateEventCategoryData(allDefects);
         const agingData = this.calculateAgingData(allDefects);
         const departmentPieData = this.calculateDepartmentPieData(allDefects);
-
-        // Fetch Table Data separately to get details
-        const tableData = await this.fetchTableData(whereClause);
 
         return {
             stats,
@@ -208,9 +213,6 @@ export class AnalyticsService {
     }
 
     private calculateLineChartData(defects: any[]): LineChartDataDto[] {
-        // Group by Month-Year (e.g., "Jan 2024") or just Month if range is small, 
-        // but mock shows hybrid "YYYY" then "Mon". 
-        // Let's implement a standard "Mon YYYY" grouping for simplicity and robustness.
         const grouped = defects.reduce((acc, curr) => {
             const date = new Date(curr.createdAt);
             const key = date.toLocaleString('default', { month: 'short', year: 'numeric' }); // e.g., "Jan 2024"
@@ -225,8 +227,6 @@ export class AnalyticsService {
     }
 
     private calculateSankeyData(stats: StatsDto): SankeyDataDto {
-        // Basic Sankey based on Stats
-        // Parsing strings back to numbers (removing commas and %)
         const total = parseFloat(stats.totalDefects.replace(/,/g, ''));
         const closed = parseFloat(stats.closedDefects.replace(/,/g, ''));
         const open = parseFloat(stats.openDefects.replace(/,/g, ''));
@@ -271,7 +271,6 @@ export class AnalyticsService {
             return acc;
         }, {});
 
-        // Predefined colors or generate them
         const colors = ['#7C3AED', '#F97316', '#2DD4BF', '#FDE68A', '#1E3A8A', '#3B82F6'];
 
         return Object.entries(grouped).map(([name, value], index) => ({
@@ -320,7 +319,6 @@ export class AnalyticsService {
         };
 
         defects.forEach((d) => {
-            // Only count OPEN defects for aging (usually)
             if (d.status !== DefectStatus.CLOSED && d.reportedAt) {
                 const reported = new Date(d.reportedAt);
                 const diffTime = Math.abs(now.getTime() - reported.getTime());
@@ -341,8 +339,8 @@ export class AnalyticsService {
         ];
     }
 
-    private async fetchTableData(whereClause: any): Promise<TableDataDto[]> {
-        const defects = await this.prisma.defect.findMany({
+    private async fetchTableData(tx: any, whereClause: any): Promise<TableDataDto[]> {
+        const defects = await tx.defect.findMany({
             where: whereClause,
             take: 10, // Top 10 most recent
             orderBy: { createdAt: 'desc' },

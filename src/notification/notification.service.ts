@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateNotificationDto } from './dto/create-notification.dto';
 import { EmailService } from '../email/email.service';
+import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 
 @Injectable()
 export class NotificationService {
@@ -10,12 +11,17 @@ export class NotificationService {
         private readonly emailService: EmailService
     ) { }
 
+    // NOTE: create() is intentionally NOT wrapped in withRLS.
+    // Notifications are created by the system on behalf of other users
+    // (e.g. assigning a defect to user B). The RLS WITH CHECK policy for
+    // notifications requires userId = current_user_id, which would reject
+    // writes for a different recipient. This method runs as the DB owner
+    // (BYPASSRLS) so it can insert for any userId.
     async create(createNotificationDto: CreateNotificationDto) {
         const notification = await this.prisma.notification.create({
             data: createNotificationDto as any,
         });
 
-        // Send email notification
         try {
             const user = await this.prisma.user.findUnique({
                 where: { id: createNotificationDto.userId },
@@ -31,73 +37,75 @@ export class NotificationService {
             }
         } catch (error) {
             console.error('Failed to send notification email:', error);
-            // Don't fail the request if email fails
         }
 
         return notification;
     }
 
-    async findAll(userId: string, page: number = 1, limit: number = 10, isRead?: boolean, companyId?: string) {
+    async findAll(user: RlsUserContext, userId: string, page: number = 1, limit: number = 10, isRead?: boolean, companyId?: string) {
         const skip = (page - 1) * limit;
-        const where: any = { userId };
 
-        if (companyId) {
-            where.companyId = companyId;
-        }
+        return this.prisma.withRLS(user, async (tx) => {
+            const where: any = { userId };
 
-        if (isRead !== undefined) {
-            where.isRead = isRead;
-        }
+            if (companyId) {
+                where.companyId = companyId;
+            }
 
-        const [data, total] = await Promise.all([
-            this.prisma.notification.findMany({
-                where,
-                skip,
-                take: limit,
-                orderBy: { createdAt: 'desc' },
-            }),
-            this.prisma.notification.count({ where }),
-        ]);
+            if (isRead !== undefined) {
+                where.isRead = isRead;
+            }
 
-        // Count unread
-        const unreadCount = await this.prisma.notification.count({
-            where: { userId, isRead: false },
-        });
+            const [data, total] = await Promise.all([
+                tx.notification.findMany({
+                    where,
+                    skip,
+                    take: limit,
+                    orderBy: { createdAt: 'desc' },
+                }),
+                tx.notification.count({ where }),
+            ]);
 
-        return {
-            data,
-            meta: {
-                total,
-                page,
-                limit,
-                totalPages: Math.ceil(total / limit),
-                unreadCount,
-            },
-        };
-    }
+            const unreadCount = await tx.notification.count({
+                where: { userId, isRead: false },
+            });
 
-    async markAsRead(id: string, userId: string, companyId?: string) {
-        // Ensure the notification belongs to the user
-        // We can use updateMany to avoid a separate check, or findFirst then update
-        // UpdateMany returns a count, which is safer for authorization implicitly
-        const result = await this.prisma.notification.updateMany({
-            where: { id, userId, companyId },
-            data: { isRead: true },
-        });
-
-        return result;
-    }
-
-    async markAllAsRead(userId: string, companyId?: string) {
-        return this.prisma.notification.updateMany({
-            where: { userId, isRead: false, companyId },
-            data: { isRead: true },
+            return {
+                data,
+                meta: {
+                    total,
+                    page,
+                    limit,
+                    totalPages: Math.ceil(total / limit),
+                    unreadCount,
+                },
+            };
         });
     }
 
-    async remove(id: string, userId: string, companyId?: string) {
-        return this.prisma.notification.deleteMany({
-            where: { id, userId, companyId },
+    async markAsRead(user: RlsUserContext, id: string, userId: string, companyId?: string) {
+        return this.prisma.withRLS(user, async (tx) => {
+            return tx.notification.updateMany({
+                where: { id, userId, companyId },
+                data: { isRead: true },
+            });
+        });
+    }
+
+    async markAllAsRead(user: RlsUserContext, userId: string, companyId?: string) {
+        return this.prisma.withRLS(user, async (tx) => {
+            return tx.notification.updateMany({
+                where: { userId, isRead: false, companyId },
+                data: { isRead: true },
+            });
+        });
+    }
+
+    async remove(user: RlsUserContext, id: string, userId: string, companyId?: string) {
+        return this.prisma.withRLS(user, async (tx) => {
+            return tx.notification.deleteMany({
+                where: { id, userId, companyId },
+            });
         });
     }
 }

@@ -16,8 +16,6 @@ import { extractCompanyId } from '../utils/common';
 export class DefectAttachmentController {
   constructor(private readonly defectAttachmentService: DefectAttachmentService) { }
 
-
-
   @Post()
   @ApiOperation({ summary: 'Create a new defect attachment' })
   @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
@@ -31,30 +29,25 @@ export class DefectAttachmentController {
       uploadedById = createDefectAttachmentDto.uploadedBy;
     }
     const companyId = extractCompanyId(req);
-    return this.defectAttachmentService.create(createDefectAttachmentDto, uploadedById, companyId);
+    return this.defectAttachmentService.create(req.user, createDefectAttachmentDto, uploadedById, companyId);
   }
-
 
   @Get('defect/:defectId')
   @ApiOperation({ summary: 'Get all attachments for a defect' })
   @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'defectId', type: String, description: 'Defect ID' })
-
   @ApiResponse({ status: 200, description: 'List of attachments retrieved successfully' })
   @ApiResponse({ status: 404, description: 'Defect not found' })
   findAll(
     @Param('defectId', new ParseUUIDPipe()) defectId: string,
     @Request() req: any
   ) {
-    // Use companyId from authenticated user if not provided
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-
-    return this.defectAttachmentService.findAll(defectId, companyId);
+    return this.defectAttachmentService.findAll(req.user, defectId, companyId);
   }
-
 
   @Get(':id')
   @ApiOperation({ summary: 'Get defect attachment by ID' })
@@ -70,10 +63,10 @@ export class DefectAttachmentController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.defectAttachmentService.findOne(id, companyId);
+    return this.defectAttachmentService.findOne(req.user, id, companyId);
   }
 
-  @Patch(':id',)
+  @Patch(':id')
   @ApiOperation({ summary: 'Update defect attachment by ID' })
   @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'Attachment ID' })
@@ -91,9 +84,8 @@ export class DefectAttachmentController {
     if (!userId) {
       throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
-    return this.defectAttachmentService.update(id, companyId, updateDefectAttachmentDto, userId);
+    return this.defectAttachmentService.update(req.user, id, companyId, updateDefectAttachmentDto, userId);
   }
-
 
   @Delete(':id')
   @ApiOperation({ summary: 'Delete defect attachment by ID' })
@@ -109,7 +101,6 @@ export class DefectAttachmentController {
     if (!userId) {
       throw new HttpException(userNotAuthenticated, HttpStatus.UNAUTHORIZED);
     }
-    return this.defectAttachmentService.delete(id, userId);
+    return this.defectAttachmentService.delete(req.user, id, userId);
   }
 }
-

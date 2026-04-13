@@ -20,6 +20,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
 import { errorResponse, response } from '../utils/common';
+import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 
 @Injectable()
 export class DefectAttachmentService {
@@ -31,57 +32,55 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // CREATE DEFECT ATTACHMENT
   // ----------------------------------------------
-  async create(createDefectAttachmentDto: CreateDefectAttachmentDto, uploadedById: string, companyId?: string) {
+  async create(user: RlsUserContext, createDefectAttachmentDto: CreateDefectAttachmentDto, uploadedById: string, companyId?: string) {
     try {
       if (!createDefectAttachmentDto) {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
       }
 
-      // Check defect exists
-      const defect = await this.prisma.defect.findUnique({
-        where: { id: createDefectAttachmentDto.defectId }
-      });
-      if (!defect) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Check user exists
-      if (uploadedById) {
-        const user = await this.prisma.user.findUnique({ where: { id: uploadedById } });
-        if (!user) {
-          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+      return await this.prisma.withRLS(user, async (tx) => {
+        const defect = await tx.defect.findUnique({
+          where: { id: createDefectAttachmentDto.defectId }
+        });
+        if (!defect) {
+          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
         }
-      }
 
+        if (uploadedById) {
+          const userRecord = await tx.user.findUnique({ where: { id: uploadedById } });
+          if (!userRecord) {
+            throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+          }
+        }
 
-
-      const newAttachment = await this.prisma.defectAttachment.create({
-        data: {
-          defectId: createDefectAttachmentDto.defectId,
-          fileUrl: createDefectAttachmentDto.fileUrl,
-          uploadedBy: uploadedById || null,
-          companyId: companyId || defect.companyId,
-        } as any,
-        include: {
-          defect: {
-            select: {
-              id: true,
-              defectNumber: true,
-              title: true,
-              status: true,
+        const newAttachment = await tx.defectAttachment.create({
+          data: {
+            defectId: createDefectAttachmentDto.defectId,
+            fileUrl: createDefectAttachmentDto.fileUrl,
+            uploadedBy: uploadedById || null,
+            companyId: companyId || defect.companyId,
+          } as any,
+          include: {
+            defect: {
+              select: {
+                id: true,
+                defectNumber: true,
+                title: true,
+                status: true,
+              },
+            },
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
             },
           },
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
+        });
+
+        return response(HttpStatus.CREATED, defectAttachmentCreatedSuccessfully, newAttachment);
       });
-
-      return response(HttpStatus.CREATED, defectAttachmentCreatedSuccessfully, newAttachment);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
@@ -90,38 +89,37 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // GET ALL ATTACHMENTS FOR A DEFECT
   // ----------------------------------------------
-  async findAll(defectId: string, companyId?: string) {
+  async findAll(user: RlsUserContext, defectId: string, companyId?: string) {
     try {
       if (!defectId) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      // Check defect exists and belongs to company if companyId provided
-      const defect = await this.prisma.defect.findFirst({
-        where: { id: defectId, companyId },
-      });
+      return await this.prisma.withRLS(user, async (tx) => {
+        const defect = await tx.defect.findFirst({
+          where: { id: defectId, companyId },
+        });
 
-      if (!defect) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-      }
+        if (!defect) {
+          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+        }
 
-      const attachments = await this.prisma.defectAttachment.findMany({
-        where: { defectId },
-        include: {
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
+        const attachments = await tx.defectAttachment.findMany({
+          where: { defectId },
+          include: {
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
             },
           },
-        },
-        orderBy: {
-          uploadedAt: 'desc',
-        },
-      });
+          orderBy: { uploadedAt: 'desc' },
+        });
 
-      return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachments);
+        return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachments);
+      });
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
@@ -130,46 +128,45 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // GET ATTACHMENT BY ID
   // ----------------------------------------------
-  // ----------------------------------------------
-  // GET ATTACHMENT BY ID
-  // ----------------------------------------------
-  async findOne(id: string, companyId?: string) {
+  async findOne(user: RlsUserContext, id: string, companyId?: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const attachment = await this.prisma.defectAttachment.findUnique({
-        where: { id },
-        include: {
-          defect: {
-            select: {
-              id: true,
-              defectNumber: true,
-              title: true,
-              status: true,
-              companyId: true,
+      return await this.prisma.withRLS(user, async (tx) => {
+        const attachment = await tx.defectAttachment.findUnique({
+          where: { id },
+          include: {
+            defect: {
+              select: {
+                id: true,
+                defectNumber: true,
+                title: true,
+                status: true,
+                companyId: true,
+              },
+            },
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
             },
           },
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
+        });
+
+        if (!attachment) {
+          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (attachment.defect.companyId !== companyId) {
+          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachment);
       });
-
-      if (!attachment) {
-        throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      if (attachment.defect.companyId !== companyId) {
-        throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachment);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
@@ -178,7 +175,7 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // UPDATE ATTACHMENT
   // ----------------------------------------------
-  async update(id: string, companyId: string, updateDefectAttachmentDto: UpdateDefectAttachmentDto, userId: string) {
+  async update(user: RlsUserContext, id: string, companyId: string, updateDefectAttachmentDto: UpdateDefectAttachmentDto, userId: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
@@ -188,61 +185,60 @@ export class DefectAttachmentService {
         throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
       }
 
-      // Check attachment exists and belongs to defect in company
-      const attachment = await this.prisma.defectAttachment.findUnique({
-        where: { id },
-        include: {
-          defect: {
-            select: {
-              id: true,
-              companyId: true,
+      return await this.prisma.withRLS(user, async (tx) => {
+        const attachment = await tx.defectAttachment.findUnique({
+          where: { id },
+          include: {
+            defect: {
+              select: {
+                id: true,
+                companyId: true,
+              },
             },
           },
-        },
+        });
+
+        if (!attachment) {
+          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (companyId && attachment.defect.companyId !== companyId) {
+          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (attachment.uploadedBy !== userId) {
+          throw new HttpException(updateOwnAttachmentOnly, HttpStatus.FORBIDDEN);
+        }
+
+        const updateData: any = {};
+        if (updateDefectAttachmentDto.fileUrl) {
+          updateData.fileUrl = updateDefectAttachmentDto.fileUrl.trim();
+        }
+
+        const updatedAttachment = await tx.defectAttachment.update({
+          where: { id },
+          data: updateData,
+          include: {
+            defect: {
+              select: {
+                id: true,
+                defectNumber: true,
+                title: true,
+                status: true,
+              },
+            },
+            user: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+              },
+            },
+          },
+        });
+
+        return response(HttpStatus.OK, defectAttachmentUpdatedSuccessfully, updatedAttachment);
       });
-
-      if (!attachment) {
-        throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Verify defect belongs to company if companyId is provided
-      if (companyId && attachment.defect.companyId !== companyId) {
-        throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Only allow uploader to update their own attachment
-      if (attachment.uploadedBy !== userId) {
-        throw new HttpException(updateOwnAttachmentOnly, HttpStatus.FORBIDDEN);
-      }
-
-      const updateData: any = {};
-      if (updateDefectAttachmentDto.fileUrl) {
-        updateData.fileUrl = updateDefectAttachmentDto.fileUrl.trim();
-      }
-
-      const updatedAttachment = await this.prisma.defectAttachment.update({
-        where: { id },
-        data: updateData,
-        include: {
-          defect: {
-            select: {
-              id: true,
-              defectNumber: true,
-              title: true,
-              status: true,
-            },
-          },
-          user: {
-            select: {
-              id: true,
-              name: true,
-              email: true,
-            },
-          },
-        },
-      });
-
-      return response(HttpStatus.OK, defectAttachmentUpdatedSuccessfully, updatedAttachment);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
@@ -251,50 +247,45 @@ export class DefectAttachmentService {
   // ----------------------------------------------
   // DELETE ATTACHMENT
   // ----------------------------------------------
-  async delete(id: string, userId: string) {
+  async delete(user: RlsUserContext, id: string, userId: string) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      // Check attachment exists
-      const attachment = await this.prisma.defectAttachment.findUnique({
-        where: { id },
-        include: {
-          defect: {
-            select: {
-              id: true,
-              companyId: true,
+      // Fetch attachment info inside RLS to respect row-level visibility
+      const { fileUrl } = await this.prisma.withRLS(user, async (tx) => {
+        const attachment = await tx.defectAttachment.findUnique({
+          where: { id },
+          include: {
+            defect: {
+              select: {
+                id: true,
+                companyId: true,
+              },
             },
           },
-        },
+        });
+
+        if (!attachment) {
+          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        await tx.defectAttachment.delete({ where: { id } });
+
+        return { fileUrl: attachment.fileUrl };
       });
 
-      if (!attachment) {
-        throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
-      }
-
-      // Only allow uploader to delete their own attachment (or admin roles)
-      // For now, allowing uploader only - can be extended for admin roles
-      // if (attachment.uploadedBy !== userId) {
-      //   throw new HttpException('You can only delete your own attachments', HttpStatus.FORBIDDEN);
-      // }
-
-      // Delete file from S3 bucket before deleting from database
+      // Delete from S3 OUTSIDE of the DB transaction
       try {
-        await this.uploadService.deleteFile(attachment.fileUrl);
+        await this.uploadService.deleteFile(fileUrl);
       } catch (error) {
-        // Log error but continue with database deletion
-        // This ensures database stays consistent even if S3 delete fails
-        console.error('Error deleting file from S3, continuing with database deletion:', error);
+        console.error('Error deleting file from S3, continuing:', error);
       }
 
-      const deletedAttachment = await this.prisma.defectAttachment.delete({ where: { id } });
-
-      return response(HttpStatus.OK, defectAttachmentDeletedSuccessfully, deletedAttachment);
+      return response(HttpStatus.OK, defectAttachmentDeletedSuccessfully, null);
     } catch (error) {
       return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
     }
   }
 }
-

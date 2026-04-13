@@ -16,6 +16,7 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
+import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 
 @Injectable()
 export class TagsService {
@@ -24,7 +25,7 @@ export class TagsService {
     // ----------------------------------------------
     // CREATE TAG
     // ----------------------------------------------
-    async create(createTagDto: CreateTagDto, user: any) {
+    async create(createTagDto: CreateTagDto, user: RlsUserContext) {
         try {
             if (!createTagDto) {
                 throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
@@ -38,28 +39,29 @@ export class TagsService {
 
             createTagDto.title = createTagDto.title.trim();
 
-            // Check if tag already exists for this company
-            const existingTag = await this.prisma.tag.findFirst({
-                where: {
-                    companyId: companyId,
-                    color: createTagDto.color,
-                    isDeleted: false
-                },
+            return await this.prisma.withRLS(user, async (tx) => {
+                const existingTag = await tx.tag.findFirst({
+                    where: {
+                        companyId: companyId,
+                        color: createTagDto.color,
+                        isDeleted: false
+                    },
+                });
+
+                if (existingTag) {
+                    throw new HttpException(tagColorAlreadyExists, HttpStatus.BAD_REQUEST);
+                }
+
+                const newTag = await tx.tag.create({
+                    data: {
+                        title: createTagDto.title,
+                        color: createTagDto.color,
+                        companyId: companyId,
+                    },
+                });
+
+                return response(HttpStatus.CREATED, tagCreatedSuccessfully, newTag);
             });
-
-            if (existingTag) {
-                throw new HttpException(tagColorAlreadyExists, HttpStatus.BAD_REQUEST);
-            }
-
-            const newTag = await this.prisma.tag.create({
-                data: {
-                    title: createTagDto.title,
-                    color: createTagDto.color,
-                    companyId: companyId,
-                },
-            });
-
-            return response(HttpStatus.CREATED, tagCreatedSuccessfully, newTag);
         } catch (error) {
             return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
         }
@@ -68,27 +70,29 @@ export class TagsService {
     // ----------------------------------------------
     // GET ALL TAGS
     // ----------------------------------------------
-    async findAllTags(page: number, limit: number, search: string, companyId: string) {
+    async findAllTags(user: RlsUserContext, page: number, limit: number, search: string, companyId: string) {
         try {
-            const whereCondition: any = {
-                isDeleted: false,
-            }
+            return await this.prisma.withRLS(user, async (tx) => {
+                const whereCondition: any = {
+                    isDeleted: false,
+                    companyId,
+                };
 
-            whereCondition.companyId = companyId;
+                if (search) {
+                    whereCondition.title = { contains: search, mode: 'insensitive' };
+                }
 
-            if (search) {
-                whereCondition.title = { contains: search, mode: 'insensitive' };
-            }
+                const tags = await tx.tag.findMany({
+                    skip: (page - 1) * limit,
+                    take: limit,
+                    where: whereCondition,
+                    orderBy: {
+                        createdAt: 'desc',
+                    },
+                });
 
-            const tags = await this.prisma.tag.findMany({
-                skip: (page - 1) * limit,
-                take: limit,
-                where: whereCondition,
-                orderBy: {
-                    createdAt: 'desc',
-                },
+                return response(HttpStatus.OK, tagFoundSuccessfully, tags);
             });
-            return response(HttpStatus.OK, tagFoundSuccessfully, tags);
         } catch (error) {
             return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
         }
@@ -97,27 +101,27 @@ export class TagsService {
     // ----------------------------------------------
     // GET TAG BY ID
     // ----------------------------------------------
-    async findTagById(id: string, companyId?: string) {
+    async findTagById(user: RlsUserContext, id: string, companyId?: string) {
         try {
             if (!id) {
                 throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
             }
 
-            const where: any = {
-                id,
-                isDeleted: false,
-                companyId
-            };
+            return await this.prisma.withRLS(user, async (tx) => {
+                const where: any = {
+                    id,
+                    isDeleted: false,
+                    companyId
+                };
 
-            const tag = await this.prisma.tag.findFirst({
-                where
+                const tag = await tx.tag.findFirst({ where });
+
+                if (!tag) {
+                    throw new HttpException(tagNotFound, HttpStatus.NOT_FOUND);
+                }
+
+                return response(HttpStatus.OK, tagFoundSuccessfully, tag);
             });
-
-            if (!tag) {
-                throw new HttpException(tagNotFound, HttpStatus.NOT_FOUND);
-            }
-
-            return response(HttpStatus.OK, tagFoundSuccessfully, tag);
         } catch (error) {
             return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
         }
@@ -126,48 +130,45 @@ export class TagsService {
     // ----------------------------------------------
     // UPDATE TAG
     // ----------------------------------------------
-    async updateTag(id: string, updateTagDto: UpdateTagDto) {
+    async updateTag(user: RlsUserContext, id: string, updateTagDto: UpdateTagDto) {
         try {
             if (!id) {
                 throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
             }
 
-            const tag = await this.prisma.tag.findFirst({
-                where: {
-                    id,
-                    isDeleted: false
-                }
-            });
-
-            if (!tag) {
-                throw new HttpException(tagNotFound, HttpStatus.NOT_FOUND);
-            }
-
-            if (updateTagDto.title) {
-                updateTagDto.title = updateTagDto.title.trim();
-
-                const existingTag = await this.prisma.tag.findFirst({
-                    where: {
-                        title: updateTagDto.title,
-                        companyId: tag.companyId,
-                        isDeleted: false,
-                        NOT: {
-                            id: id
-                        }
-                    },
+            return await this.prisma.withRLS(user, async (tx) => {
+                const tag = await tx.tag.findFirst({
+                    where: { id, isDeleted: false }
                 });
 
-                if (existingTag) {
-                    throw new HttpException(tagAlreadyExists, HttpStatus.BAD_REQUEST);
+                if (!tag) {
+                    throw new HttpException(tagNotFound, HttpStatus.NOT_FOUND);
                 }
-            }
 
-            const updatedTag = await this.prisma.tag.update({
-                where: { id },
-                data: updateTagDto,
+                if (updateTagDto.title) {
+                    updateTagDto.title = updateTagDto.title.trim();
+
+                    const existingTag = await tx.tag.findFirst({
+                        where: {
+                            title: updateTagDto.title,
+                            companyId: tag.companyId,
+                            isDeleted: false,
+                            NOT: { id }
+                        },
+                    });
+
+                    if (existingTag) {
+                        throw new HttpException(tagAlreadyExists, HttpStatus.BAD_REQUEST);
+                    }
+                }
+
+                const updatedTag = await tx.tag.update({
+                    where: { id },
+                    data: updateTagDto,
+                });
+
+                return response(HttpStatus.OK, tagUpdatedSuccessfully, updatedTag);
             });
-
-            return response(HttpStatus.OK, tagUpdatedSuccessfully, updatedTag);
         } catch (error) {
             return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
         }
@@ -176,30 +177,28 @@ export class TagsService {
     // ----------------------------------------------
     // DELETE TAG
     // ----------------------------------------------
-    async deleteTag(id: string) {
+    async deleteTag(user: RlsUserContext, id: string) {
         try {
             if (!id) {
                 throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
             }
 
-            const tag = await this.prisma.tag.findFirst({
-                where: {
-                    id,
-                    isDeleted: false
+            return await this.prisma.withRLS(user, async (tx) => {
+                const tag = await tx.tag.findFirst({
+                    where: { id, isDeleted: false }
+                });
+
+                if (!tag) {
+                    throw new HttpException(tagNotFound, HttpStatus.BAD_REQUEST);
                 }
+
+                const softDeletedTag = await tx.tag.update({
+                    where: { id },
+                    data: { isDeleted: true }
+                });
+
+                return response(HttpStatus.OK, tagDeletedSuccessfully, softDeletedTag);
             });
-
-            if (!tag) {
-                throw new HttpException(tagNotFound, HttpStatus.BAD_REQUEST);
-            }
-
-            // Soft delete
-            const softDeletedTag = await this.prisma.tag.update({
-                where: { id },
-                data: { isDeleted: true }
-            });
-
-            return response(HttpStatus.OK, tagDeletedSuccessfully, softDeletedTag);
         } catch (error) {
             return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
         }

@@ -36,14 +36,13 @@ export class FleetsController {
     @Roles('SUPER-ADMIN', 'system administrator')
     @ApiOperation({ summary: 'Create a new fleet' })
     @ApiResponse({ status: 201, description: 'Fleet created successfully' })
-    create(@Body() createFleetDto: CreateFleetDto) {
-        return this.fleetsService.create(createFleetDto);
+    create(@Body() createFleetDto: CreateFleetDto, @Request() req: any) {
+        return this.fleetsService.create(req.user, createFleetDto);
     }
 
     @Get()
     @ApiOperation({ summary: 'Get all fleets (filtered by company)' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
-
+    @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     @ApiQuery({ name: 'search', required: false, type: String })
     @ApiQuery({ name: 'page', required: false, type: Number })
     @ApiQuery({ name: 'limit', required: false, type: Number })
@@ -57,30 +56,31 @@ export class FleetsController {
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
-        return this.fleetsService.findAll(companyId, search, page, limit);
+        return this.fleetsService.findAll(req.user, companyId, search, page, limit);
     }
+
     @Get(':id')
     @ApiOperation({ summary: 'Get fleet by ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
+    @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
     findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
         const companyId = extractCompanyId(req);
         if (!companyId) {
             throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
         }
-        return this.fleetsService.findOne(id, companyId);
+        return this.fleetsService.findOne(req.user, id, companyId);
     }
 
     @Patch(':id')
     @Roles('SUPER-ADMIN', 'system administrator')
     @ApiOperation({ summary: 'Update fleet' })
-    update(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateFleetDto: UpdateFleetDto) {
-        return this.fleetsService.update(id, updateFleetDto);
+    update(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateFleetDto: UpdateFleetDto, @Request() req: any) {
+        return this.fleetsService.update(req.user, id, updateFleetDto);
     }
 
     @Delete(':id')
     @Roles('SUPER-ADMIN', 'system administrator')
     @ApiOperation({ summary: 'Delete fleet' })
-    remove(@Param('id', new ParseUUIDPipe()) id: string) {
-        return this.fleetsService.remove(id);
+    remove(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+        return this.fleetsService.remove(req.user, id);
     }
 }

@@ -1,6 +1,7 @@
 import { Injectable, OnModuleInit, OnModuleDestroy } from '@nestjs/common';
 import { PrismaClient } from '@prisma/client';
 import { requestContextStorage } from '../common/request-context/request-context.service';
+import { RlsUserContext, getRoleName } from '../common/interfaces/rls-user-context.interface';
 
 // $extends is the Prisma v5/v6 replacement for the removed $use middleware.
 // It wraps every query inside the same Promise chain as the caller, so
@@ -71,6 +72,68 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
 
     $executeRaw(...args: any[]): Promise<any> {
         return (this._client as any).$executeRaw(...args);
+    }
+
+    $executeRawUnsafe(...args: any[]): Promise<any> {
+        return (this._client as any).$executeRawUnsafe(...args);
+    }
+
+    /**
+     * Execute Prisma queries within a PostgreSQL RLS (Row-Level Security) context.
+     *
+     * This wraps the callback in an interactive transaction and sets PostgreSQL
+     * session variables (`app.current_user_id`, `app.current_role`,
+     * `app.current_company_id`, `app.current_vessel_ids`) using `set_config`
+     * with `is_local = true`, ensuring the variables are scoped to this
+     * transaction only and cannot leak to other requests via the connection pool.
+     *
+     * It also downgrades the session to the `app_user` role via `SET LOCAL ROLE`
+     * so that RLS policies are enforced even if the connection owner has BYPASSRLS.
+     *
+     * @param user - The authenticated user context (req.user from JwtAuthGuard)
+     * @param callback - Receives the transaction client (tx); use `tx` for ALL
+     *                   queries inside — do NOT use `this.prisma.*` inside here.
+     * @returns The result of the callback
+     *
+     * @example
+     * ```typescript
+     * return this.prisma.withRLS(user, (tx) =>
+     *   tx.vessel.findMany({ orderBy: { createdAt: 'desc' } })
+     * );
+     * ```
+     */
+    async withRLS<T>(
+        user: RlsUserContext,
+        callback: (tx: Omit<PrismaClient, '$connect' | '$disconnect' | '$on' | '$transaction' | '$use' | '$extends'>) => Promise<T>,
+    ): Promise<T> {
+        const roleName = getRoleName(user);
+        const companyId = user.companyId || '';
+        const vesselIds = (user.vesselIds || []).join(',');
+
+        return (this._client.$transaction as any)(async (tx: any) => {
+            // Downgrade from owner to app_user so RLS policies are enforced.
+            // SET LOCAL ROLE is scoped to this transaction — auto-reverts on commit/rollback.
+            await tx.$executeRawUnsafe(`SET LOCAL ROLE app_user`);
+
+            // Set all session variables in a single round-trip (is_local = true
+            // ensures they revert automatically when the transaction ends).
+            await tx.$executeRawUnsafe(
+                `SELECT
+                    set_config('app.current_user_id',    $1, true),
+                    set_config('app.current_role',        $2, true),
+                    set_config('app.current_company_id',  $3, true),
+                    set_config('app.current_vessel_ids',  $4, true)`,
+                user.id,
+                roleName,
+                companyId,
+                vesselIds,
+            );
+
+            return callback(tx);
+        }, {
+            maxWait: 10000,  // ms to wait for a connection from the pool
+            timeout: 15000,  // ms for the entire transaction
+        });
     }
 
     async onModuleInit() {

@@ -60,15 +60,13 @@ export class DefectController {
   @ApiResponse({ status: 201, description: 'Defect created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
   create(@Body() createDefectDto: CreateDefectDto, @Request() req: any) {
-    // Set createdById from authenticated user if not provided
     if (!createDefectDto.createdById && req.user?.id) {
       createDefectDto.createdById = req.user.id;
     }
-    // Set companyId from authenticated user if not provided
     if (!createDefectDto.companyId && req.user?.companyId) {
       createDefectDto.companyId = req.user.companyId;
     }
-    return this.defectService.create(createDefectDto);
+    return this.defectService.create(req.user, createDefectDto);
   }
 
   @Post('bulk-upload')
@@ -99,7 +97,7 @@ export class DefectController {
     ) {
       return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
-    return this.defectService.createFromCsv(file, companyId, importDefectDto.vesselId);
+    return this.defectService.createFromCsv(req.user, file, companyId, importDefectDto.vesselId);
   }
 
   @Get('filters')
@@ -116,7 +114,7 @@ export class DefectController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     const role = req.user.role;
-    return this.defectService.getFilterMetadata(companyId, role);
+    return this.defectService.getFilterMetadata(req.user, companyId, role);
   }
 
   @Get()
@@ -205,6 +203,7 @@ export class DefectController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.defectService.findAll(
+      req.user,
       companyId || '',
       vesselId,
       page,
@@ -241,7 +240,7 @@ export class DefectController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    const buffer = await this.defectService.export(companyId, vesselId, search, status, severity, role, userId);
+    const buffer = await this.defectService.export(req.user, companyId, vesselId, search, status, severity, role, userId);
     const dateStr = new Date().toLocaleDateString('en-GB', { day: '2-digit', month: '2-digit', year: 'numeric' }).replace(/\//g, '-');
     return new StreamableFile(Uint8Array.from(buffer), {
       type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
@@ -264,7 +263,7 @@ export class DefectController {
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.defectService.findOne(id, role, companyId);
+    return this.defectService.findOne(req.user, id, role, companyId);
   }
 
   @Patch(':id')
@@ -285,6 +284,7 @@ export class DefectController {
     // Pass the authenticated user ID for status history tracking
     const changedByUserId = req.user?.id;
     return this.defectService.update(
+      req.user,
       id,
       companyId,
       updateDefectDto,
@@ -317,7 +317,7 @@ export class DefectController {
     const roleName: string = req.user?.role?.name ?? req.user?.role;
     const companyId = extractCompanyId(req);
     const changedByUserId = req.user?.id;
-    return this.defectService.advanceDefectStatus(id, companyId, roleName, changedByUserId, dto.message);
+    return this.defectService.advanceDefectStatus(req.user, id, companyId, roleName, changedByUserId, dto.message);
   }
 
   @Delete(':id')
@@ -331,7 +331,7 @@ export class DefectController {
     @Request() req: any,
   ) {
     const role = req.user.role;
-    return this.defectService.delete(id, role);
+    return this.defectService.delete(req.user, id, role);
   }
 
 }
