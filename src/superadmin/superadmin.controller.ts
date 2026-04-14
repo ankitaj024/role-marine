@@ -34,6 +34,7 @@ import { CompanyService } from '../company/company.service';
 import { CreateCompanyDto } from '../company/dto/create-company.dto';
 import { UpdateCompanyDto } from '../company/dto/update-company.dto';
 import { StatsQueryDto } from './dto/stats-query.dto';
+import { CompanyBreakdownQueryDto } from './dto/company-breakdown-query.dto';
 import { DefectStatus, UserStatus } from '@prisma/client';
 
 @ApiTags('Super Admin')
@@ -255,9 +256,16 @@ export class SuperAdminController {
   }
 
   @Get('stats')
-  @ApiOperation({ summary: 'Get dashboard statistics for super admin' })
-  @ApiResponse({ status: 200, description: 'Dashboard statistics retrieved successfully' })
+  @ApiOperation({ summary: 'Get dashboard statistics' })
+  @ApiResponse({ status: 200, description: 'Statistics retrieved successfully' })
   getStats(@Query() query: StatsQueryDto) {
     return this.superAdminService.getStats(query.companyId, query.vesselId);
+  }
+
+  @Get('dashboard/company-breakdown')
+  @ApiOperation({ summary: 'Get company breakdown for dashboard' })
+  @ApiResponse({ status: 200, description: 'Company breakdown retrieved successfully' })
+  getCompanyBreakdown(@Query() query: CompanyBreakdownQueryDto) {
+    return this.superAdminService.getCompanyBreakdown(query);
   }
 }
