@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateSuperAdminDto } from './dto/create-superadmin.dto';
 import { UpdateSuperAdminDto } from './dto/update-superadmin.dto';
+import { CompanyBreakdownQueryDto } from './dto/company-breakdown-query.dto';
 import {
   internalServerError,
   pleaseProvideRequireFields,
@@ -443,6 +444,83 @@ export class SuperAdminService {
         openDefects,
         criticalDefects,
         overdueDefects,
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async getCompanyBreakdown(query: CompanyBreakdownQueryDto) {
+    try {
+      const { page = 1, limit = 20, search = '' } = query;
+      const skip = (page - 1) * limit;
+
+      const where: Prisma.companyWhereInput = {
+        isDeleted: false,
+        name: { contains: search, mode: 'insensitive' },
+      };
+
+      const [companies, total] = await Promise.all([
+        this.prisma.company.findMany({
+          where,
+          skip,
+          take: limit,
+          select: {
+            id: true,
+            name: true,
+            logoUrl: true,
+            vessels: {
+              where: { isDeleted: false },
+              select: { id: true },
+            },
+            defects: {
+              where: { isDeleted: false },
+              select: {
+                id: true,
+                status: true,
+                severity: true,
+                targetCloseDate: true,
+              },
+            },
+          },
+          orderBy: { name: 'asc' },
+        }),
+        this.prisma.company.count({ where }),
+      ]);
+
+      const data = companies.map((company) => {
+        const openDefects = company.defects.filter(
+          (d) => d.status === DefectStatus.OPEN,
+        ).length;
+        const criticalDefects = company.defects.filter(
+          (d) => d.severity === 'CRITICAL' && d.status === DefectStatus.OPEN,
+        ).length;
+        const overdueDefects = company.defects.filter(
+          (d) =>
+            d.status === DefectStatus.OPEN &&
+            d.targetCloseDate &&
+            new Date(d.targetCloseDate) < new Date(),
+        ).length;
+
+        return {
+          companyId: company.id,
+          companyName: company.name,
+          companyLogo: company.logoUrl,
+          vesselCount: company.vessels.length,
+          openDefects,
+          criticalDefects,
+          overdueDefects,
+        };
+      });
+
+      return response(HttpStatus.OK, 'Company breakdown retrieved successfully', {
+        data,
+        total,
+        page,
+        limit,
       });
     } catch (error) {
       return errorResponse(
