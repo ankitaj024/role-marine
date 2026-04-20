@@ -447,7 +447,7 @@ enum vesselSubCatagory {
   DP_2
   DP_3
   NON_SELF_PROPELLED
-  SLEF_PROPELLED
+  SELF_PROPELLED
   OTHER
 }
 
