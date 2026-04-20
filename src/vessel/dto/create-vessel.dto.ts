@@ -268,7 +268,7 @@ const OSV_SUB_CATEGORIES: vesselSubCatagory[] = [
 
 const JACKUP_SUB_CATEGORIES: vesselSubCatagory[] = [
   vesselSubCatagory.NON_SELF_PROPELLED,
-  vesselSubCatagory.SLEF_PROPELLED,
+  vesselSubCatagory.SELF_PROPELLED,
   vesselSubCatagory.OTHER,
 ];
 
@@ -298,7 +298,7 @@ export function IsValidVesselSubCategory(validationOptions?: ValidationOptions) 
             return OSV_SUB_CATEGORIES.includes(subCategory);
           }
 
-          // 3. JACKUP_BARGE -> NON_SELF_PROPELLED, SLEF_PROPELLED, OTHER
+          // 3. JACKUP_BARGE -> NON_SELF_PROPELLED, SELF_PROPELLED, OTHER
           if (category === vesselCatagory.JACKUP_BARGE) {
             return JACKUP_SUB_CATEGORIES.includes(subCategory);
           }

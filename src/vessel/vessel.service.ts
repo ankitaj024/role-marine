@@ -245,9 +245,9 @@ export class VesselService {
       'DP-1': 'DP_1',
       'DP-2': 'DP_2',
       'DP-3': 'DP_3',
-      'SELF PROPELLED': 'SLEF_PROPELLED',
+      'SELF PROPELLED': 'SELF_PROPELLED',
       'NON SELF PROPELLED': 'NON_SELF_PROPELLED',
-      'SELF PROPELLED WITH DP': 'SLEF_PROPELLED',
+      'SELF PROPELLED WITH DP': 'SELF_PROPELLED',
       'OTHER': 'OTHER',
       'ACCOMMODATION': 'OTHER',
     };
