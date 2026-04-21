@@ -259,7 +259,7 @@ export class SuperAdminController {
   @ApiOperation({ summary: 'Get dashboard statistics' })
   @ApiResponse({ status: 200, description: 'Statistics retrieved successfully' })
   getStats(@Query() query: StatsQueryDto) {
-    return this.superAdminService.getStats(query.companyId, query.vesselId);
+    return this.superAdminService.getStats(query);
   }
 
   @Get('dashboard/company-breakdown')

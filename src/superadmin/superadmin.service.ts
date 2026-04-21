@@ -2,6 +2,7 @@ import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateSuperAdminDto } from './dto/create-superadmin.dto';
 import { UpdateSuperAdminDto } from './dto/update-superadmin.dto';
 import { CompanyBreakdownQueryDto } from './dto/company-breakdown-query.dto';
+import { StatsQueryDto } from './dto/stats-query.dto';
 import {
   internalServerError,
   pleaseProvideRequireFields,
@@ -400,13 +401,26 @@ export class SuperAdminService {
     }
   }
 
-  async getStats(companyId?: string, vesselId?: string) {
+  async getStats(query: StatsQueryDto) {
     try {
+      const { companyId, vesselId, isDeleted, status } = query;
       const whereCompany: Prisma.companyWhereInput = {};
       const whereVessel: Prisma.vesselWhereInput = {};
       const whereDefect: Prisma.defectWhereInput = {
         status: { in: ['OPEN', 'REPAIR_COMPLETED'] as DefectStatus[] },
       };
+
+      if (isDeleted !== undefined) {
+        whereCompany.isDeleted = isDeleted === 'true';
+        whereVessel.company = { isDeleted: isDeleted === 'true' };
+        whereDefect.company = { isDeleted: isDeleted === 'true' };
+      }
+
+      if (status) {
+        whereCompany.status = status;
+        whereVessel.company = { ...whereVessel.company as any, status };
+        whereDefect.company = { ...whereDefect.company as any, status };
+      }
 
       if (companyId) {
         whereCompany.id = companyId;
@@ -455,13 +469,20 @@ export class SuperAdminService {
 
   async getCompanyBreakdown(query: CompanyBreakdownQueryDto) {
     try {
-      const { page = 1, limit = 20, search = '' } = query;
+      const { page = 1, limit = 20, search = '', isDeleted, status } = query;
       const skip = (page - 1) * limit;
 
       const where: Prisma.companyWhereInput = {
-        isDeleted: false,
-        name: { contains: search, mode: 'insensitive' },
+        ...(search ? { name: { contains: search, mode: 'insensitive' } } : {}),
       };
+
+      if (isDeleted !== undefined) {
+        where.isDeleted = isDeleted === 'true';
+      }
+
+      if (status) {
+        where.status = status;
+      }
 
       const [companies, total] = await Promise.all([
         this.prisma.company.findMany({
@@ -473,11 +494,9 @@ export class SuperAdminService {
             name: true,
             logoUrl: true,
             vessels: {
-              where: { isDeleted: false },
               select: { id: true },
             },
             defects: {
-              where: { isDeleted: false },
               select: {
                 id: true,
                 status: true,
@@ -490,6 +509,8 @@ export class SuperAdminService {
         }),
         this.prisma.company.count({ where }),
       ]);
+
+      console.log(`Fetched ${companies.length} companies for breakdown. Total: ${total}`);
 
       const data = companies.map((company) => {
         const openDefects = company.defects.filter(
