@@ -187,7 +187,7 @@ export class DefectService {
   // ----------------------------------------------
   // CSV IMPORT
   // ----------------------------------------------
-  async createFromCsv(user: RlsUserContext, file: any, companyId: string, vesselId: string) {
+  async createFromCsv(user: RlsUserContext, file: any, companyId: string) {
     try {
       if (!file) {
         return errorResponse(400, 'Please provide a file');
@@ -201,7 +201,51 @@ export class DefectService {
         try {
           const dto = this.mapRowToDto(row);
           dto.companyId = companyId;
-          dto.vesselId = vesselId;
+
+          // Resolve IDs before validation
+          if (dto.vesselId) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dto.vesselId);
+            if (!isUuid) {
+              const vessel = await this.prisma.vessel.findFirst({
+                where: {
+                  vesselName: {
+                    equals: dto.vesselId,
+                    mode: 'insensitive',
+                  },
+                  companyId,
+                  isDeleted: false,
+                },
+                select: { id: true },
+              });
+              if (vessel) {
+                dto.vesselId = vessel.id;
+              } else {
+                throw new HttpException(`Vessel not found with name: ${dto.vesselId}`, HttpStatus.BAD_REQUEST);
+              }
+            }
+          }
+
+          if (dto.fleetId) {
+            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dto.fleetId);
+            if (!isUuid) {
+              const fleet = await this.prisma.fleet.findFirst({
+                where: {
+                  name: {
+                    equals: dto.fleetId,
+                    mode: 'insensitive',
+                  },
+                  companyId,
+                  isDeleted: false,
+                },
+                select: { id: true },
+              });
+              if (fleet) {
+                dto.fleetId = fleet.id;
+              } else {
+                throw new HttpException(`Fleet not found with name: ${dto.fleetId}`, HttpStatus.BAD_REQUEST);
+              }
+            }
+          }
 
           const errors = await validate(dto);
           if (errors.length > 0) {
@@ -220,24 +264,20 @@ export class DefectService {
             }
 
             // Validate vessel
-            const vessel = await tx.vessel.findFirst({
-              where: { id: vesselId, companyId },
+            const vessel = await tx.vessel.findUnique({
+              where: { id: dto.vesselId },
+              select: { id: true, vesselName: true },
             });
             if (!vessel) {
-              throw new HttpException(vesselNotFoundWithId, HttpStatus.BAD_REQUEST);
+              throw new HttpException(`Vessel not found with ID or name: ${row['Vessel Name'] || row['Vessel Name '] || dto.vesselId}`, HttpStatus.BAD_REQUEST);
             }
 
-            if (dto.createdById) {
-              const createdByUser = await tx.user.findUnique({ where: { id: dto.createdById } });
-              if (!createdByUser) {
-                throw new HttpException(`Created By User ID ${dto.createdById} not found`, HttpStatus.BAD_REQUEST);
-              }
-            }
-
-            if (dto.assignedToId) {
-              const usr = await tx.user.findUnique({ where: { id: dto.assignedToId } });
-              if (!usr) {
-                throw new HttpException(`Assigned To User ID ${dto.assignedToId} not found`, HttpStatus.BAD_REQUEST);
+            if (dto.fleetId) {
+              const fleet = await tx.fleet.findFirst({
+                where: { id: dto.fleetId, companyId },
+              });
+              if (!fleet) {
+                throw new HttpException(`Fleet not found with ID or name: ${row['Fleet Name'] || dto.fleetId}`, HttpStatus.BAD_REQUEST);
               }
             }
 
@@ -258,7 +298,7 @@ export class DefectService {
               );
             }
 
-            const defectNumber = await this.generateDefectNumber(tx, vesselId, vessel.vesselName);
+            const defectNumber = await this.generateDefectNumber(tx, dto.vesselId, vessel.vesselName);
 
             return tx.defect.create({
               data: {
@@ -317,7 +357,9 @@ export class DefectService {
     'Master Name': 'masterName',
     'Chief Engineer Name': 'chiefEngineerName',
     'Department': 'department',
-    'Fleet ID': 'fleetId',
+    'Fleet Name': 'fleetId',
+    'Vessel Name': 'vesselId',
+    'Vessel Name ': 'vesselId',
     'Defect Category': 'defectCategory',
     'Shore Asst. Required': 'shoreAssistRequired',
     'Shore Assist Required': 'shoreAssistRequired',
