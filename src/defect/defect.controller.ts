@@ -97,7 +97,7 @@ export class DefectController {
     ) {
       return errorResponse(400, 'Only CSV or Excel files are accepted');
     }
-    return this.defectService.createFromCsv(req.user, file, companyId, importDefectDto.vesselId);
+    return this.defectService.createFromCsv(req.user, file, companyId);
   }
 
   @Get('filters')
