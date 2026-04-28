@@ -18,7 +18,7 @@ export class CompanyController {
   @ApiQuery({ name: 'id', type: String, description: 'Company ID', required: false })
   @ApiResponse({ status: 200, description: 'Company found successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
-  findOne(@Query('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+  findOne(@Query('id') id: string, @Request() req: any) {
     const role = req.user.role
     if (req.user?.companyId) {
       id = req.user.companyId
@@ -26,13 +26,13 @@ export class CompanyController {
     return this.companyService.findCompanyById(id, role);
   }
 
-  @Patch(':id')
+  @Patch()
   @ApiOperation({ summary: 'Update company by ID' })
   @ApiQuery({ name: 'id', type: String, description: 'Company ID', required: false })
   @ApiBody({ type: UpdateCompanyDto })
   @ApiResponse({ status: 200, description: 'Company updated successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
-  updateCompany(@Param('id', new ParseUUIDPipe()) id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any) {
+  updateCompany(@Query('id') id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any) {
     const role = req.user.role
     if (!id && req.user.companyId) {
       id = req.user.companyId

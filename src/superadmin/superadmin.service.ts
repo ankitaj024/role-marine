@@ -510,7 +510,6 @@ export class SuperAdminService {
         this.prisma.company.count({ where }),
       ]);
 
-      console.log(`Fetched ${companies.length} companies for breakdown. Total: ${total}`);
 
       const data = companies.map((company) => {
         const openDefects = company.defects.filter(
