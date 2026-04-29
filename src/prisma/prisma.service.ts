@@ -132,7 +132,7 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
             return callback(tx);
         }, {
             maxWait: 10000,  // ms to wait for a connection from the pool
-            timeout: 15000,  // ms for the entire transaction
+            timeout: 30000,  // ms for the entire transaction (increased to prevent timeouts)
         });
     }
 
