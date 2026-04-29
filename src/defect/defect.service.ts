@@ -56,23 +56,25 @@ export class DefectService {
     }
 
     const prefix = `DEF-${vslCode}-${year}`;
+    const vslIdSuffix = vesselId.slice(-4).toUpperCase();
 
     const lastDefect = await tx.defect.findFirst({
       where: {
         defectNumber: {
-          startsWith: prefix
-        }
+          startsWith: prefix,
+        },
       },
       orderBy: {
-        defectNumber: 'desc'
+        defectNumber: 'desc',
       },
-      select: { defectNumber: true }
+      select: { defectNumber: true },
     });
 
     let sequence = 1;
     if (lastDefect && lastDefect.defectNumber) {
       const parts = lastDefect.defectNumber.split('-');
-      if (parts.length === 4) {
+      // Parts: [DEF, VSLCODE, YEAR, SEQUENCE, SUFFIX]
+      if (parts.length >= 4) {
         const lastSeq = parseInt(parts[3], 10);
         if (!isNaN(lastSeq)) {
           sequence = lastSeq + 1;
@@ -81,7 +83,7 @@ export class DefectService {
     }
 
     const sequenceString = sequence.toString().padStart(4, '0');
-    return `${prefix}-${sequenceString}`;
+    return `${prefix}-${sequenceString}-${vslIdSuffix}`;
   }
 
   // ----------------------------------------------
