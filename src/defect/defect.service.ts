@@ -159,6 +159,7 @@ export class DefectService {
             defectId: newDefect.id,
             status: newDefect.status,
             changedBy: createDefectDto.createdById,
+            companyId: newDefect.companyId,
           },
         });
 
@@ -1081,13 +1082,13 @@ export class DefectService {
 
         if (newStatus) {
           await tx.defectStatusHistory.create({
-            data: { defectId: id, status: newStatus, changedBy: changedByUserId },
+            data: { defectId: id, status: newStatus, changedBy: changedByUserId, companyId },
           });
         }
 
         if (newWorkflowStatus) {
           await tx.defectStatusHistory.create({
-            data: { defectId: id, workflowStatus: newWorkflowStatus, changedBy: changedByUserId },
+            data: { defectId: id, workflowStatus: newWorkflowStatus, changedBy: changedByUserId, companyId },
           });
         }
 
