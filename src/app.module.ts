@@ -1,9 +1,10 @@
 import { Module } from '@nestjs/common';
 import { AppController } from './app.controller';
 import { AppService } from './app.service';
-import { APP_FILTER, APP_INTERCEPTOR } from '@nestjs/core';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR } from '@nestjs/core';
 import { SentryFilter } from './common/filters/sentry.filter';
 import { ApiLoggingInterceptor } from './common/interceptors/api-logging.interceptor';
+import { ImpersonationGuard } from './auth/guards/impersonation.guard';
 import { PrismaModule } from './prisma/prisma.module';
 import { AuthModule } from './auth/auth.module';
 import { RoleModule } from './role/role.module';
@@ -82,6 +83,10 @@ import { JobsModule } from './jobs/jobs.module';
     {
       provide: APP_FILTER,
       useClass: SentryFilter,
+    },
+    {
+      provide: APP_GUARD,
+      useClass: ImpersonationGuard,
     },
     {
       provide: APP_INTERCEPTOR,

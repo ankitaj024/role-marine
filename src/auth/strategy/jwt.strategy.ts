@@ -14,7 +14,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
   }
 
   async validate(payload: any) {
-    const { sub, role } = payload;
+    const { sub, role, isImpersonation } = payload;
     if (role === 'SUPER-ADMIN') {
       // Check only in admin table
       const admin = await this.prisma.admin.findUnique({ where: { id: sub } });
@@ -25,6 +25,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
         ...admin,
         role: { name: admin.role },
         userType: 'admin',
+        isImpersonation: !!isImpersonation,
       };
     } else {
       // All other roles: check user table and enforce role
@@ -38,6 +39,7 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       return {
         ...user,
         userType: 'user',
+        isImpersonation: !!isImpersonation,
       };
     }
   }
