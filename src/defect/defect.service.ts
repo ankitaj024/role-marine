@@ -551,7 +551,12 @@ export class DefectService {
           tx.defect.count({ where }),
         ]);
 
-        return response(HttpStatus.OK, defectfoundSuccessfully, { defects, total, page, limit });
+        const mappedDefects = defects.map(d => ({
+          ...d,
+          reportedByName: d.superintendentName || d.reportedByName,
+        }));
+
+        return response(HttpStatus.OK, defectfoundSuccessfully, { defects: mappedDefects, total, page, limit });
       });
     } catch (error) {
       return errorResponse(
@@ -763,6 +768,7 @@ export class DefectService {
       'Workflow Status',
       'Department',
       'Assigned To',
+      'Reported By',
       'Defect Category',
       'VRN Number',
       'Reported On',
@@ -785,6 +791,7 @@ export class DefectService {
       d.workflowStatus || '',
       d.department || '',
       d.assignedTo?.name || '',
+      d.superintendentName || d.reportedByName || '',
       d.defectCategory || '',
       d.vrnNumber || '',
       fmt(d.reportedAt),
@@ -847,6 +854,10 @@ export class DefectService {
 
         if (!defect) {
           throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (defect) {
+          defect.reportedByName = defect.superintendentName || defect.reportedByName;
         }
 
         return response(HttpStatus.OK, defectfoundSuccessfully, defect);

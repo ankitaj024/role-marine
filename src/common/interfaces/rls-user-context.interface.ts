@@ -8,6 +8,7 @@ export interface RlsUserContext {
   vesselIds?: string[];
   role: { name: string };
   userType: 'admin' | 'user';
+  isImpersonation?: boolean;
 }
 
 /**
