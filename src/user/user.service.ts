@@ -23,6 +23,7 @@ import { UserStatus } from '@prisma/client';
 import * as crypto from 'crypto';
 import { EmailService } from 'src/email/email.service';
 import { JwtService } from '@nestjs/jwt';
+import { ROLES } from '../utils/roles.constant';
 
 @Injectable()
 export class UserService {
@@ -403,10 +404,28 @@ export class UserService {
       }
       const user = await this.prisma.user.findUnique({
         where: { id },
+        include: { role: true },
       });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
+
+      // If user is a superintendent, unassign their vessels
+      if (user.role?.name === ROLES.SUPERINTENDENT) {
+        await this.prisma.vessel.updateMany({
+          where: { assignedToId: id },
+          data: {
+            assignedToId: null,
+            isAssigned: false,
+          },
+        });
+        // Clear vesselIds array for the user
+        await this.prisma.user.update({
+          where: { id },
+          data: { vesselIds: [] },
+        });
+      }
+
       let deletedUser;
       if (role === 'SUPER-ADMIN') {
         deletedUser = await this.prisma.user.delete({ where: { id } });
