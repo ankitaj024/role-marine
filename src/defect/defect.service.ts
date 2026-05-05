@@ -36,6 +36,137 @@ export class DefectService {
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationService,
   ) { }
+  
+  private readonly EQUIPMENT_CATEGORY_MAP = {
+    "Main propulsion (Azimuth/ CPP/ FPP) and associated controls": "MAIN_PROPULSION",
+    "Main engines (including Gearboxes) and associated controls": "MAIN_ENGINES",
+    "Aux. Engines (Generators) and associated controls": "AUX_ENGINES",
+    "Alternators and switchboards": "ALTERNATORS",
+    "Steering gear and associated controls": "STEERING_GEAR",
+    "Bow thruster and associated controls": "BOW_THRUSTER",
+    "Stern thruster and associated controls": "STERN_THRUSTER",
+    "DP system and associated controls": "DP_SYSTEM",
+    "Electrical controls (outside of equipment listed above)": "ELECTRICAL_CONTROLS",
+    "Other Engine room Auxiliary equipment (Pumps/ Purifiers/ Compressors/ FWG etc)": "ENGINE_ROOM_EQUIPMENT",
+    "Air Conditioning & Reefer systems": "AIR_CONDITIONING",
+    "Safety systems (Fire detection/ LSA/ FFA)": "SAFETY",
+    "Bridge Equipment (Navigation and Communication)": "BRIDGE_EQUIPMENT",
+    "Gyros": "GYROS",
+    "AH/Tow winch and associated equipment": "AH_TOW_WINCH",
+    "Deck Cranes and associated controls": "DECK_CRANES",
+    "Other Deck equipment (Windlass/ Capstan etc)": "DECK_EQUIPMENT",
+    "Accommodation and Galley": "ACCOMMODATION_AND_GALLEY",
+    "Others": "OTHERS"
+  };
+
+  private readonly DEFECT_CATEGORY_MAP = {
+    "Technical Issue": "TECHNICAL_ISSUE",
+    "Material failure / Design issue": "MATERIAL_FAILURE",
+    "Wear and Tear/ Aging": "AGING",
+    "Lack of spares": "LACK_OF_SPARES",
+    "PMS Compliance": "PMS_COMPLIANCE",
+    "Lack of PMS": "LACK_OF_PMS",
+    "Electrical issues": "ELECTRICAL_ISSUES",
+    "Bridge Navigation issues": "BRIDGE_NAVIGATION_ISSUES",
+    "Bridge Communication issues": "BRIDGE_COMMUNICATION_ISSUES",
+    "DP Related": "DP_RELATED",
+    "Adverse Weather": "ADVERSE_WEATHER",
+    "Underwater issues": "UNDERWATER_ISSUES",
+    "Human Error": "HUMAN_ERROR",
+    "Contractual/ Client related issues": "CLIENT_RELATED",
+    "External 3rd party": "EXTERNAL",
+    "Others": "OTHERS"
+  };
+
+  private readonly SHORE_ASSIST_MAP = {
+    "Yes - Technical support is needed": "YES_TECHNICAL_SUPPORT",
+    "Standby - May need support": "STANDBY_TECHNICAL_SUPPORT",
+    "No - Can be handled onboard": "NO_ASSISTANCE"
+  };
+
+  private readonly SPARES_AVAILABLE_MAP = {
+    "Spares available on board/ not required": "AVAILABLE",
+    "Spares partially available": "PARTIALLY_AVAILABLE",
+    "Spares not available on board": "NOT_AVAILABLE"
+  };
+
+  private readonly IMPACT_ON_OPERATION_MAP = {
+    "Vessel offhired": "VESSEL_OFFHIRED",
+    "Vessel will likely be off-hired": "LIKELY_OFFHIRED",
+    "No impact on vessel hire": "NO_IMPACT"
+  };
+
+  private readonly RANK_MAP = {
+    "Master": "MASTER",
+    "Chief Officer": "CHIEF_OFFICER",
+    "Chief Engineer": "CHIEF_ENGINEER",
+    "2nd Engineer": "SECOND_ENGINEER",
+    "ETO": "ETO"
+  };
+
+  private readonly DEPARTMENT_MAP = {
+    "Technical": "TECHNICAL",
+    "Marine": "MARINE",
+    "Catering": "CATERING",
+    "Diving": "DIVING",
+    "Construction": "CONSTRUCTION",
+    "Other": "OTHER"
+  };
+
+  private readonly DEFECT_STATUS_MAP = {
+    "Open": "OPEN",
+    "Repair Completed": "REPAIR_COMPLETED",
+    "Closed": "CLOSED",
+    "Deferred": "DEFERRED",
+    "Cancelled": "CANCELLED"
+  };
+
+  private readonly DEFECT_SEVERITY_MAP = {
+    "CRITICAL": "CRITICAL",
+    "HIGH": "HIGH",
+    "MEDIUM": "MEDIUM",
+    "LOW": "LOW"
+  };
+
+  private resolveLabelToValue(label: string, mapping: any): string {
+    if (!label) return label;
+    // Check direct match
+    if (mapping[label]) return mapping[label];
+    
+    // Check case-insensitive match
+    const lowerLabel = label.toLowerCase().trim();
+    for (const [key, value] of Object.entries(mapping)) {
+      if (key.toLowerCase() === lowerLabel) return value as string;
+    }
+
+    // Fallback to original value (maybe it's already the enum value)
+    return label;
+  }
+
+  private async findDuplicateDefect(tx: any, companyId: string, title: string, equipmentCategory: any, equipmentSubcatagory: string, reportedAt: Date) {
+    if (!title || !equipmentCategory || !reportedAt) return null;
+    
+    // Check for same title, category, subcategory on the same day
+    const startOfDay = new Date(reportedAt);
+    startOfDay.setUTCHours(0, 0, 0, 0);
+    const endOfDay = new Date(reportedAt);
+    endOfDay.setUTCHours(23, 59, 59, 999);
+
+    return tx.defect.findFirst({
+      where: {
+        companyId,
+        title,
+        equipmentCategory,
+        equipmentSubcatagory: equipmentSubcatagory || null,
+        reportedAt: {
+          gte: startOfDay,
+          lte: endOfDay,
+        },
+        isDeleted: false,
+      },
+      select: { defectNumber: true },
+    });
+  }
 
   // Generate unique defect number — accepts tx so it runs inside withRLS
   private async generateDefectNumber(tx: any, vesselId: string, vesselName: string): Promise<string> {
@@ -142,6 +273,22 @@ export class DefectService {
           if (!fleet) {
             throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
           }
+        }
+
+        const reportedAtDate = new Date(createDefectDto.reportedAt);
+        const duplicate = await this.findDuplicateDefect(
+          tx,
+          createDefectDto.companyId,
+          createDefectDto.title,
+          createDefectDto.equipmentCategory,
+          createDefectDto.equipmentSubcatagory,
+          reportedAtDate,
+        );
+        if (duplicate) {
+          throw new HttpException(
+            `Duplicate defect detected. Similar to defect no - ${duplicate.defectNumber}.`,
+            HttpStatus.CONFLICT,
+          );
         }
 
         const defectNumber = await this.generateDefectNumber(tx, vessel.id, vessel.vesselName);
@@ -301,6 +448,41 @@ export class DefectService {
               );
             }
 
+            const parseDate = (val: any) => {
+              if (!val) return null;
+              if (val instanceof Date) return val;
+              
+              const strVal = String(val).trim();
+              
+              // Handle DD-MM-YYYY format
+              const ddMmYyyyRegex = /^(\d{1,2})-(\d{1,2})-(\d{4})$/;
+              const match = strVal.match(ddMmYyyyRegex);
+              if (match) {
+                const day = parseInt(match[1], 10);
+                const month = parseInt(match[2], 10) - 1; // 0-indexed
+                const year = parseInt(match[3], 10);
+                return new Date(Date.UTC(year, month, day));
+              }
+
+              const date = new Date(strVal);
+              if (isNaN(date.getTime())) return null;
+              return date;
+            };
+
+            const reportedAtDate = parseDate(dto.reportedAt) || new Date();
+            
+            const duplicate = await this.findDuplicateDefect(
+              tx,
+              companyId,
+              dto.title,
+              dto.equipmentCategory as any,
+              dto.equipmentSubcatagory,
+              reportedAtDate
+            );
+            if (duplicate) {
+              throw new Error(`Duplicate defect detected. Similar to defect no - ${duplicate.defectNumber}.`);
+            }
+
             const defectNumber = await this.generateDefectNumber(tx, dto.vesselId, vessel.vesselName);
 
             return tx.defect.create({
@@ -308,10 +490,10 @@ export class DefectService {
                 ...dto,
                 vesselName: finalVesselName,
                 defectNumber,
-                reportedAt: dto.reportedAt ? new Date(dto.reportedAt) : new Date(),
-                defectActualDate: dto.defectActualDate ? new Date(dto.defectActualDate) : null,
-                targetCloseDate: dto.targetCloseDate ? new Date(dto.targetCloseDate) : null,
-                actualCloseDate: dto.actualCloseDate ? new Date(dto.actualCloseDate) : null,
+                reportedAt: reportedAtDate,
+                defectActualDate: parseDate(dto.defectActualDate),
+                targetCloseDate: parseDate(dto.targetCloseDate),
+                actualCloseDate: parseDate(dto.actualCloseDate),
               },
             });
           });
@@ -375,6 +557,7 @@ export class DefectService {
     'Reported Date': 'reportedAt',
     'Reported At': 'reportedAt',
     'Actual Date': 'defectActualDate',
+    'Defect Actual Date': 'defectActualDate',
     'Target Close Date': 'targetCloseDate',
     'Closed Date': 'actualCloseDate',
     'Actual Close Date': 'actualCloseDate',
@@ -383,6 +566,7 @@ export class DefectService {
     'Scope Repair': 'scopeOfRepair',
     'Scope of Repair': 'scopeOfRepair',
     'Immediate Action': 'immediateActionTaken',
+    'Immediate Action ': 'immediateActionTaken',
     'Root Cause': 'rootCauseAnalysis',
     'Prevent Action': 'actionToPreventRecurrence',
     'Action to Prevent Recurrence': 'actionToPreventRecurrence',
@@ -409,6 +593,24 @@ export class DefectService {
       }
     }
 
+    const mappingRules = [
+      { key: 'equipmentCategory', map: this.EQUIPMENT_CATEGORY_MAP },
+      { key: 'status', map: this.DEFECT_STATUS_MAP },
+      { key: 'defectCategory', map: this.DEFECT_CATEGORY_MAP },
+      { key: 'severity', map: this.DEFECT_SEVERITY_MAP },
+      { key: 'shoreAssistRequired', map: this.SHORE_ASSIST_MAP },
+      { key: 'sparesAvailableOnboard', map: this.SPARES_AVAILABLE_MAP },
+      { key: 'impactOnOperation', map: this.IMPACT_ON_OPERATION_MAP },
+      { key: 'rank', map: this.RANK_MAP },
+      { key: 'department', map: this.DEPARTMENT_MAP },
+    ];
+
+    mappingRules.forEach(rule => {
+      if (dtoObj[rule.key]) {
+        dtoObj[rule.key] = this.resolveLabelToValue(dtoObj[rule.key], rule.map);
+      }
+    });
+
     if (!dtoObj.status) {
       dtoObj.status = 'OPEN';
     }
@@ -420,6 +622,7 @@ export class DefectService {
     ];
     enumFields.forEach(field => {
       if (typeof dtoObj[field] === 'string') {
+        // Only uppercase if it's not already resolved by mapping (or if mapping returned same thing)
         dtoObj[field] = dtoObj[field].toUpperCase().replace(/\s+/g, '_');
       }
     });
@@ -430,11 +633,16 @@ export class DefectService {
       'Navigation / Bridge', 'LSA, FFA & Deck equipment', 'Electrical / Automation',
       'Auxiliary system (Air, cooling, fuel)', 'Ballast / Bilge / Bunker / Cargo',
       'Air Conditioning / Ventilation / Galley', 'Accommodation / Domestic',
-      'Safety and Security (Bridge/Deck)', 'Hull Structure'
+      'Safety and Security (Bridge/Deck)', 'Hull Structure',
+      'Equipment Tag 1', 'Equipment Tag 2', 'Equipment Tag 3'
     ];
     desktopTagHeaders.forEach(header => {
-      if (row[header] && (row[header] === 'Y' || row[header] === 'y' || row[header] === true)) {
-        individualTags.push(header);
+      if (row[header]) {
+        if (typeof row[header] === 'string' && row[header].trim() !== '') {
+          individualTags.push(row[header].trim());
+        } else if (row[header] === 'Y' || row[header] === 'y' || row[header] === true) {
+          individualTags.push(header);
+        }
       }
     });
 
