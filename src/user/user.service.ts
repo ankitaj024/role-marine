@@ -14,6 +14,7 @@ import {
   invalidEmail,
   companyNotFound,
   companyNotFoundWithId,
+  deletedUserFound,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -62,6 +63,12 @@ export class UserService {
         },
       });
       if (existingUser) {
+        if (existingUser.isDeleted) {
+          return response(HttpStatus.CONFLICT, deletedUserFound, {
+            isDeleted: true,
+            userId: existingUser.id
+          })
+        }
         throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
       }
 
@@ -84,6 +91,7 @@ export class UserService {
           ...userData,
           password: hashedPassword,
           status: (createUserDto.status as UserStatus) || UserStatus.ACTIVE,
+          isDeleted: createUserDto.isDeleted ?? false,
         },
         include: {
           role: true,
@@ -323,13 +331,13 @@ export class UserService {
       const user = await this.prisma.user.findFirst({
         where: { id },
       });
-      if (role !== 'SUPER-ADMIN') {
+      if (!user) {
+        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+      }
+      if (role !== 'SUPER-ADMIN' && updateUserDto.isDeleted !== false) {
         if (user.isDeleted === true) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
-      }
-      if (!user) {
-        throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
       if (updateUserDto.email) {
         updateUserDto.email = updateUserDto.email.toLowerCase().trim();
@@ -358,6 +366,12 @@ export class UserService {
       if (updateUserDto.phoneNumber) updateData.phoneNumber = updateUserDto.phoneNumber;
       if (updateUserDto.fleetId !== undefined) updateData.fleetId = updateUserDto.fleetId;
       if (updateUserDto.fleetName !== undefined) updateData.fleetName = updateUserDto.fleetName;
+      if (updateUserDto.isDeleted !== undefined) {
+        updateData.isDeleted = updateUserDto.isDeleted;
+        if (updateUserDto.isDeleted === false) {
+          updateData.status = UserStatus.ACTIVE;
+        }
+      }
       const updatedUser = await this.prisma.user.update({
         where: { id },
         data: updateData,

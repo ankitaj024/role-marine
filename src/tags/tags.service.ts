@@ -40,7 +40,19 @@ export class TagsService {
             createTagDto.title = createTagDto.title.trim();
 
             return await this.prisma.withRLS(user, async (tx) => {
-                const existingTag = await tx.tag.findFirst({
+                const existingTitle = await tx.tag.findFirst({
+                    where: {
+                        companyId: companyId,
+                        title: { equals: createTagDto.title, mode: 'insensitive' },
+                        isDeleted: false
+                    },
+                });
+
+                if (existingTitle) {
+                    throw new HttpException(tagAlreadyExists, HttpStatus.BAD_REQUEST);
+                }
+
+                const existingColor = await tx.tag.findFirst({
                     where: {
                         companyId: companyId,
                         color: createTagDto.color,
@@ -48,7 +60,7 @@ export class TagsService {
                     },
                 });
 
-                if (existingTag) {
+                if (existingColor) {
                     throw new HttpException(tagColorAlreadyExists, HttpStatus.BAD_REQUEST);
                 }
 

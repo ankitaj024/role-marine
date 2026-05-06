@@ -1,4 +1,4 @@
-import { IsArray, IsEmail, IsNotEmpty, IsObject, IsOptional, IsString } from "class-validator";
+import { IsArray, IsBoolean, IsEmail, IsNotEmpty, IsObject, IsOptional, IsString } from "class-validator";
 import { ApiProperty } from "@nestjs/swagger";
 
 export class CreateUserDto {
@@ -51,5 +51,10 @@ export class CreateUserDto {
     @IsArray()
     @IsString({ each: true })
     vesselIds: string[];
+
+    @ApiProperty({ example: false, description: 'User deleted status', required: false })
+    @IsOptional()
+    @IsBoolean()
+    isDeleted?: boolean;
 }
 
