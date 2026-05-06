@@ -47,6 +47,7 @@ model charterer {
   id        String   @id @default(uuid())
   companyId String
   name      String
+  isDeleted Boolean? @default(false)
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
   company   company  @relation(fields: [companyId], references: [id])

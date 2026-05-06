@@ -48,6 +48,7 @@ export class ChartererService {
             equals: createChartererDto.name,
             mode: 'insensitive',
           },
+          isDeleted: false,
         },
       });
 
@@ -90,6 +91,7 @@ export class ChartererService {
           contains: search,
           mode: 'insensitive',
         },
+        isDeleted: false,
       };
 
       where.companyId = companyId;
@@ -129,7 +131,7 @@ export class ChartererService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
 
-      const where: any = { id, companyId };
+      const where: any = { id, companyId, isDeleted: false };
 
       const charterer = await this.prisma.charterer.findFirst({
         where,
@@ -178,7 +180,7 @@ export class ChartererService {
       }
 
       const charterer = await this.prisma.charterer.findFirst({
-        where,
+        where: { ...where, isDeleted: false },
       });
 
       if (!charterer) {
@@ -206,6 +208,7 @@ export class ChartererService {
               equals: updateChartererDto.name,
               mode: 'insensitive',
             },
+            isDeleted: false,
             NOT: {
               id: id,
             },
@@ -264,8 +267,9 @@ export class ChartererService {
         throw new HttpException(chartererNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      const deletedCharterer = await this.prisma.charterer.delete({
+      const deletedCharterer = await this.prisma.charterer.update({
         where: { id },
+        data: { isDeleted: true },
       });
 
       return response(

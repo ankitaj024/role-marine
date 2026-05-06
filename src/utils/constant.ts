@@ -13,6 +13,7 @@ export const roleCreatedSuccessfully = "Role created successfully";
 export const rolefoundSuccessfully = "Role found successfully";
 //users
 export const userAlreadyExists = "User already exists";
+export const deletedUserFound = "A user with this email already exists but was previously deleted. Do you want to restore this user?";
 export const userNotFound = "User not found";
 export const userUpdatedSuccessfully = "User updated successfully";
 export const userDeletedSuccessfully = "User deleted successfully";

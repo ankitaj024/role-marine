@@ -23,6 +23,8 @@ export class FleetsService {
     async create(user: RlsUserContext, createFleetDto: CreateFleetDto) {
         try {
             return await this.prisma.withRLS(user, async (tx) => {
+                createFleetDto.name = createFleetDto.name.trim();
+
                 const existing = await tx.fleet.findFirst({
                     where: {
                         name: { equals: createFleetDto.name, mode: 'insensitive' },
