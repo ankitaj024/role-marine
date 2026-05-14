@@ -38,25 +38,32 @@ export class DefectService {
   ) { }
   
   private readonly EQUIPMENT_CATEGORY_MAP = {
-    "Main propulsion (Azimuth/ CPP/ FPP) and associated controls": "MAIN_PROPULSION",
-    "Main engines (including Gearboxes) and associated controls": "MAIN_ENGINES",
-    "Aux. Engines (Generators) and associated controls": "AUX_ENGINES",
+    "Main propulsion and associated controls": "MAIN_PROPULSION",
+    "Main engines (Including Gearboxes) and associated controls": "MAIN_ENGINES",
+    "Aux. Engines and associated controls": "AUX_ENGINES",
     "Alternators and switchboards": "ALTERNATORS",
     "Steering gear and associated controls": "STEERING_GEAR",
     "Bow thruster and associated controls": "BOW_THRUSTER",
     "Stern thruster and associated controls": "STERN_THRUSTER",
     "DP system and associated controls": "DP_SYSTEM",
     "Electrical controls (outside of equipment listed above)": "ELECTRICAL_CONTROLS",
-    "Other Engine room Auxiliary equipment (Pumps/ Purifiers/ Compressors/ FWG etc)": "ENGINE_ROOM_EQUIPMENT",
+    "Other E/R Auxiliary equipment (pumps/ compressors etc)": "ENGINE_ROOM_EQUIPMENT",
     "Air Conditioning & Reefer systems": "AIR_CONDITIONING",
-    "Safety systems (Fire detection/ LSA/ FFA)": "SAFETY",
+    "Safety systems (LSA/ FFA etc)": "SAFETY",
     "Bridge Equipment (Navigation and Communication)": "BRIDGE_EQUIPMENT",
     "Gyros": "GYROS",
-    "AH/Tow winch and associated equipment": "AH_TOW_WINCH",
+    "Tow Equipment (AHTS)": "AH_TOW_WINCH",
     "Deck Cranes and associated controls": "DECK_CRANES",
-    "Other Deck equipment (Windlass/ Capstan etc)": "DECK_EQUIPMENT",
+    "Other Deck equipment": "DECK_EQUIPMENT",
     "Accommodation and Galley": "ACCOMMODATION_AND_GALLEY",
     "Others": "OTHERS"
+  };
+
+  private readonly CATEGORY_DEFAULT_SEVERITY = {
+    "MAIN_PROPULSION": DefectSeverity.CRITICAL,
+    "MAIN_ENGINES": DefectSeverity.HIGH,
+    "AUX_ENGINES": DefectSeverity.MEDIUM,
+    "ALTERNATORS": DefectSeverity.LOW
   };
 
   private readonly DEFECT_CATEGORY_MAP = {
@@ -79,8 +86,11 @@ export class DefectService {
   };
 
   private readonly SHORE_ASSIST_MAP = {
+    "Yes - Shore Technical support needed": "YES_TECHNICAL_SUPPORT",
     "Yes - Technical support is needed": "YES_TECHNICAL_SUPPORT",
+    "Standby - May need shore support": "STANDBY_TECHNICAL_SUPPORT",
     "Standby - May need support": "STANDBY_TECHNICAL_SUPPORT",
+    "No - Can be handled onboard (Ship staff job)": "NO_ASSISTANCE",
     "No - Can be handled onboard": "NO_ASSISTANCE"
   };
 
@@ -517,7 +527,7 @@ export class DefectService {
   }
 
   async parseCSV(buffer: Buffer): Promise<any[]> {
-    const workbook = XLSX.read(buffer, { type: 'buffer' });
+    const workbook = XLSX.read(buffer, { type: 'buffer', cellDates: true });
     const sheetName = workbook.SheetNames[0];
     const worksheet = workbook.Sheets[sheetName];
     const jsonData = XLSX.utils.sheet_to_json(worksheet, { defval: null });
@@ -588,7 +598,16 @@ export class DefectService {
         value = row[dtoKey];
       }
 
-      if (value !== undefined) {
+      if (value !== undefined && value !== null) {
+        if (typeof value === 'string') {
+          value = value.trim();
+        }
+        
+        // Handle Date objects from XLSX (convert to ISO string for DTO validation)
+        if (value instanceof Date) {
+          value = value.toISOString();
+        }
+
         dtoObj[dtoKey] = value;
       }
     }
@@ -611,6 +630,14 @@ export class DefectService {
       }
     });
 
+    // Add default severity based on equipment category if missing
+    if (dtoObj.equipmentCategory && !dtoObj.severity) {
+      const defaultSeverity = this.CATEGORY_DEFAULT_SEVERITY[dtoObj.equipmentCategory];
+      if (defaultSeverity) {
+        dtoObj.severity = defaultSeverity;
+      }
+    }
+
     if (!dtoObj.status) {
       dtoObj.status = 'OPEN';
     }
@@ -622,8 +649,9 @@ export class DefectService {
     ];
     enumFields.forEach(field => {
       if (typeof dtoObj[field] === 'string') {
+        const val = dtoObj[field].trim();
         // Only uppercase if it's not already resolved by mapping (or if mapping returned same thing)
-        dtoObj[field] = dtoObj[field].toUpperCase().replace(/\s+/g, '_');
+        dtoObj[field] = val.toUpperCase().replace(/\s+/g, '_');
       }
     });
 
