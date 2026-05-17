@@ -5,8 +5,8 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EmailService } from '../email/email.service';
 
 @Module({
-    controllers: [NotificationController],
-    providers: [NotificationService, PrismaService, EmailService],
-    exports: [NotificationService],
+  controllers: [NotificationController],
+  providers: [NotificationService, PrismaService, EmailService],
+  exports: [NotificationService],
 })
-export class NotificationModule { }
+export class NotificationModule {}

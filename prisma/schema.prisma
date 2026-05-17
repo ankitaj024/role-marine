@@ -41,6 +41,7 @@ model company {
   tags                  tag[]
   users                 user[]
   vessels               vessel[]
+  inspectionTemplates   inspectionTemplate[]
 }
 
 model charterer {
@@ -84,6 +85,7 @@ model user {
   vessels              vessel[]              @relation("VesselSuperintendent")
   chiefEngineerVessels vessel[]              @relation("VesselChiefEngineer")
   masterVessels        vessel[]              @relation("VesselMaster")
+  inspectionTemplates   inspectionTemplate[]
 }
 
 model role {
@@ -460,4 +462,120 @@ enum PlannedMaintenanceStatus {
 enum CommentType {
   INTERNAL
   EXTERNAL
+}
+
+// ── TEMPLATE ENUMS ─────────────────────────────────
+
+enum TemplateCategory {
+  TECHNICAL
+  MARINE
+  HSE
+  DP
+  VETTING
+  CLASS
+  INTERNAL
+  CLIENT
+  CUSTOM
+}
+
+enum TemplateStatus {
+  DRAFT
+  PUBLISHED
+  ARCHIVED
+}
+
+enum QuestionResponseType {
+  OK_NOTOK     // Yes/No/NA/Observation
+  TEXT         // Text comment response
+  NUMBER       // Numerical value response
+  DATE         // Date picker response
+  CHECKLIST    // Multi-value list response
+  PHOTO        // Image evidence upload only
+  RATING       // Star rating (1-5)
+  MULTICHOICE  // Custom single/multi choice options
+}
+
+// ── TEMPLATE MODELS ────────────────────────────────
+
+model inspectionTemplate {
+  id              String             @id @default(uuid())
+  companyId       String
+  name            String
+  category        TemplateCategory
+  version         String             @default("1.0")
+  status          TemplateStatus     @default(DRAFT)
+  description     String?
+  applicableTypes String[]
+  importedFrom    String?
+  publishedAt     DateTime?
+  publishedBy     String?
+  archivedAt      DateTime?
+  archivedBy      String?
+  createdById     String
+  isDeleted       Boolean?           @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  company         company            @relation(fields: [companyId], references: [id])
+  createdBy       user               @relation(fields: [createdById], references: [id])
+  sections        templateSection[]
+}
+
+model templateSection {
+  id           String               @id @default(uuid())
+  templateId   String
+  code         String
+  title        String
+  sortOrder    Int                  @default(0)
+  isDeleted    Boolean?             @default(false)
+  createdAt    DateTime             @default(now())
+  updatedAt    DateTime             @updatedAt
+  
+  template     inspectionTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  subsections  templateSubsection[]
+  questions    templateQuestion[]
+
+  @@unique([templateId, code])
+}
+
+model templateSubsection {
+  id         String            @id @default(uuid())
+  sectionId  String
+  code       String
+  title      String
+  sortOrder  Int               @default(0)
+  isDeleted  Boolean?          @default(false)
+  createdAt  DateTime          @default(now())
+  updatedAt  DateTime          @updatedAt
+  
+  section    templateSection   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questions  templateQuestion[]
+
+  @@unique([sectionId, code])
+}
+
+model templateQuestion {
+  id                     String               @id @default(uuid())
+  templateId             String
+  sectionId              String
+  subsectionId           String?
+  code                   String
+  text                   String
+  guidanceNote           String?
+  evidenceNote           String?
+  responseType           QuestionResponseType @default(OK_NOTOK)
+  isMandatory            Boolean              @default(true)
+  defaultSeverity        DefectSeverity       @default(HIGH)
+  defaultDept            String?
+  requiresEvidenceIfFail Boolean              @default(false)
+  sortOrder              Int                  @default(0)
+  isActive               Boolean              @default(true)
+  isDeleted              Boolean?             @default(false)
+  createdAt              DateTime             @default(now())
+  updatedAt              DateTime             @updatedAt
+
+  section                templateSection      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subsection             templateSubsection?  @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
+
+  @@unique([sectionId, code])
 }

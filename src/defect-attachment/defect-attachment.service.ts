@@ -15,7 +15,7 @@ import {
   pleaseProvideValidCompanyId,
   userNotFoundWithId,
   updateOwnAttachmentOnly,
-  deleteOwnAttachmentOnly
+  deleteOwnAttachmentOnly,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
@@ -26,28 +26,38 @@ import { RlsUserContext } from '../common/interfaces/rls-user-context.interface'
 export class DefectAttachmentService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly uploadService: UploadService
-  ) { }
+    private readonly uploadService: UploadService,
+  ) {}
 
   // ----------------------------------------------
   // CREATE DEFECT ATTACHMENT
   // ----------------------------------------------
-  async create(user: RlsUserContext, createDefectAttachmentDto: CreateDefectAttachmentDto, uploadedById: string, companyId?: string) {
+  async create(
+    user: RlsUserContext,
+    createDefectAttachmentDto: CreateDefectAttachmentDto,
+    uploadedById: string,
+    companyId?: string,
+  ) {
     try {
       if (!createDefectAttachmentDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
         const defect = await tx.defect.findUnique({
-          where: { id: createDefectAttachmentDto.defectId }
+          where: { id: createDefectAttachmentDto.defectId },
         });
         if (!defect) {
           throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (uploadedById) {
-          const userRecord = await tx.user.findUnique({ where: { id: uploadedById } });
+          const userRecord = await tx.user.findUnique({
+            where: { id: uploadedById },
+          });
           if (!userRecord) {
             throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
           }
@@ -79,10 +89,17 @@ export class DefectAttachmentService {
           },
         });
 
-        return response(HttpStatus.CREATED, defectAttachmentCreatedSuccessfully, newAttachment);
+        return response(
+          HttpStatus.CREATED,
+          defectAttachmentCreatedSuccessfully,
+          newAttachment,
+        );
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -118,10 +135,17 @@ export class DefectAttachmentService {
           orderBy: { uploadedAt: 'desc' },
         });
 
-        return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachments);
+        return response(
+          HttpStatus.OK,
+          defectAttachmentfoundSuccessfully,
+          attachments,
+        );
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -158,31 +182,56 @@ export class DefectAttachmentService {
         });
 
         if (!attachment) {
-          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+          throw new HttpException(
+            defectAttachmentNotFound,
+            HttpStatus.NOT_FOUND,
+          );
         }
 
         if (attachment.defect.companyId !== companyId) {
-          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+          throw new HttpException(
+            defectAttachmentNotFound,
+            HttpStatus.NOT_FOUND,
+          );
         }
 
-        return response(HttpStatus.OK, defectAttachmentfoundSuccessfully, attachment);
+        return response(
+          HttpStatus.OK,
+          defectAttachmentfoundSuccessfully,
+          attachment,
+        );
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
   // ----------------------------------------------
   // UPDATE ATTACHMENT
   // ----------------------------------------------
-  async update(user: RlsUserContext, id: string, companyId: string, updateDefectAttachmentDto: UpdateDefectAttachmentDto, userId: string) {
+  async update(
+    user: RlsUserContext,
+    id: string,
+    companyId: string,
+    updateDefectAttachmentDto: UpdateDefectAttachmentDto,
+    userId: string,
+  ) {
     try {
       if (!id) {
-        throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideValidCompanyId,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       if (!updateDefectAttachmentDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
@@ -199,7 +248,10 @@ export class DefectAttachmentService {
         });
 
         if (!attachment) {
-          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+          throw new HttpException(
+            defectAttachmentNotFound,
+            HttpStatus.NOT_FOUND,
+          );
         }
 
         if (companyId && attachment.defect.companyId !== companyId) {
@@ -207,7 +259,10 @@ export class DefectAttachmentService {
         }
 
         if (attachment.uploadedBy !== userId) {
-          throw new HttpException(updateOwnAttachmentOnly, HttpStatus.FORBIDDEN);
+          throw new HttpException(
+            updateOwnAttachmentOnly,
+            HttpStatus.FORBIDDEN,
+          );
         }
 
         const updateData: any = {};
@@ -237,10 +292,17 @@ export class DefectAttachmentService {
           },
         });
 
-        return response(HttpStatus.OK, defectAttachmentUpdatedSuccessfully, updatedAttachment);
+        return response(
+          HttpStatus.OK,
+          defectAttachmentUpdatedSuccessfully,
+          updatedAttachment,
+        );
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -268,7 +330,10 @@ export class DefectAttachmentService {
         });
 
         if (!attachment) {
-          throw new HttpException(defectAttachmentNotFound, HttpStatus.NOT_FOUND);
+          throw new HttpException(
+            defectAttachmentNotFound,
+            HttpStatus.NOT_FOUND,
+          );
         }
 
         await tx.defectAttachment.delete({ where: { id } });
@@ -285,7 +350,10 @@ export class DefectAttachmentService {
 
       return response(HttpStatus.OK, defectAttachmentDeletedSuccessfully, null);
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 }

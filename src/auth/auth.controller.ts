@@ -10,7 +10,13 @@ import {
   UseGuards,
   Request,
 } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBody, ApiBearerAuth } from '@nestjs/swagger';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBody,
+  ApiBearerAuth,
+} from '@nestjs/swagger';
 import { AuthService } from './auth.service';
 import {
   CreateAuthUserDto,
@@ -26,7 +32,7 @@ import { JwtAuthGuard } from './guards/jwt-auth.guard';
 @ApiTags('Authentication')
 @Controller('auth')
 export class AuthController {
-  constructor(private readonly authService: AuthService) { }
+  constructor(private readonly authService: AuthService) {}
 
   @Post('super-admin-login')
   @ApiOperation({
@@ -49,7 +55,10 @@ export class AuthController {
   @Post('user-login')
   @ApiOperation({ summary: 'User login' })
   @ApiBody({ type: CreateAuthUserDto })
-  async userLogin(@Body() createAuthDto: CreateAuthUserDto, @Res() res: Response) {
+  async userLogin(
+    @Body() createAuthDto: CreateAuthUserDto,
+    @Res() res: Response,
+  ) {
     return this.authService.userLogin(createAuthDto, res);
   }
 
@@ -102,9 +111,11 @@ export class AuthController {
   @ApiBody({ type: ChangePasswordDto })
   @ApiResponse({ status: 200, description: 'Password changed successfully' })
   @ApiResponse({ status: 400, description: 'Invalid current password' })
-  async changePassword(@Body() changePasswordDto: ChangePasswordDto, @Request() req: any) {
+  async changePassword(
+    @Body() changePasswordDto: ChangePasswordDto,
+    @Request() req: any,
+  ) {
     const userId = req.user.id;
     return this.authService.changePassword(userId, changePasswordDto);
   }
 }
-

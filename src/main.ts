@@ -7,9 +7,7 @@ import { nodeProfilingIntegration } from '@sentry/profiling-node';
 
 Sentry.init({
   dsn: process.env.SENTRY_DSN,
-  integrations: [
-    nodeProfilingIntegration(),
-  ],
+  integrations: [nodeProfilingIntegration()],
   tracesSampleRate: 1.0, //  Capture 100% of the transactions
   // Set sampling rate for profiling - this is relative to tracesSampleRate
   profilesSampleRate: 1.0,
@@ -18,7 +16,6 @@ Sentry.init({
 (BigInt.prototype as any).toJSON = function () {
   return this.toString();
 };
-
 
 async function bootstrap() {
   const app = await NestFactory.create(AppModule);
@@ -70,7 +67,8 @@ async function bootstrap() {
     `Application is running on: http://localhost:${process.env.PORT || 3001}`,
   );
   console.log(
-    `Swagger documentation is available at: http://localhost:${process.env.PORT || 3001
+    `Swagger documentation is available at: http://localhost:${
+      process.env.PORT || 3001
     }/documentation`,
   );
   console.log(process.env.COOKIE_SECURE, process.env.COOKIE_SAMESITE);

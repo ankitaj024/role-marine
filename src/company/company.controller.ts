@@ -1,5 +1,24 @@
-import { Controller, Get, Post, Body, Patch, Param, Query, UseGuards, Request, ParseUUIDPipe } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiResponse, ApiBearerAuth, ApiParam, ApiQuery, ApiBody } from '@nestjs/swagger';
+import {
+  Controller,
+  Get,
+  Post,
+  Body,
+  Patch,
+  Param,
+  Query,
+  UseGuards,
+  Request,
+  ParseUUIDPipe,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+} from '@nestjs/swagger';
 import { CompanyService } from './company.service';
 import { UpdateCompanyDto } from './dto/update-company.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
@@ -11,33 +30,46 @@ import { Roles } from '../auth/decorator/roles.decorator';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('company')
 export class CompanyController {
-  constructor(private readonly companyService: CompanyService) { }
+  constructor(private readonly companyService: CompanyService) {}
 
   @Get()
   @ApiOperation({ summary: 'Get company by ID' })
-  @ApiQuery({ name: 'id', type: String, description: 'Company ID', required: false })
+  @ApiQuery({
+    name: 'id',
+    type: String,
+    description: 'Company ID',
+    required: false,
+  })
   @ApiResponse({ status: 200, description: 'Company found successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
   findOne(@Query('id') id: string, @Request() req: any) {
-    const role = req.user.role
+    const role = req.user.role;
     if (req.user?.companyId) {
-      id = req.user.companyId
+      id = req.user.companyId;
     }
     return this.companyService.findCompanyById(id, role);
   }
 
   @Patch()
   @ApiOperation({ summary: 'Update company by ID' })
-  @ApiQuery({ name: 'id', type: String, description: 'Company ID', required: false })
+  @ApiQuery({
+    name: 'id',
+    type: String,
+    description: 'Company ID',
+    required: false,
+  })
   @ApiBody({ type: UpdateCompanyDto })
   @ApiResponse({ status: 200, description: 'Company updated successfully' })
   @ApiResponse({ status: 404, description: 'Company not found' })
-  updateCompany(@Query('id') id: string, @Body() updateCompanyDto: UpdateCompanyDto, @Request() req: any) {
-    const role = req.user.role
+  updateCompany(
+    @Query('id') id: string,
+    @Body() updateCompanyDto: UpdateCompanyDto,
+    @Request() req: any,
+  ) {
+    const role = req.user.role;
     if (!id && req.user.companyId) {
-      id = req.user.companyId
+      id = req.user.companyId;
     }
     return this.companyService.updateCompany(id, updateCompanyDto, role);
   }
 }
-

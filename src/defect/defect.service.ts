@@ -22,7 +22,13 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
-import { DefectStatus, DefectSeverity, Prisma, EquipmentCategory, WorkflowStatus } from '@prisma/client';
+import {
+  DefectStatus,
+  DefectSeverity,
+  Prisma,
+  EquipmentCategory,
+  WorkflowStatus,
+} from '@prisma/client';
 import { fileURLToPath } from 'url';
 import * as XLSX from 'xlsx';
 import { Readable } from 'stream';
@@ -35,114 +41,117 @@ export class DefectService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly notificationService: NotificationService,
-  ) { }
-  
+  ) {}
+
   private readonly EQUIPMENT_CATEGORY_MAP = {
-    "Main propulsion and associated controls": "MAIN_PROPULSION",
-    "Main engines (Including Gearboxes) and associated controls": "MAIN_ENGINES",
-    "Aux. Engines and associated controls": "AUX_ENGINES",
-    "Alternators and switchboards": "ALTERNATORS",
-    "Steering gear and associated controls": "STEERING_GEAR",
-    "Bow thruster and associated controls": "BOW_THRUSTER",
-    "Stern thruster and associated controls": "STERN_THRUSTER",
-    "DP system and associated controls": "DP_SYSTEM",
-    "Electrical controls (outside of equipment listed above)": "ELECTRICAL_CONTROLS",
-    "Other E/R Auxiliary equipment (pumps/ compressors etc)": "ENGINE_ROOM_EQUIPMENT",
-    "Air Conditioning & Reefer systems": "AIR_CONDITIONING",
-    "Safety systems (LSA/ FFA etc)": "SAFETY",
-    "Bridge Equipment (Navigation and Communication)": "BRIDGE_EQUIPMENT",
-    "Gyros": "GYROS",
-    "Tow Equipment (AHTS)": "AH_TOW_WINCH",
-    "Deck Cranes and associated controls": "DECK_CRANES",
-    "Other Deck equipment": "DECK_EQUIPMENT",
-    "Accommodation and Galley": "ACCOMMODATION_AND_GALLEY",
-    "Others": "OTHERS"
+    'Main propulsion and associated controls': 'MAIN_PROPULSION',
+    'Main engines (Including Gearboxes) and associated controls':
+      'MAIN_ENGINES',
+    'Aux. Engines and associated controls': 'AUX_ENGINES',
+    'Alternators and switchboards': 'ALTERNATORS',
+    'Steering gear and associated controls': 'STEERING_GEAR',
+    'Bow thruster and associated controls': 'BOW_THRUSTER',
+    'Stern thruster and associated controls': 'STERN_THRUSTER',
+    'DP system and associated controls': 'DP_SYSTEM',
+    'Electrical controls (outside of equipment listed above)':
+      'ELECTRICAL_CONTROLS',
+    'Other E/R Auxiliary equipment (pumps/ compressors etc)':
+      'ENGINE_ROOM_EQUIPMENT',
+    'Air Conditioning & Reefer systems': 'AIR_CONDITIONING',
+    'Safety systems (LSA/ FFA etc)': 'SAFETY',
+    'Bridge Equipment (Navigation and Communication)': 'BRIDGE_EQUIPMENT',
+    Gyros: 'GYROS',
+    'Tow Equipment (AHTS)': 'AH_TOW_WINCH',
+    'Deck Cranes and associated controls': 'DECK_CRANES',
+    'Other Deck equipment': 'DECK_EQUIPMENT',
+    'Accommodation and Galley': 'ACCOMMODATION_AND_GALLEY',
+    Others: 'OTHERS',
   };
 
   private readonly CATEGORY_DEFAULT_SEVERITY = {
-    "MAIN_PROPULSION": DefectSeverity.CRITICAL,
-    "MAIN_ENGINES": DefectSeverity.HIGH,
-    "AUX_ENGINES": DefectSeverity.MEDIUM,
-    "ALTERNATORS": DefectSeverity.LOW
+    MAIN_PROPULSION: DefectSeverity.CRITICAL,
+    MAIN_ENGINES: DefectSeverity.HIGH,
+    AUX_ENGINES: DefectSeverity.MEDIUM,
+    ALTERNATORS: DefectSeverity.LOW,
   };
 
   private readonly DEFECT_CATEGORY_MAP = {
-    "Technical Issue": "TECHNICAL_ISSUE",
-    "Material failure / Design issue": "MATERIAL_FAILURE",
-    "Wear and Tear/ Aging": "AGING",
-    "Lack of spares": "LACK_OF_SPARES",
-    "PMS Compliance": "PMS_COMPLIANCE",
-    "Lack of PMS": "LACK_OF_PMS",
-    "Electrical issues": "ELECTRICAL_ISSUES",
-    "Bridge Navigation issues": "BRIDGE_NAVIGATION_ISSUES",
-    "Bridge Communication issues": "BRIDGE_COMMUNICATION_ISSUES",
-    "DP Related": "DP_RELATED",
-    "Adverse Weather": "ADVERSE_WEATHER",
-    "Underwater issues": "UNDERWATER_ISSUES",
-    "Human Error": "HUMAN_ERROR",
-    "Contractual/ Client related issues": "CLIENT_RELATED",
-    "External 3rd party": "EXTERNAL",
-    "Others": "OTHERS"
+    'Technical Issue': 'TECHNICAL_ISSUE',
+    'Material failure / Design issue': 'MATERIAL_FAILURE',
+    'Wear and Tear/ Aging': 'AGING',
+    'Lack of spares': 'LACK_OF_SPARES',
+    'PMS Compliance': 'PMS_COMPLIANCE',
+    'Lack of PMS': 'LACK_OF_PMS',
+    'Electrical issues': 'ELECTRICAL_ISSUES',
+    'Bridge Navigation issues': 'BRIDGE_NAVIGATION_ISSUES',
+    'Bridge Communication issues': 'BRIDGE_COMMUNICATION_ISSUES',
+    'DP Related': 'DP_RELATED',
+    'Adverse Weather': 'ADVERSE_WEATHER',
+    'Underwater issues': 'UNDERWATER_ISSUES',
+    'Human Error': 'HUMAN_ERROR',
+    'Contractual/ Client related issues': 'CLIENT_RELATED',
+    'External 3rd party': 'EXTERNAL',
+    Others: 'OTHERS',
   };
 
   private readonly SHORE_ASSIST_MAP = {
-    "Yes - Shore Technical support needed": "YES_TECHNICAL_SUPPORT",
-    "Yes - Technical support is needed": "YES_TECHNICAL_SUPPORT",
-    "Standby - May need shore support": "STANDBY_TECHNICAL_SUPPORT",
-    "Standby - May need support": "STANDBY_TECHNICAL_SUPPORT",
-    "No - Can be handled onboard (Ship staff job)": "NO_ASSISTANCE",
-    "No - Can be handled onboard": "NO_ASSISTANCE"
+    'Yes - Shore Technical support needed': 'YES_TECHNICAL_SUPPORT',
+    'Yes - Technical support is needed': 'YES_TECHNICAL_SUPPORT',
+    'Standby - May need shore support': 'STANDBY_TECHNICAL_SUPPORT',
+    'Standby - May need support': 'STANDBY_TECHNICAL_SUPPORT',
+    'No - Can be handled onboard (Ship staff job)': 'NO_ASSISTANCE',
+    'No - Can be handled onboard': 'NO_ASSISTANCE',
   };
 
   private readonly SPARES_AVAILABLE_MAP = {
-    "Spares available on board/ not required": "AVAILABLE",
-    "Spares partially available": "PARTIALLY_AVAILABLE",
-    "Spares not available on board": "NOT_AVAILABLE"
+    'Spares available on board/ not required': 'AVAILABLE',
+    'Spares partially available': 'PARTIALLY_AVAILABLE',
+    'Spares not available on board': 'NOT_AVAILABLE',
   };
 
   private readonly IMPACT_ON_OPERATION_MAP = {
-    "Vessel offhired": "VESSEL_OFFHIRED",
-    "Vessel will likely be off-hired": "LIKELY_OFFHIRED",
-    "No impact on vessel hire": "NO_IMPACT"
+    'Vessel offhired': 'VESSEL_OFFHIRED',
+    'Vessel will likely be off-hired': 'LIKELY_OFFHIRED',
+    'No impact on vessel hire': 'NO_IMPACT',
   };
 
   private readonly RANK_MAP = {
-    "Master": "MASTER",
-    "Chief Officer": "CHIEF_OFFICER",
-    "Chief Engineer": "CHIEF_ENGINEER",
-    "2nd Engineer": "SECOND_ENGINEER",
-    "ETO": "ETO"
+    Master: 'MASTER',
+    'Chief Officer': 'CHIEF_OFFICER',
+    'Chief Engineer': 'CHIEF_ENGINEER',
+    '2nd Engineer': 'SECOND_ENGINEER',
+    ETO: 'ETO',
   };
 
   private readonly DEPARTMENT_MAP = {
-    "Technical": "TECHNICAL",
-    "Marine": "MARINE",
-    "Catering": "CATERING",
-    "Diving": "DIVING",
-    "Construction": "CONSTRUCTION",
-    "Other": "OTHER"
+    Technical: 'TECHNICAL',
+    Marine: 'MARINE',
+    Catering: 'CATERING',
+    Diving: 'DIVING',
+    Construction: 'CONSTRUCTION',
+    Other: 'OTHER',
   };
 
   private readonly DEFECT_STATUS_MAP = {
-    "Open": "OPEN",
-    "Repair Completed": "REPAIR_COMPLETED",
-    "Closed": "CLOSED",
-    "Deferred": "DEFERRED",
-    "Cancelled": "CANCELLED"
+    Open: 'OPEN',
+    'Repair Completed': 'REPAIR_COMPLETED',
+    Closed: 'CLOSED',
+    Deferred: 'DEFERRED',
+    Cancelled: 'CANCELLED',
   };
 
   private readonly DEFECT_SEVERITY_MAP = {
-    "CRITICAL": "CRITICAL",
-    "HIGH": "HIGH",
-    "MEDIUM": "MEDIUM",
-    "LOW": "LOW"
+    CRITICAL: 'CRITICAL',
+    HIGH: 'HIGH',
+    MEDIUM: 'MEDIUM',
+    LOW: 'LOW',
   };
 
   private resolveLabelToValue(label: string, mapping: any): string {
     if (!label) return label;
     // Check direct match
     if (mapping[label]) return mapping[label];
-    
+
     // Check case-insensitive match
     const lowerLabel = label.toLowerCase().trim();
     for (const [key, value] of Object.entries(mapping)) {
@@ -153,9 +162,16 @@ export class DefectService {
     return label;
   }
 
-  private async findDuplicateDefect(tx: any, companyId: string, title: string, equipmentCategory: any, equipmentSubcatagory: string, reportedAt: Date) {
+  private async findDuplicateDefect(
+    tx: any,
+    companyId: string,
+    title: string,
+    equipmentCategory: any,
+    equipmentSubcatagory: string,
+    reportedAt: Date,
+  ) {
     if (!title || !equipmentCategory || !reportedAt) return null;
-    
+
     // Check for same title, category, subcategory on the same day
     const startOfDay = new Date(reportedAt);
     startOfDay.setUTCHours(0, 0, 0, 0);
@@ -179,18 +195,25 @@ export class DefectService {
   }
 
   // Generate unique defect number — accepts tx so it runs inside withRLS
-  private async generateDefectNumber(tx: any, vesselId: string, vesselName: string): Promise<string> {
+  private async generateDefectNumber(
+    tx: any,
+    vesselId: string,
+    vesselName: string,
+  ): Promise<string> {
     const year = new Date().getFullYear();
 
     const vessel = await tx.vessel.findUnique({
       where: { id: vesselId },
-      select: { vesselCode: true }
+      select: { vesselCode: true },
     });
 
     let vslCode = vessel?.vesselCode;
 
     if (!vslCode) {
-      vslCode = vesselName.replace(/[^a-zA-Z0-9]/g, '').substring(0, 4).toUpperCase();
+      vslCode = vesselName
+        .replace(/[^a-zA-Z0-9]/g, '')
+        .substring(0, 4)
+        .toUpperCase();
       if (vslCode.length < 4) {
         vslCode = vslCode.padEnd(4, 'X');
       }
@@ -239,89 +262,102 @@ export class DefectService {
         );
       }
 
-      const { newDefect, assignedToId } = await this.prisma.withRLS(user, async (tx) => {
-        const company = await tx.company.findUnique({
-          where: { id: createDefectDto.companyId },
-        });
-        if (!company) {
-          throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
-
-        // Check vessel exists and get vessel name
-        const vessel = await this.prisma.vessel.findFirst({
-          where: {
-            id: createDefectDto.vesselId,
-            companyId: createDefectDto.companyId,
-          },
-          select: { id: true, vesselName: true },
-        });
-        if (!vessel) {
-          throw new HttpException(vesselNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
-
-        const createdByUser = await tx.user.findUnique({
-          where: { id: createDefectDto.createdById },
-        });
-        if (!createdByUser) {
-          throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
-        }
-
-        // Check assignedTo user exists if provided
-        if (createDefectDto.assignedToId) {
-          const assignedToUser = await this.prisma.user.findUnique({
-            where: { id: createDefectDto.assignedToId },
+      const { newDefect, assignedToId } = await this.prisma.withRLS(
+        user,
+        async (tx) => {
+          const company = await tx.company.findUnique({
+            where: { id: createDefectDto.companyId },
           });
-          if (!assignedToUser) {
-            throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
+          if (!company) {
+            throw new HttpException(
+              companyNotFoundWithId,
+              HttpStatus.NOT_FOUND,
+            );
           }
-        }
 
-        if (createDefectDto.fleetId) {
-          const fleet = await tx.fleet.findUnique({
-            where: { id: createDefectDto.fleetId },
+          // Check vessel exists and get vessel name
+          const vessel = await this.prisma.vessel.findFirst({
+            where: {
+              id: createDefectDto.vesselId,
+              companyId: createDefectDto.companyId,
+            },
+            select: { id: true, vesselName: true },
           });
-          if (!fleet) {
-            throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+          if (!vessel) {
+            throw new HttpException(vesselNotFoundWithId, HttpStatus.NOT_FOUND);
           }
-        }
 
-        const reportedAtDate = new Date(createDefectDto.reportedAt);
-        const duplicate = await this.findDuplicateDefect(
-          tx,
-          createDefectDto.companyId,
-          createDefectDto.title,
-          createDefectDto.equipmentCategory,
-          createDefectDto.equipmentSubcatagory,
-          reportedAtDate,
-        );
-        if (duplicate) {
-          throw new HttpException(
-            `Duplicate defect detected. Similar to defect no - ${duplicate.defectNumber}.`,
-            HttpStatus.CONFLICT,
+          const createdByUser = await tx.user.findUnique({
+            where: { id: createDefectDto.createdById },
+          });
+          if (!createdByUser) {
+            throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
+          }
+
+          // Check assignedTo user exists if provided
+          if (createDefectDto.assignedToId) {
+            const assignedToUser = await this.prisma.user.findUnique({
+              where: { id: createDefectDto.assignedToId },
+            });
+            if (!assignedToUser) {
+              throw new HttpException(
+                userNotFoundWithIdAssign,
+                HttpStatus.NOT_FOUND,
+              );
+            }
+          }
+
+          if (createDefectDto.fleetId) {
+            const fleet = await tx.fleet.findUnique({
+              where: { id: createDefectDto.fleetId },
+            });
+            if (!fleet) {
+              throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+            }
+          }
+
+          const reportedAtDate = new Date(createDefectDto.reportedAt);
+          const duplicate = await this.findDuplicateDefect(
+            tx,
+            createDefectDto.companyId,
+            createDefectDto.title,
+            createDefectDto.equipmentCategory,
+            createDefectDto.equipmentSubcatagory,
+            reportedAtDate,
           );
-        }
+          if (duplicate) {
+            throw new HttpException(
+              `Duplicate defect detected. Similar to defect no - ${duplicate.defectNumber}.`,
+              HttpStatus.CONFLICT,
+            );
+          }
 
-        const defectNumber = await this.generateDefectNumber(tx, vessel.id, vessel.vesselName);
+          const defectNumber = await this.generateDefectNumber(
+            tx,
+            vessel.id,
+            vessel.vesselName,
+          );
 
-        const newDefect = await tx.defect.create({
-          data: {
-            ...createDefectDto,
-            defectNumber,
-            reportedAt: new Date(createDefectDto.reportedAt),
-          },
-        });
+          const newDefect = await tx.defect.create({
+            data: {
+              ...createDefectDto,
+              defectNumber,
+              reportedAt: new Date(createDefectDto.reportedAt),
+            },
+          });
 
-        await tx.defectStatusHistory.create({
-          data: {
-            defectId: newDefect.id,
-            status: newDefect.status,
-            changedBy: createDefectDto.createdById,
-            companyId: newDefect.companyId,
-          },
-        });
+          await tx.defectStatusHistory.create({
+            data: {
+              defectId: newDefect.id,
+              status: newDefect.status,
+              changedBy: createDefectDto.createdById,
+              companyId: newDefect.companyId,
+            },
+          });
 
-        return { newDefect, assignedToId: createDefectDto.assignedToId };
-      });
+          return { newDefect, assignedToId: createDefectDto.assignedToId };
+        },
+      );
 
       // Notifications OUTSIDE withRLS — writes for other users
       if (assignedToId) {
@@ -330,7 +366,10 @@ export class DefectService {
           title: 'Defect Assigned',
           message: `You have been assigned to defect ${newDefect.defectNumber}: ${newDefect.title}`,
           type: 'DEFECT_ASSIGNED',
-          metadata: { defectId: newDefect.id, defectNumber: newDefect.defectNumber },
+          metadata: {
+            defectId: newDefect.id,
+            defectNumber: newDefect.defectNumber,
+          },
         });
       }
 
@@ -342,7 +381,6 @@ export class DefectService {
       );
     }
   }
-
 
   // ----------------------------------------------
   // CSV IMPORT
@@ -364,7 +402,10 @@ export class DefectService {
 
           // Resolve IDs before validation
           if (dto.vesselId) {
-            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dto.vesselId);
+            const isUuid =
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                dto.vesselId,
+              );
             if (!isUuid) {
               const vessel = await this.prisma.vessel.findFirst({
                 where: {
@@ -380,13 +421,19 @@ export class DefectService {
               if (vessel) {
                 dto.vesselId = vessel.id;
               } else {
-                throw new HttpException(`Vessel not found with name: ${dto.vesselId}`, HttpStatus.BAD_REQUEST);
+                throw new HttpException(
+                  `Vessel not found with name: ${dto.vesselId}`,
+                  HttpStatus.BAD_REQUEST,
+                );
               }
             }
           }
 
           if (dto.fleetId) {
-            const isUuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(dto.fleetId);
+            const isUuid =
+              /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+                dto.fleetId,
+              );
             if (!isUuid) {
               const fleet = await this.prisma.fleet.findFirst({
                 where: {
@@ -402,7 +449,10 @@ export class DefectService {
               if (fleet) {
                 dto.fleetId = fleet.id;
               } else {
-                throw new HttpException(`Fleet not found with name: ${dto.fleetId}`, HttpStatus.BAD_REQUEST);
+                throw new HttpException(
+                  `Fleet not found with name: ${dto.fleetId}`,
+                  HttpStatus.BAD_REQUEST,
+                );
               }
             }
           }
@@ -418,9 +468,14 @@ export class DefectService {
 
           const defect = await this.prisma.withRLS(user, async (tx) => {
             // Validate company
-            const company = await tx.company.findUnique({ where: { id: companyId } });
+            const company = await tx.company.findUnique({
+              where: { id: companyId },
+            });
             if (!company) {
-              throw new HttpException(companyNotFoundWithId, HttpStatus.BAD_REQUEST);
+              throw new HttpException(
+                companyNotFoundWithId,
+                HttpStatus.BAD_REQUEST,
+              );
             }
 
             // Validate vessel
@@ -429,7 +484,12 @@ export class DefectService {
               select: { id: true, vesselName: true },
             });
             if (!vessel) {
-              throw new HttpException(`Vessel not found with ID or name: ${row['Vessel Name'] || row['Vessel Name '] || dto.vesselId}`, HttpStatus.BAD_REQUEST);
+              throw new HttpException(
+                `Vessel not found with ID or name: ${
+                  row['Vessel Name'] || row['Vessel Name '] || dto.vesselId
+                }`,
+                HttpStatus.BAD_REQUEST,
+              );
             }
 
             if (dto.fleetId) {
@@ -437,7 +497,12 @@ export class DefectService {
                 where: { id: dto.fleetId, companyId },
               });
               if (!fleet) {
-                throw new HttpException(`Fleet not found with ID or name: ${row['Fleet Name'] || dto.fleetId}`, HttpStatus.BAD_REQUEST);
+                throw new HttpException(
+                  `Fleet not found with ID or name: ${
+                    row['Fleet Name'] || dto.fleetId
+                  }`,
+                  HttpStatus.BAD_REQUEST,
+                );
               }
             }
 
@@ -447,7 +512,9 @@ export class DefectService {
             const existingDefect = await tx.defect.findFirst({
               where: {
                 title: dto.title,
-                reportedAt: dto.reportedAt ? new Date(dto.reportedAt) : undefined,
+                reportedAt: dto.reportedAt
+                  ? new Date(dto.reportedAt)
+                  : undefined,
               },
             });
 
@@ -461,9 +528,9 @@ export class DefectService {
             const parseDate = (val: any) => {
               if (!val) return null;
               if (val instanceof Date) return val;
-              
+
               const strVal = String(val).trim();
-              
+
               // Handle DD-MM-YYYY format
               const ddMmYyyyRegex = /^(\d{1,2})-(\d{1,2})-(\d{4})$/;
               const match = strVal.match(ddMmYyyyRegex);
@@ -480,20 +547,26 @@ export class DefectService {
             };
 
             const reportedAtDate = parseDate(dto.reportedAt) || new Date();
-            
+
             const duplicate = await this.findDuplicateDefect(
               tx,
               companyId,
               dto.title,
               dto.equipmentCategory as any,
               dto.equipmentSubcatagory,
-              reportedAtDate
+              reportedAtDate,
             );
             if (duplicate) {
-              throw new Error(`Duplicate defect detected. Similar to defect no - ${duplicate.defectNumber}.`);
+              throw new Error(
+                `Duplicate defect detected. Similar to defect no - ${duplicate.defectNumber}.`,
+              );
             }
 
-            const defectNumber = await this.generateDefectNumber(tx, dto.vesselId, vessel.vesselName);
+            const defectNumber = await this.generateDefectNumber(
+              tx,
+              dto.vesselId,
+              vessel.vesselName,
+            );
 
             return tx.defect.create({
               data: {
@@ -520,7 +593,6 @@ export class DefectService {
         success,
         failed,
       });
-
     } catch (error) {
       return errorResponse(500, internalServerError);
     }
@@ -537,21 +609,21 @@ export class DefectService {
   // Mapping for Realistic CSV Headers -> DTO Properties
   private readonly CSV_HEADER_MAPPING = {
     'Defect Title': 'title',
-    'Title': 'title',
+    Title: 'title',
     'Equipment Category': 'equipmentCategory',
     'Equipment Subcategory': 'equipmentSubcatagory',
     'Equipment Name': 'equipmentName',
-    'Severity': 'severity',
+    Severity: 'severity',
     'Reported By': 'reportedByName',
-    'Rank': 'rank',
-    'Status': 'status',
+    Rank: 'rank',
+    Status: 'status',
     'Defect Status': 'status',
     'Workflow Status': 'workflowStatus',
     'Client Name': 'clientName',
     'Superintendent Name': 'superintendentName',
     'Master Name': 'masterName',
     'Chief Engineer Name': 'chiefEngineerName',
-    'Department': 'department',
+    Department: 'department',
     'Fleet Name': 'fleetId',
     'Vessel Name': 'vesselId',
     'Vessel Name ': 'vesselId',
@@ -571,7 +643,7 @@ export class DefectService {
     'Target Close Date': 'targetCloseDate',
     'Closed Date': 'actualCloseDate',
     'Actual Close Date': 'actualCloseDate',
-    'Description': 'descriptionOfDefect',
+    Description: 'descriptionOfDefect',
     'Description of Defect': 'descriptionOfDefect',
     'Scope Repair': 'scopeOfRepair',
     'Scope of Repair': 'scopeOfRepair',
@@ -585,7 +657,7 @@ export class DefectService {
     'Created By ID': 'createdById',
     'Vessel Report': 'vesselReport',
     'Superintendent Report': 'superintendentReport',
-    'Equipment Tags': 'equipmentTags' // Special handling
+    'Equipment Tags': 'equipmentTags', // Special handling
   };
 
   mapRowToDto(row: any): CreateDefectCsvRowDto {
@@ -602,7 +674,7 @@ export class DefectService {
         if (typeof value === 'string') {
           value = value.trim();
         }
-        
+
         // Handle Date objects from XLSX (convert to ISO string for DTO validation)
         if (value instanceof Date) {
           value = value.toISOString();
@@ -624,7 +696,7 @@ export class DefectService {
       { key: 'department', map: this.DEPARTMENT_MAP },
     ];
 
-    mappingRules.forEach(rule => {
+    mappingRules.forEach((rule) => {
       if (dtoObj[rule.key]) {
         dtoObj[rule.key] = this.resolveLabelToValue(dtoObj[rule.key], rule.map);
       }
@@ -632,7 +704,8 @@ export class DefectService {
 
     // Add default severity based on equipment category if missing
     if (dtoObj.equipmentCategory && !dtoObj.severity) {
-      const defaultSeverity = this.CATEGORY_DEFAULT_SEVERITY[dtoObj.equipmentCategory];
+      const defaultSeverity =
+        this.CATEGORY_DEFAULT_SEVERITY[dtoObj.equipmentCategory];
       if (defaultSeverity) {
         dtoObj.severity = defaultSeverity;
       }
@@ -643,11 +716,19 @@ export class DefectService {
     }
 
     const enumFields = [
-      'equipmentCategory', 'severity', 'rank', 'status', 'workflowStatus',
-      'department', 'defectCategory', 'shoreAssistRequired',
-      'sparesAvailableOnboard', 'impactOnOperation', 'plannedMaintenance'
+      'equipmentCategory',
+      'severity',
+      'rank',
+      'status',
+      'workflowStatus',
+      'department',
+      'defectCategory',
+      'shoreAssistRequired',
+      'sparesAvailableOnboard',
+      'impactOnOperation',
+      'plannedMaintenance',
     ];
-    enumFields.forEach(field => {
+    enumFields.forEach((field) => {
       if (typeof dtoObj[field] === 'string') {
         const val = dtoObj[field].trim();
         // Only uppercase if it's not already resolved by mapping (or if mapping returned same thing)
@@ -657,18 +738,31 @@ export class DefectService {
 
     const individualTags = [];
     const desktopTagHeaders = [
-      'Engine (Main, Aux, Emerg)', 'Steering (Gear, Rudders)', 'Propellers (Fixed, CPP, Thrusters)',
-      'Navigation / Bridge', 'LSA, FFA & Deck equipment', 'Electrical / Automation',
-      'Auxiliary system (Air, cooling, fuel)', 'Ballast / Bilge / Bunker / Cargo',
-      'Air Conditioning / Ventilation / Galley', 'Accommodation / Domestic',
-      'Safety and Security (Bridge/Deck)', 'Hull Structure',
-      'Equipment Tag 1', 'Equipment Tag 2', 'Equipment Tag 3'
+      'Engine (Main, Aux, Emerg)',
+      'Steering (Gear, Rudders)',
+      'Propellers (Fixed, CPP, Thrusters)',
+      'Navigation / Bridge',
+      'LSA, FFA & Deck equipment',
+      'Electrical / Automation',
+      'Auxiliary system (Air, cooling, fuel)',
+      'Ballast / Bilge / Bunker / Cargo',
+      'Air Conditioning / Ventilation / Galley',
+      'Accommodation / Domestic',
+      'Safety and Security (Bridge/Deck)',
+      'Hull Structure',
+      'Equipment Tag 1',
+      'Equipment Tag 2',
+      'Equipment Tag 3',
     ];
-    desktopTagHeaders.forEach(header => {
+    desktopTagHeaders.forEach((header) => {
       if (row[header]) {
         if (typeof row[header] === 'string' && row[header].trim() !== '') {
           individualTags.push(row[header].trim());
-        } else if (row[header] === 'Y' || row[header] === 'y' || row[header] === true) {
+        } else if (
+          row[header] === 'Y' ||
+          row[header] === 'y' ||
+          row[header] === true
+        ) {
           individualTags.push(header);
         }
       }
@@ -677,7 +771,10 @@ export class DefectService {
     // Handle Arrays (equipmentTags)
     if (dtoObj.equipmentTags) {
       if (typeof dtoObj.equipmentTags === 'string') {
-        dtoObj.equipmentTags = dtoObj.equipmentTags.split(/[;,]/).map((t: string) => t.trim()).filter(Boolean);
+        dtoObj.equipmentTags = dtoObj.equipmentTags
+          .split(/[;,]/)
+          .map((t: string) => t.trim())
+          .filter(Boolean);
       } else if (!Array.isArray(dtoObj.equipmentTags)) {
         delete dtoObj.equipmentTags;
       }
@@ -686,11 +783,17 @@ export class DefectService {
     // Merge individual tags from Desktop template if any exist
     if (individualTags.length > 0) {
       if (!dtoObj.equipmentTags) dtoObj.equipmentTags = [];
-      dtoObj.equipmentTags = [...new Set([...dtoObj.equipmentTags, ...individualTags])];
+      dtoObj.equipmentTags = [
+        ...new Set([...dtoObj.equipmentTags, ...individualTags]),
+      ];
     }
 
     Object.keys(dtoObj).forEach((key) => {
-      if (dtoObj[key] === '' || dtoObj[key] === null || dtoObj[key] === undefined) {
+      if (
+        dtoObj[key] === '' ||
+        dtoObj[key] === null ||
+        dtoObj[key] === undefined
+      ) {
         delete dtoObj[key];
       }
     });
@@ -705,9 +808,9 @@ export class DefectService {
     user: RlsUserContext,
     companyId: string,
     vesselId?: string,
-    page: number = 1,
-    limit: number = 10,
-    search: string = '',
+    page = 1,
+    limit = 10,
+    search = '',
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
@@ -725,7 +828,19 @@ export class DefectService {
           throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
-        const where = await this.buildWhereClause(tx, companyId, vesselId, search, status, severity, role, userId, workflowStatus, fromDate, toDate);
+        const where = await this.buildWhereClause(
+          tx,
+          companyId,
+          vesselId,
+          search,
+          status,
+          severity,
+          role,
+          userId,
+          workflowStatus,
+          fromDate,
+          toDate,
+        );
 
         const [defects, total] = await Promise.all([
           tx.defect.findMany({
@@ -787,12 +902,17 @@ export class DefectService {
           tx.defect.count({ where }),
         ]);
 
-        const mappedDefects = defects.map(d => ({
+        const mappedDefects = defects.map((d) => ({
           ...d,
           reportedByName: d.superintendentName || d.reportedByName,
         }));
 
-        return response(HttpStatus.OK, defectfoundSuccessfully, { defects: mappedDefects, total, page, limit });
+        return response(HttpStatus.OK, defectfoundSuccessfully, {
+          defects: mappedDefects,
+          total,
+          page,
+          limit,
+        });
       });
     } catch (error) {
       return errorResponse(
@@ -805,7 +925,11 @@ export class DefectService {
   // ----------------------------------------------
   // GET FILTER METADATA
   // ----------------------------------------------
-  async getFilterMetadata(user: RlsUserContext, companyId: string, role?: string) {
+  async getFilterMetadata(
+    user: RlsUserContext,
+    companyId: string,
+    role?: string,
+  ) {
     try {
       return await this.prisma.withRLS(user, async (tx) => {
         const vessels = await tx.vessel.findMany({
@@ -825,14 +949,18 @@ export class DefectService {
         const categories = Object.values(EquipmentCategory);
         const workflowStatuses = Object.values(WorkflowStatus);
 
-        return response(HttpStatus.OK, 'Filter metadata retrieved successfully', {
-          vessels: vessels.map(v => ({ id: v.id, name: v.vesselName })),
-          fleets: fleets.map(f => ({ id: f.id, name: f.name })),
-          statuses,
-          severities,
-          categories,
-          workflowStatuses,
-        });
+        return response(
+          HttpStatus.OK,
+          'Filter metadata retrieved successfully',
+          {
+            vessels: vessels.map((v) => ({ id: v.id, name: v.vesselName })),
+            fleets: fleets.map((f) => ({ id: f.id, name: f.name })),
+            statuses,
+            severities,
+            categories,
+            workflowStatuses,
+          },
+        );
       });
     } catch (error) {
       return errorResponse(
@@ -847,7 +975,7 @@ export class DefectService {
     tx: any,
     companyId: string,
     vesselId?: string,
-    search: string = '',
+    search = '',
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: any,
@@ -877,7 +1005,12 @@ export class DefectService {
       ];
     }
 
-    const adminRoles = ['super-admin', 'super admin', 'system administrator', 'system adminstrator'];
+    const adminRoles = [
+      'super-admin',
+      'super admin',
+      'system administrator',
+      'system adminstrator',
+    ];
     if (!roleName || !adminRoles.includes(roleName)) {
       where.isDeleted = false;
     }
@@ -907,7 +1040,11 @@ export class DefectService {
 
     if (vesselId && vesselId !== 'vesselId') {
       // If a specific vesselId is requested, we ensure it's within the allowed vessels for the user
-      if (where.vesselId && typeof where.vesselId === 'object' && where.vesselId.in) {
+      if (
+        where.vesselId &&
+        typeof where.vesselId === 'object' &&
+        where.vesselId.in
+      ) {
         if (where.vesselId.in.includes(vesselId)) {
           where.vesselId = vesselId;
         } else {
@@ -931,7 +1068,10 @@ export class DefectService {
       where.workflowStatus = workflowStatus;
     }
 
-    if ((fromDate && fromDate !== 'fromDate') || (toDate && toDate !== 'toDate')) {
+    if (
+      (fromDate && fromDate !== 'fromDate') ||
+      (toDate && toDate !== 'toDate')
+    ) {
       where.reportedAt = {};
       if (fromDate && fromDate !== 'fromDate') {
         const from = new Date(fromDate);
@@ -962,19 +1102,28 @@ export class DefectService {
     user: RlsUserContext,
     companyId: string,
     vesselId?: string,
-    search: string = '',
+    search = '',
     status?: DefectStatus,
     severity?: DefectSeverity,
     role?: string,
     userId?: string,
   ): Promise<Buffer> {
-    const defects = await this.prisma.withRLS(user, async (tx) => {
+    const defects = (await this.prisma.withRLS(user, async (tx) => {
       const company = await tx.company.findUnique({ where: { id: companyId } });
       if (!company) {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      const where = await this.buildWhereClause(tx, companyId, vesselId, search, status, severity, role, userId);
+      const where = await this.buildWhereClause(
+        tx,
+        companyId,
+        vesselId,
+        search,
+        status,
+        severity,
+        role,
+        userId,
+      );
 
       return tx.defect.findMany({
         where,
@@ -986,10 +1135,16 @@ export class DefectService {
         },
         orderBy: { createdAt: 'desc' },
       });
-    }) as any[];
+    })) as any[];
 
     const fmt = (d: Date | null) =>
-      d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '';
+      d
+        ? new Date(d).toLocaleDateString('en-GB', {
+            day: '2-digit',
+            month: 'short',
+            year: 'numeric',
+          })
+        : '';
 
     const headers = [
       'Defect Number',
@@ -1011,10 +1166,10 @@ export class DefectService {
       'Target Close Date',
       'Actual Close Date',
       'Vessel OSV DP Type',
-      'Aging'
+      'Aging',
     ];
 
-    const rows = defects.map(d => [
+    const rows = defects.map((d) => [
       d.defectNumber || '',
       d.vesselName || d.vessel?.vesselName || '',
       d.equipmentName || '',
@@ -1034,7 +1189,15 @@ export class DefectService {
       fmt(d.targetCloseDate),
       fmt(d.actualCloseDate),
       d.vesselOSVDPType || '',
-      d.reportedAt ? Math.floor(((d.actualCloseDate ? new Date(d.actualCloseDate).getTime() : new Date().getTime()) - new Date(d.reportedAt).getTime()) / (1000 * 3600 * 24)) : ''
+      d.reportedAt
+        ? Math.floor(
+            ((d.actualCloseDate
+              ? new Date(d.actualCloseDate).getTime()
+              : new Date().getTime()) -
+              new Date(d.reportedAt).getTime()) /
+              (1000 * 3600 * 24),
+          )
+        : '',
     ]);
 
     const worksheet = XLSX.utils.aoa_to_sheet([headers, ...rows]);
@@ -1046,7 +1209,12 @@ export class DefectService {
   // ----------------------------------------------
   // GET DEFECT BY ID
   // ----------------------------------------------
-  async findOne(user: RlsUserContext, id: string, role?: string, companyId?: string) {
+  async findOne(
+    user: RlsUserContext,
+    id: string,
+    role?: string,
+    companyId?: string,
+  ) {
     try {
       return await this.prisma.withRLS(user, async (tx) => {
         const where: Prisma.defectWhereInput = { id };
@@ -1093,7 +1261,8 @@ export class DefectService {
         }
 
         if (defect) {
-          defect.reportedByName = defect.superintendentName || defect.reportedByName;
+          defect.reportedByName =
+            defect.superintendentName || defect.reportedByName;
         }
 
         return response(HttpStatus.OK, defectfoundSuccessfully, defect);
@@ -1129,7 +1298,12 @@ export class DefectService {
         );
       }
 
-      const { updatedDefect, prevAssignedToId, newAssignedToId, statusChanged } = await this.prisma.withRLS(user, async (tx) => {
+      const {
+        updatedDefect,
+        prevAssignedToId,
+        newAssignedToId,
+        statusChanged,
+      } = await this.prisma.withRLS(user, async (tx) => {
         const where: any = { id };
         if (companyId) {
           where.companyId = companyId;
@@ -1156,7 +1330,10 @@ export class DefectService {
             where: { id: updateDefectDto.assignedToId },
           });
           if (!assignedToUser) {
-            throw new HttpException(userNotFoundWithIdAssign, HttpStatus.NOT_FOUND);
+            throw new HttpException(
+              userNotFoundWithIdAssign,
+              HttpStatus.NOT_FOUND,
+            );
           }
         }
 
@@ -1202,7 +1379,9 @@ export class DefectService {
           },
         });
 
-        const statusChanged = !!(updateDefectDto.status && updateDefectDto.status !== defect.status);
+        const statusChanged = !!(
+          updateDefectDto.status && updateDefectDto.status !== defect.status
+        );
 
         if (statusChanged) {
           await tx.defectStatusHistory.create({
@@ -1231,7 +1410,10 @@ export class DefectService {
             title: 'Defect Assigned',
             message: `You have been assigned to defect ${updatedDefect.defectNumber}: ${updatedDefect.title}`,
             type: 'DEFECT_ASSIGNED',
-            metadata: { defectId: updatedDefect.id, defectNumber: updatedDefect.defectNumber },
+            metadata: {
+              defectId: updatedDefect.id,
+              defectNumber: updatedDefect.defectNumber,
+            },
           });
         }
       }
@@ -1257,7 +1439,12 @@ export class DefectService {
     message?: string,
   ) {
     try {
-      const { updatedDefect, notificationTitle, notificationMessage, metadata } = await this.prisma.withRLS(user, async (tx) => {
+      const {
+        updatedDefect,
+        notificationTitle,
+        notificationMessage,
+        metadata,
+      } = await this.prisma.withRLS(user, async (tx) => {
         const where: any = { id, isDeleted: false };
         if (companyId) where.companyId = companyId;
 
@@ -1329,13 +1516,23 @@ export class DefectService {
 
         if (newStatus) {
           await tx.defectStatusHistory.create({
-            data: { defectId: id, status: newStatus, changedBy: changedByUserId, companyId },
+            data: {
+              defectId: id,
+              status: newStatus,
+              changedBy: changedByUserId,
+              companyId,
+            },
           });
         }
 
         if (newWorkflowStatus) {
           await tx.defectStatusHistory.create({
-            data: { defectId: id, workflowStatus: newWorkflowStatus, changedBy: changedByUserId, companyId },
+            data: {
+              defectId: id,
+              workflowStatus: newWorkflowStatus,
+              changedBy: changedByUserId,
+              companyId,
+            },
           });
         }
 
@@ -1347,11 +1544,19 @@ export class DefectService {
           message,
         };
 
-        return { updatedDefect, notificationTitle, notificationMessage, metadata };
+        return {
+          updatedDefect,
+          notificationTitle,
+          notificationMessage,
+          metadata,
+        };
       });
 
       // Notifications OUTSIDE withRLS
-      if (updatedDefect.createdById && updatedDefect.createdById !== changedByUserId) {
+      if (
+        updatedDefect.createdById &&
+        updatedDefect.createdById !== changedByUserId
+      ) {
         await this.notificationService.create({
           userId: updatedDefect.createdById,
           title: notificationTitle,
@@ -1361,7 +1566,10 @@ export class DefectService {
         });
       }
 
-      if (updatedDefect.assignedToId && updatedDefect.assignedToId !== changedByUserId) {
+      if (
+        updatedDefect.assignedToId &&
+        updatedDefect.assignedToId !== changedByUserId
+      ) {
         await this.notificationService.create({
           userId: updatedDefect.assignedToId,
           title: notificationTitle,
@@ -1405,7 +1613,11 @@ export class DefectService {
           });
         }
 
-        return response(HttpStatus.OK, defectDeletedSuccessfully, deletedDefect);
+        return response(
+          HttpStatus.OK,
+          defectDeletedSuccessfully,
+          deletedDefect,
+        );
       });
     } catch (error) {
       return errorResponse(

@@ -1,16 +1,29 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateRoleDto } from './dto/create-role.dto';
 import { UpdateRoleDto } from './dto/update-role.dto';
-import { internalServerError, pleaseProvideRequireFields, pleaseProvideValidId, roleAlreadyExists, roleCreatedSuccessfully, roleDeletedSuccessfully, rolefoundSuccessfully, roleNotFound, roleUpdatedSuccessfully } from '../utils/constant';
+import {
+  internalServerError,
+  pleaseProvideRequireFields,
+  pleaseProvideValidId,
+  roleAlreadyExists,
+  roleCreatedSuccessfully,
+  roleDeletedSuccessfully,
+  rolefoundSuccessfully,
+  roleNotFound,
+  roleUpdatedSuccessfully,
+} from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 @Injectable()
 export class RoleService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
   async create(createRoleDto: CreateRoleDto) {
     try {
       if (!createRoleDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
       createRoleDto.name = createRoleDto.name.toLocaleLowerCase().trim();
       const role = await this.prisma.role.findFirst({
@@ -25,9 +38,11 @@ export class RoleService {
         data: createRoleDto,
       });
       return response(HttpStatus.CREATED, roleCreatedSuccessfully, newRole);
-    }
-    catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -47,12 +62,13 @@ export class RoleService {
         },
       });
       return response(HttpStatus.OK, rolefoundSuccessfully, roles);
-    }
-    catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
-
 
   async findRoleById(id: string) {
     try {
@@ -68,9 +84,11 @@ export class RoleService {
         throw new HttpException(roleNotFound, HttpStatus.NOT_FOUND);
       }
       return response(HttpStatus.OK, rolefoundSuccessfully, role);
-    }
-    catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -80,38 +98,45 @@ export class RoleService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       if (!updateRoleDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
-      updateRoleDto.name = updateRoleDto.name.toLocaleLowerCase().trim()
-      const role = await this.prisma.role.findUnique({ where: { id: id } })
+      updateRoleDto.name = updateRoleDto.name.toLocaleLowerCase().trim();
+      const role = await this.prisma.role.findUnique({ where: { id: id } });
       if (!role) {
-        throw new HttpException(roleNotFound, HttpStatus.NOT_FOUND)
+        throw new HttpException(roleNotFound, HttpStatus.NOT_FOUND);
       }
       const updateRole = await this.prisma.role.update({
         where: { id },
         data: { ...updateRoleDto },
       });
-      return response(HttpStatus.OK, roleUpdatedSuccessfully, updateRole)
-    }
-    catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return response(HttpStatus.OK, roleUpdatedSuccessfully, updateRole);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
   async deleteRole(id: string) {
-    try{
+    try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
-      const role = await this.prisma.role.findUnique({where:{id:id}})
-      if(!role){
-        throw new HttpException(roleNotFound, HttpStatus.BAD_REQUEST)
+      const role = await this.prisma.role.findUnique({ where: { id: id } });
+      if (!role) {
+        throw new HttpException(roleNotFound, HttpStatus.BAD_REQUEST);
       }
-      const deletedRole = await this.prisma.role.delete({where:{id:id}})
-      return response(HttpStatus.OK, roleDeletedSuccessfully, deletedRole)
-    }
-    catch(error){
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      const deletedRole = await this.prisma.role.delete({ where: { id: id } });
+      return response(HttpStatus.OK, roleDeletedSuccessfully, deletedRole);
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 }

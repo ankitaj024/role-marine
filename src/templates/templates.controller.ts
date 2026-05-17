@@ -1,0 +1,348 @@
+import {
+  Controller,
+  Get,
+  Post,
+  Patch,
+  Delete,
+  Body,
+  Param,
+  Query,
+  UseGuards,
+  Request,
+  ParseUUIDPipe,
+  ParseIntPipe,
+  DefaultValuePipe,
+  UploadedFile,
+  UseInterceptors,
+  HttpException,
+  HttpStatus,
+} from '@nestjs/common';
+import {
+  ApiTags,
+  ApiOperation,
+  ApiResponse,
+  ApiBearerAuth,
+  ApiParam,
+  ApiQuery,
+  ApiBody,
+  ApiConsumes,
+} from '@nestjs/swagger';
+import { FileInterceptor } from '@nestjs/platform-express';
+import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../auth/decorator/roles.decorator';
+import { extractCompanyId, errorResponse } from '../utils/common';
+import { companyIdRequired } from '../utils/constant';
+import { TemplatesService } from './templates.service';
+import { TemplateImportService } from './services/template-import.service';
+import { CreateTemplateDto } from './dto/create-template.dto';
+import { UpdateTemplateDto } from './dto/update-template.dto';
+import { CreateQuestionDto } from './dto/create-question.dto';
+import { UpdateQuestionDto } from './dto/update-question.dto';
+import { TemplateCategory, TemplateStatus } from '@prisma/client';
+
+@ApiTags('Inspection Templates')
+@ApiBearerAuth('JWT-auth')
+@UseGuards(JwtAuthGuard, RolesGuard)
+@Controller('templates')
+export class TemplatesController {
+  constructor(
+    private readonly templatesService: TemplatesService,
+    private readonly templateImportService: TemplateImportService,
+  ) {}
+
+  // ── 1. CREATE DRAFT TEMPLATE ──────────────────────────────────────
+  @Post()
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Create a new draft template' })
+  @ApiBody({ type: CreateTemplateDto })
+  @ApiResponse({ status: 201, description: 'Template created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  create(@Body() createTemplateDto: CreateTemplateDto, @Request() req: any) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      return errorResponse(HttpStatus.BAD_REQUEST, companyIdRequired);
+    }
+    return this.templatesService.create(req.user, createTemplateDto, companyId);
+  }
+
+  // ── 2. GET ALL TEMPLATES (PAGINATED) ──────────────────────────────
+  @Get()
+  @ApiOperation({ summary: 'Get all inspection templates (paginated)' })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiQuery({ name: 'search', required: false, type: String })
+  @ApiQuery({ name: 'category', required: false, enum: TemplateCategory })
+  @ApiQuery({ name: 'status', required: false, enum: TemplateStatus })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'List of templates retrieved successfully',
+  })
+  findAll(
+    @Request() req: any,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+    @Query('search', new DefaultValuePipe('')) search: string,
+    @Query('category') category?: TemplateCategory,
+    @Query('status') status?: TemplateStatus,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.findAll(
+      req.user,
+      companyId,
+      search,
+      page,
+      limit,
+      category,
+      status,
+    );
+  }
+
+  // ── 3. GET SINGLE TEMPLATE WITH TREE ──────────────────────────────
+  @Get(':id')
+  @ApiOperation({
+    summary:
+      'Get details of a single template with full sections/questions tree',
+  })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Template details retrieved successfully',
+  })
+  @ApiResponse({ status: 404, description: 'Template not found' })
+  findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.findOne(req.user, id, companyId);
+  }
+
+  // ── 4. PUBLISH TEMPLATE ──────────────────────────────────────────
+  @Post(':id/publish')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Publish a draft template' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Template published successfully' })
+  publish(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.publish(req.user, id, companyId);
+  }
+
+  // ── 5. ARCHIVE TEMPLATE ──────────────────────────────────────────
+  @Post(':id/archive')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Archive a template' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Template archived successfully' })
+  archive(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.archive(req.user, id, companyId);
+  }
+
+  // ── 6. CLONE TEMPLATE (DEEP COPY) ─────────────────────────────────
+  @Post(':id/clone')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Deep clone a template as a new draft' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 201, description: 'Template cloned successfully' })
+  clone(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.clone(req.user, id, companyId);
+  }
+
+  // ── 7. ADD QUESTION TO SECTION ────────────────────────────────────
+  @Post(':id/questions')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Add a new question to a template section' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiBody({ type: CreateQuestionDto })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 201, description: 'Question created successfully' })
+  addQuestion(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() createQuestionDto: CreateQuestionDto,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.addQuestion(
+      req.user,
+      id,
+      createQuestionDto,
+      companyId,
+    );
+  }
+
+  // ── 8. UPDATE QUESTION ───────────────────────────────────────────
+  @Patch(':templateId/questions/:qid')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Update a specific template question' })
+  @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
+  @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
+  @ApiBody({ type: UpdateQuestionDto })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Question updated successfully' })
+  updateQuestion(
+    @Param('templateId', new ParseUUIDPipe()) templateId: string,
+    @Param('qid', new ParseUUIDPipe()) qid: string,
+    @Body() updateQuestionDto: UpdateQuestionDto,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.updateQuestion(
+      req.user,
+      templateId,
+      qid,
+      updateQuestionDto,
+      companyId,
+    );
+  }
+
+  // ── 9. SOFT-DISABLE QUESTION ─────────────────────────────────────
+  @Delete(':templateId/questions/:qid')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Deactivate / Soft-delete a question' })
+  @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
+  @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Question deactivated successfully',
+  })
+  deleteQuestion(
+    @Param('templateId', new ParseUUIDPipe()) templateId: string,
+    @Param('qid', new ParseUUIDPipe()) qid: string,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.deleteQuestion(
+      req.user,
+      templateId,
+      qid,
+      companyId,
+    );
+  }
+
+  // ── 10. EXCEL XLSX SPREADSHEET IMPORT ─────────────────────────────
+  @Post(':id/import')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @UseInterceptors(FileInterceptor('file'))
+  @ApiConsumes('multipart/form-data')
+  @ApiOperation({
+    summary: 'Import sections and questions from Excel (.xlsx) file',
+  })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({
+    status: 200,
+    description: 'Spreadsheet imported successfully',
+  })
+  async importXlsx(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @UploadedFile() file: any,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      return errorResponse(HttpStatus.BAD_REQUEST, companyIdRequired);
+    }
+
+    if (!file) {
+      return errorResponse(
+        HttpStatus.BAD_REQUEST,
+        'Please upload a spreadsheet file',
+      );
+    }
+
+    const acceptedMimeTypes = [
+      'application/vnd.ms-excel',
+      'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    ];
+
+    if (!acceptedMimeTypes.includes(file.mimetype)) {
+      return errorResponse(
+        HttpStatus.BAD_REQUEST,
+        'Only Excel spreadsheet files (.xlsx, .xls) are accepted',
+      );
+    }
+
+    return this.templateImportService.importFromXlsx(
+      req.user,
+      companyId,
+      id,
+      file.buffer,
+    );
+  }
+}

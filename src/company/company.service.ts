@@ -11,7 +11,7 @@ import {
   companyfoundSuccessfully,
   companyNotFound,
   companyUpdatedSuccessfully,
-  invalidEmail
+  invalidEmail,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -19,7 +19,7 @@ import { CompanyStatus, Prisma } from '@prisma/client';
 
 @Injectable()
 export class CompanyService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   // ----------------------------------------------
   // CREATE COMPANY
@@ -27,7 +27,10 @@ export class CompanyService {
   async create(createCompanyDto: CreateCompanyDto) {
     try {
       if (!createCompanyDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
       createCompanyDto.email = createCompanyDto.email.toLowerCase().trim();
       createCompanyDto.name = createCompanyDto.name.trim();
@@ -47,9 +50,16 @@ export class CompanyService {
         },
       });
 
-      return response(HttpStatus.CREATED, companyCreatedSuccessfully, newCompany);
+      return response(
+        HttpStatus.CREATED,
+        companyCreatedSuccessfully,
+        newCompany,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -60,14 +70,21 @@ export class CompanyService {
     page: number,
     limit: number,
     search: string,
-    sortByName: 'asc' | 'desc' = 'asc'
+    sortByName: 'asc' | 'desc' = 'asc',
   ) {
     try {
       const skip = (page - 1) * limit;
       const where: Prisma.companyWhereInput = {
         OR: [
-          { name: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
-          { email: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
+          {
+            name: { contains: search, mode: 'insensitive' as Prisma.QueryMode },
+          },
+          {
+            email: {
+              contains: search,
+              mode: 'insensitive' as Prisma.QueryMode,
+            },
+          },
         ],
       };
 
@@ -93,7 +110,10 @@ export class CompanyService {
         },
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -108,9 +128,7 @@ export class CompanyService {
       let company;
       if (role === 'SUPER-ADMIN') {
         company = await this.prisma.company.findUnique({ where: { id } });
-
-      }
-      else {
+      } else {
         company = await this.prisma.company.findUnique({ where: { id } });
         if (company.isDeleted === true) {
           throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
@@ -122,14 +140,21 @@ export class CompanyService {
 
       return response(HttpStatus.OK, companyfoundSuccessfully, company);
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
   // ----------------------------------------------
   // UPDATE COMPANY
   // ----------------------------------------------
-  async updateCompany(id: string, updateCompanyDto: UpdateCompanyDto, role: string) {
+  async updateCompany(
+    id: string,
+    updateCompanyDto: UpdateCompanyDto,
+    role: string,
+  ) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -138,9 +163,7 @@ export class CompanyService {
       let company;
       if (role === 'SUPER-ADMIN') {
         company = await this.prisma.company.findUnique({ where: { id } });
-
-      }
-      else {
+      } else {
         company = await this.prisma.company.findUnique({ where: { id } });
         if (company.isDeleted === true) {
           throw new HttpException(companyNotFound, HttpStatus.NOT_FOUND);
@@ -173,9 +196,16 @@ export class CompanyService {
         data: updateCompanyDto,
       });
 
-      return response(HttpStatus.OK, companyUpdatedSuccessfully, updatedCompany);
+      return response(
+        HttpStatus.OK,
+        companyUpdatedSuccessfully,
+        updatedCompany,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -194,11 +224,20 @@ export class CompanyService {
         throw new HttpException(companyNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      const softDeletedCompany = await this.prisma.company.delete({ where: { id } });
+      const softDeletedCompany = await this.prisma.company.delete({
+        where: { id },
+      });
 
-      return response(HttpStatus.OK, companyDeletedSuccessfully, softDeletedCompany);
+      return response(
+        HttpStatus.OK,
+        companyDeletedSuccessfully,
+        softDeletedCompany,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 }

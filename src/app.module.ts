@@ -20,9 +20,9 @@ import { ConfigModule } from '@nestjs/config';
 import { UploadModule } from './upload/upload.module';
 import { ChartererModule } from './charterer/charterer.module';
 
-
 import { TagsModule } from './tags/tags.module';
 import { FleetsModule } from './fleets/fleets.module';
+import { TemplatesModule } from './templates/templates.module';
 import { NotificationModule } from './notification/notification.module';
 import { HealthModule } from './health/health.module';
 import { AnalyticsModule } from './analytics/analytics.module';
@@ -30,7 +30,6 @@ import { ApiLoggerModule } from './api-logger/api-logger.module';
 import { RequestContextModule } from './common/request-context/request-context.module';
 import { PgBossModule } from './pg-boss/pg-boss.module';
 import { JobsModule } from './jobs/jobs.module';
-
 
 @Module({
   imports: [
@@ -69,6 +68,7 @@ import { JobsModule } from './jobs/jobs.module';
     ChartererModule,
     TagsModule,
     FleetsModule,
+    TemplatesModule,
     NotificationModule,
     HealthModule,
     AnalyticsModule,
@@ -94,4 +94,4 @@ import { JobsModule } from './jobs/jobs.module';
     },
   ],
 })
-export class AppModule { }
+export class AppModule {}

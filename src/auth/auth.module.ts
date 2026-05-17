@@ -16,6 +16,6 @@ import { EmailService } from 'src/email/email.service';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, JwtStrategy, PrismaService, EmailService]
+  providers: [AuthService, JwtStrategy, PrismaService, EmailService],
 })
 export class AuthModule {}
