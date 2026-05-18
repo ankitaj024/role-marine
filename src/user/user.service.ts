@@ -33,7 +33,6 @@ export class UserService {
     private readonly emailService: EmailService,
     private readonly jwtService: JwtService,
   ) {}
-  ) {}
 
   async create(createUserDto: CreateUserDto) {
     try {
