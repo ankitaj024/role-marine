@@ -32,7 +32,7 @@ export class UserService {
     private readonly prisma: PrismaService,
     private readonly emailService: EmailService,
     private readonly jwtService: JwtService,
-  ) { }
+  ) {}
 
   async create(createUserDto: CreateUserDto) {
     try {
@@ -66,8 +66,8 @@ export class UserService {
         if (existingUser.isDeleted) {
           return response(HttpStatus.CONFLICT, deletedUserFound, {
             isDeleted: true,
-            userId: existingUser.id
-          })
+            userId: existingUser.id,
+          });
         }
         throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
       }
@@ -119,7 +119,7 @@ export class UserService {
         // Also update the User model's vesselIds array
         await this.prisma.user.update({
           where: { id: newUser.id },
-          data: { vesselIds: createUserDto.vesselIds }
+          data: { vesselIds: createUserDto.vesselIds },
         });
 
         await this.prisma.vessel.updateMany({
@@ -155,7 +155,7 @@ export class UserService {
     limit: number,
     search: string,
     role: string,
-    sortByName: 'asc' | 'desc' = 'asc'
+    sortByName: 'asc' | 'desc' = 'asc',
   ) {
     try {
       // Check if company exists
@@ -185,7 +185,10 @@ export class UserService {
           where,
           include: {
             role: true,
-            ...(role === 'SUPER-ADMIN' && { company: { select: { name: true } } }),
+            fleet: { select: { id: true, name: true } },
+            ...(role === 'SUPER-ADMIN' && {
+              company: { select: { name: true } },
+            }),
           },
           orderBy: {
             name: sortByName,
@@ -194,8 +197,35 @@ export class UserService {
         this.prisma.user.count({ where }),
       ]);
 
-      // Remove passwords from response
-      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
+      // Collect all unique vessel IDs across fetched users to batch query names
+      const allVesselIds = Array.from(
+        new Set(users.flatMap((u) => u.vesselIds || [])),
+      );
+
+      const vessels =
+        allVesselIds.length > 0
+          ? await this.prisma.vessel.findMany({
+              where: { id: { in: allVesselIds } },
+              select: { id: true, vesselName: true },
+            })
+          : [];
+
+      const vesselMap = new Map<string, string>(
+        vessels.map((v) => [v.id, v.vesselName]),
+      );
+
+      // Remove passwords and enrich with fleet and vessel details
+      const usersWithoutPasswords = users.map(({ password, ...user }) => {
+        const userVessels = (user.vesselIds || []).map((vid) => ({
+          id: vid,
+          name: vesselMap.get(vid) || 'Unknown',
+        }));
+
+        return {
+          ...user,
+          vessels: userVessels,
+        };
+      });
 
       return response(HttpStatus.OK, userfoundSuccessfully, {
         users: usersWithoutPasswords,
@@ -229,8 +259,7 @@ export class UserService {
             role: true,
           },
         });
-      }
-      else {
+      } else {
         const where: any = { id };
         where.companyId = companyId;
 
@@ -240,9 +269,10 @@ export class UserService {
             role: true,
             company: {
               select: {
-                name: true
-              }
+                name: true,
+              },
             },
+            vessels: true,
           },
         });
         if (user && user.isDeleted === true) {
@@ -274,15 +304,15 @@ export class UserService {
         const vessels = await this.prisma.vessel.findMany({
           where: {
             OR: vesselWhereClauses,
-            companyId: user.companyId
+            companyId: user.companyId,
           },
           select: {
             id: true,
             vesselName: true,
             imoNumber: true,
             reportStatDate: true,
-            fleet: true
-          }
+            fleet: true,
+          },
         });
 
         vesselDetails = vessels.map((v) => ({
@@ -316,7 +346,7 @@ export class UserService {
   async updateUserByIdAndCompany(
     id: string,
     updateUserDto: UpdateUserDto,
-    role: string
+    role: string,
   ) {
     try {
       if (!id) {
@@ -347,11 +377,13 @@ export class UserService {
         if (existingUser && existingUser.id !== id) {
           throw new HttpException(userAlreadyExists, HttpStatus.BAD_REQUEST);
         }
-
       }
 
       if (updateUserDto.password) {
-        throw new HttpException("Password can't update", HttpStatus.BAD_REQUEST)
+        throw new HttpException(
+          "Password can't update",
+          HttpStatus.BAD_REQUEST,
+        );
       }
       if (updateUserDto.name) {
         updateUserDto.name = updateUserDto.name.trim();
@@ -362,10 +394,14 @@ export class UserService {
       if (updateUserDto.password) updateData.password = updateUserDto.password;
       if (updateUserDto.roleId) updateData.roleId = updateUserDto.roleId;
       if (updateUserDto.status) updateData.status = updateUserDto.status;
-      if (updateUserDto.vesselIds) updateData.vesselIds = updateUserDto.vesselIds;
-      if (updateUserDto.phoneNumber) updateData.phoneNumber = updateUserDto.phoneNumber;
-      if (updateUserDto.fleetId !== undefined) updateData.fleetId = updateUserDto.fleetId;
-      if (updateUserDto.fleetName !== undefined) updateData.fleetName = updateUserDto.fleetName;
+      if (updateUserDto.vesselIds)
+        updateData.vesselIds = updateUserDto.vesselIds;
+      if (updateUserDto.phoneNumber)
+        updateData.phoneNumber = updateUserDto.phoneNumber;
+      if (updateUserDto.fleetId !== undefined)
+        updateData.fleetId = updateUserDto.fleetId;
+      if (updateUserDto.fleetName !== undefined)
+        updateData.fleetName = updateUserDto.fleetName;
       if (updateUserDto.isDeleted !== undefined) {
         updateData.isDeleted = updateUserDto.isDeleted;
         if (updateUserDto.isDeleted === false) {
@@ -396,7 +432,6 @@ export class UserService {
         });
       }
       const { password, ...userWithoutPassword } = updatedUser;
-
 
       return response(
         HttpStatus.OK,
@@ -443,9 +478,11 @@ export class UserService {
       let deletedUser;
       if (role === 'SUPER-ADMIN') {
         deletedUser = await this.prisma.user.delete({ where: { id } });
-      }
-      else {
-        deletedUser = await this.prisma.user.update({ where: { id }, data: { isDeleted: true } });
+      } else {
+        deletedUser = await this.prisma.user.update({
+          where: { id },
+          data: { isDeleted: true },
+        });
       }
       const { password, ...userWithoutPassword } = deletedUser;
       return response(
