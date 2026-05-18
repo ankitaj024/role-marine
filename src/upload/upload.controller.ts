@@ -38,13 +38,18 @@ export enum UploadModuleType {
 @ApiTags('Upload')
 @Controller('upload')
 export class UploadController {
-  constructor(private readonly uploadService: UploadService) { }
+  constructor(private readonly uploadService: UploadService) {}
 
   @Post()
   @UseGuards(JwtAuthGuard)
   @ApiBearerAuth('JWT-auth')
   @UseInterceptors(FileInterceptor('file'))
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
   @ApiOperation({
     summary: 'Upload a file',
     description:
@@ -147,10 +152,7 @@ export class UploadController {
     status: 200,
     description: 'File uploaded successfully',
   })
-  async uploadCommon(
-    @UploadedFile() file: Express.Multer.File,
-  ) {
+  async uploadCommon(@UploadedFile() file: Express.Multer.File) {
     return this.uploadService.uploadCommonFile(file);
   }
 }
-

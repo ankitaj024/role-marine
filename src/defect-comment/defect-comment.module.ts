@@ -11,5 +11,4 @@ import { NotificationModule } from '../notification/notification.module';
   providers: [DefectCommentService, PrismaService],
   exports: [DefectCommentService],
 })
-export class DefectCommentModule { }
-
+export class DefectCommentModule {}

@@ -46,7 +46,7 @@ export class AuthService {
     private prisma: PrismaService,
     private jwtService: JwtService,
     private emailService: EmailService,
-  ) { }
+  ) {}
 
   // ==========================================
   // SUPER ADMIN LOGIN WITH HTTP ONLY COOKIE
@@ -107,12 +107,14 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      return res.status(error.status || HttpStatus.INTERNAL_SERVER_ERROR).json(
-        errorResponse(
-          error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-          error.message || internalServerError,
-        ),
-      );
+      return res
+        .status(error.status || HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(
+          errorResponse(
+            error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+            error.message || internalServerError,
+          ),
+        );
     }
   }
   // ==========================================
@@ -135,7 +137,6 @@ export class AuthService {
         throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
 
-      
       if (user.isDeleted === true) {
         throw new HttpException(userNotFoundForLogin, HttpStatus.NOT_FOUND);
       }
@@ -149,7 +150,11 @@ export class AuthService {
       }
 
       // Vessel staff: block login if all assigned vessels are inactive
-      if (user.role?.name === 'vessel staff' && user.vesselIds && user.vesselIds.length > 0) {
+      if (
+        user.role?.name === 'vessel staff' &&
+        user.vesselIds &&
+        user.vesselIds.length > 0
+      ) {
         const activeVesselCount = await this.prisma.vessel.count({
           where: {
             id: { in: user.vesselIds },
@@ -170,7 +175,6 @@ export class AuthService {
       if (!isPasswordValid) {
         throw new HttpException(invalidCredentials, HttpStatus.UNAUTHORIZED);
       }
-
 
       const payload = {
         sub: user.id,
@@ -206,7 +210,7 @@ export class AuthService {
         const vessels = await this.prisma.vessel.findMany({
           where: {
             OR: vesselWhereClauses,
-            companyId: user.companyId
+            companyId: user.companyId,
           },
           select: {
             id: true,
@@ -214,8 +218,8 @@ export class AuthService {
             imoNumber: true,
             reportStatDate: true,
             fleet: true,
-            status: true
-          }
+            status: true,
+          },
         });
 
         vesselDetails = vessels.map((v) => ({
@@ -224,7 +228,7 @@ export class AuthService {
           imoNumber: v.imoNumber,
           reportStatDate: v.reportStatDate,
           fleet: v.fleet,
-          status: v.status
+          status: v.status,
         }));
       }
 
@@ -241,12 +245,14 @@ export class AuthService {
         }),
       );
     } catch (error) {
-      return res.status(error.status || HttpStatus.INTERNAL_SERVER_ERROR).json(
-        errorResponse(
-          error.status || HttpStatus.INTERNAL_SERVER_ERROR,
-          error.message || internalServerError,
-        ),
-      );
+      return res
+        .status(error.status || HttpStatus.INTERNAL_SERVER_ERROR)
+        .json(
+          errorResponse(
+            error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+            error.message || internalServerError,
+          ),
+        );
     }
   }
 
@@ -333,10 +339,7 @@ export class AuthService {
       }
 
       if (!user.otpExpiry || new Date() > user.otpExpiry) {
-        return errorResponse(
-          HttpStatus.BAD_REQUEST,
-          otpExpired,
-        );
+        return errorResponse(HttpStatus.BAD_REQUEST, otpExpired);
       }
 
       const hashedPassword = await argon2.hash(password);
@@ -409,7 +412,10 @@ export class AuthService {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      const isPasswordValid = await argon2.verify(user.password, currentPassword);
+      const isPasswordValid = await argon2.verify(
+        user.password,
+        currentPassword,
+      );
       if (!isPasswordValid) {
         throw new HttpException(invalidCurrentPassword, HttpStatus.BAD_REQUEST);
       }

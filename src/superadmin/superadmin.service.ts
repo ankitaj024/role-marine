@@ -25,11 +25,9 @@ import * as bcrypt from 'bcrypt';
 import { UserStatus, Prisma, DefectStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
 
-
-
 @Injectable()
 export class SuperAdminService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(createSuperAdminDto: CreateSuperAdminDto) {
     try {
@@ -307,13 +305,21 @@ export class SuperAdminService {
       const where: Prisma.userWhereInput = {
         companyId,
         OR: [
-          { name: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
-          { email: { contains: search, mode: 'insensitive' as Prisma.QueryMode } },
+          {
+            name: { contains: search, mode: 'insensitive' as Prisma.QueryMode },
+          },
+          {
+            email: {
+              contains: search,
+              mode: 'insensitive' as Prisma.QueryMode,
+            },
+          },
         ],
       };
 
       if (isDeleted !== undefined) {
-        where.isDeleted = typeof isDeleted === 'string' ? isDeleted === 'true' : isDeleted;
+        where.isDeleted =
+          typeof isDeleted === 'string' ? isDeleted === 'true' : isDeleted;
       }
 
       if (status) {
@@ -418,8 +424,8 @@ export class SuperAdminService {
 
       if (status) {
         whereCompany.status = status;
-        whereVessel.company = { ...whereVessel.company as any, status };
-        whereDefect.company = { ...whereDefect.company as any, status };
+        whereVessel.company = { ...(whereVessel.company as any), status };
+        whereDefect.company = { ...(whereDefect.company as any), status };
       }
 
       if (companyId) {
@@ -440,7 +446,13 @@ export class SuperAdminService {
         }
       }
 
-      const [totalCompanies, totalVessels, openDefects, criticalDefects, overdueDefects] = await Promise.all([
+      const [
+        totalCompanies,
+        totalVessels,
+        openDefects,
+        criticalDefects,
+        overdueDefects,
+      ] = await Promise.all([
         this.prisma.company.count({ where: whereCompany }),
         this.prisma.vessel.count({ where: whereVessel }),
         this.prisma.defect.count({ where: whereDefect }),
@@ -452,13 +464,17 @@ export class SuperAdminService {
         }),
       ]);
 
-      return response(HttpStatus.OK, 'Dashboard statistics retrieved successfully', {
-        totalCompanies,
-        totalVessels,
-        openDefects,
-        criticalDefects,
-        overdueDefects,
-      });
+      return response(
+        HttpStatus.OK,
+        'Dashboard statistics retrieved successfully',
+        {
+          totalCompanies,
+          totalVessels,
+          openDefects,
+          criticalDefects,
+          overdueDefects,
+        },
+      );
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
@@ -510,7 +526,6 @@ export class SuperAdminService {
         this.prisma.company.count({ where }),
       ]);
 
-
       const data = companies.map((company) => {
         const openDefects = company.defects.filter(
           (d) => d.status === DefectStatus.OPEN,
@@ -536,12 +551,16 @@ export class SuperAdminService {
         };
       });
 
-      return response(HttpStatus.OK, 'Company breakdown retrieved successfully', {
-        data,
-        total,
-        page,
-        limit,
-      });
+      return response(
+        HttpStatus.OK,
+        'Company breakdown retrieved successfully',
+        {
+          data,
+          total,
+          page,
+          limit,
+        },
+      );
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,

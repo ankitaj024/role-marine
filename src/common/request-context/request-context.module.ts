@@ -3,7 +3,7 @@ import { RequestContextService } from './request-context.service';
 
 @Global()
 @Module({
-    providers: [RequestContextService],
-    exports: [RequestContextService],
+  providers: [RequestContextService],
+  exports: [RequestContextService],
 })
 export class RequestContextModule {}

@@ -15,7 +15,7 @@ import {
   userNotFound,
   pleaseProvideValidCompanyId,
   updateOwnCommentOnly,
-  deleteOwnCommentOnly
+  deleteOwnCommentOnly,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -25,16 +25,24 @@ import { RlsUserContext } from '../common/interfaces/rls-user-context.interface'
 export class DefectCommentService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly notificationService: NotificationService
-  ) { }
+    private readonly notificationService: NotificationService,
+  ) {}
 
   // ----------------------------------------------
   // CREATE DEFECT COMMENT
   // ----------------------------------------------
-  async create(user: RlsUserContext, createDefectCommentDto: CreateDefectCommentDto, authorId: string, companyId?: string) {
+  async create(
+    user: RlsUserContext,
+    createDefectCommentDto: CreateDefectCommentDto,
+    authorId: string,
+    companyId?: string,
+  ) {
     try {
       if (!createDefectCommentDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       if (createDefectCommentDto.authorId) {
@@ -42,61 +50,62 @@ export class DefectCommentService {
       }
 
       // Perform all DB operations inside RLS context
-      const { newComment, defectCreatedById, defectAssignedToId } = await this.prisma.withRLS(user, async (tx) => {
-        const defect = await tx.defect.findUnique({
-          where: { id: createDefectCommentDto.defectId }
-        });
-        if (!defect) {
-          throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
-        }
+      const { newComment, defectCreatedById, defectAssignedToId } =
+        await this.prisma.withRLS(user, async (tx) => {
+          const defect = await tx.defect.findUnique({
+            where: { id: createDefectCommentDto.defectId },
+          });
+          if (!defect) {
+            throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
+          }
 
-        const author = await tx.user.findUnique({ where: { id: authorId } });
-        if (!author) {
-          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
-        }
+          const author = await tx.user.findUnique({ where: { id: authorId } });
+          if (!author) {
+            throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+          }
 
-        const sanitizedDto: any = {
-          defectId: createDefectCommentDto.defectId,
-          authorId: authorId,
-          companyId: companyId || defect.companyId,
-          comment: createDefectCommentDto.comment.trim(),
-          attachmentKey: createDefectCommentDto.attachmentKey?.trim() || null,
-        };
+          const sanitizedDto: any = {
+            defectId: createDefectCommentDto.defectId,
+            authorId: authorId,
+            companyId: companyId || defect.companyId,
+            comment: createDefectCommentDto.comment.trim(),
+            attachmentKey: createDefectCommentDto.attachmentKey?.trim() || null,
+          };
 
-        if (createDefectCommentDto.commentType !== undefined) {
-          sanitizedDto.commentType = createDefectCommentDto.commentType;
-        }
+          if (createDefectCommentDto.commentType !== undefined) {
+            sanitizedDto.commentType = createDefectCommentDto.commentType;
+          }
 
-        const newComment = await tx.defectComment.create({
-          data: sanitizedDto,
-          include: {
-            defect: {
-              select: {
-                id: true,
-                status: true,
-                defectNumber: true,
-                title: true,
-                companyId: true,
-                createdById: true,
-                assignedToId: true,
+          const newComment = await tx.defectComment.create({
+            data: sanitizedDto,
+            include: {
+              defect: {
+                select: {
+                  id: true,
+                  status: true,
+                  defectNumber: true,
+                  title: true,
+                  companyId: true,
+                  createdById: true,
+                  assignedToId: true,
+                },
+              },
+              author: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                },
               },
             },
-            author: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-              },
-            },
-          },
-        });
+          });
 
-        return {
-          newComment,
-          defectCreatedById: newComment.defect.createdById,
-          defectAssignedToId: newComment.defect.assignedToId,
-        };
-      });
+          return {
+            newComment,
+            defectCreatedById: newComment.defect.createdById,
+            defectAssignedToId: newComment.defect.assignedToId,
+          };
+        });
 
       // Notifications are sent OUTSIDE of withRLS — they write for other users
       const defectData = newComment.defect;
@@ -107,7 +116,10 @@ export class DefectCommentService {
           title: 'New Comment on Defect',
           message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
           type: 'DEFECT_COMMENT',
-          metadata: { defectId: defectData.id, defectNumber: defectData.defectNumber },
+          metadata: {
+            defectId: defectData.id,
+            defectNumber: defectData.defectNumber,
+          },
         });
       }
       if (defectAssignedToId) {
@@ -117,13 +129,23 @@ export class DefectCommentService {
           title: 'New Comment on Defect',
           message: `New comment on defect ${defectData.defectNumber}: ${defectData.title}`,
           type: 'DEFECT_COMMENT',
-          metadata: { defectId: defectData.id, defectNumber: defectData.defectNumber },
+          metadata: {
+            defectId: defectData.id,
+            defectNumber: defectData.defectNumber,
+          },
         });
       }
 
-      return response(HttpStatus.CREATED, defectCommentCreatedSuccessfully, newComment);
+      return response(
+        HttpStatus.CREATED,
+        defectCommentCreatedSuccessfully,
+        newComment,
+      );
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -159,10 +181,17 @@ export class DefectCommentService {
           orderBy: { createdAt: 'desc' },
         });
 
-        return response(HttpStatus.OK, defectCommentfoundSuccessfully, comments);
+        return response(
+          HttpStatus.OK,
+          defectCommentfoundSuccessfully,
+          comments,
+        );
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -207,21 +236,36 @@ export class DefectCommentService {
         return response(HttpStatus.OK, defectCommentfoundSuccessfully, comment);
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
   // ----------------------------------------------
   // UPDATE COMMENT
   // ----------------------------------------------
-  async update(user: RlsUserContext, id: string, companyId: string, updateDefectCommentDto: UpdateDefectCommentDto, userId: string) {
+  async update(
+    user: RlsUserContext,
+    id: string,
+    companyId: string,
+    updateDefectCommentDto: UpdateDefectCommentDto,
+    userId: string,
+  ) {
     try {
       if (!id) {
-        throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideValidCompanyId,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       if (!updateDefectCommentDto) {
-        throw new HttpException(pleaseProvideRequireFields, HttpStatus.BAD_REQUEST);
+        throw new HttpException(
+          pleaseProvideRequireFields,
+          HttpStatus.BAD_REQUEST,
+        );
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
@@ -254,7 +298,8 @@ export class DefectCommentService {
           updateData.comment = updateDefectCommentDto.comment.trim();
         }
         if (updateDefectCommentDto.attachmentKey !== undefined) {
-          updateData.attachmentKey = updateDefectCommentDto.attachmentKey?.trim() || null;
+          updateData.attachmentKey =
+            updateDefectCommentDto.attachmentKey?.trim() || null;
         }
         if (updateDefectCommentDto.commentType !== undefined) {
           updateData.commentType = updateDefectCommentDto.commentType;
@@ -280,10 +325,17 @@ export class DefectCommentService {
           },
         });
 
-        return response(HttpStatus.OK, defectCommentUpdatedSuccessfully, updatedComment);
+        return response(
+          HttpStatus.OK,
+          defectCommentUpdatedSuccessfully,
+          updatedComment,
+        );
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 
@@ -319,10 +371,17 @@ export class DefectCommentService {
 
         const deletedComment = await tx.defectComment.delete({ where: { id } });
 
-        return response(HttpStatus.OK, defectCommentDeletedSuccessfully, deletedComment);
+        return response(
+          HttpStatus.OK,
+          defectCommentDeletedSuccessfully,
+          deletedComment,
+        );
       });
     } catch (error) {
-      return errorResponse(error.status || HttpStatus.INTERNAL_SERVER_ERROR, error.message || internalServerError);
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
     }
   }
 }

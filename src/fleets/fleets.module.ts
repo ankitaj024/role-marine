@@ -4,8 +4,8 @@ import { FleetsController } from './fleets.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
-    imports: [PrismaModule],
-    controllers: [FleetsController],
-    providers: [FleetsService],
+  imports: [PrismaModule],
+  controllers: [FleetsController],
+  providers: [FleetsService],
 })
-export class FleetsModule { }
+export class FleetsModule {}

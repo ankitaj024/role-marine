@@ -1,23 +1,28 @@
-import { MailerService } from "@nestjs-modules/mailer";
-import { Injectable } from "@nestjs/common";
+import { MailerService } from '@nestjs-modules/mailer';
+import { Injectable } from '@nestjs/common';
 
 @Injectable()
 export class EmailService {
-    constructor(private mailerService: MailerService) { }
+  constructor(private mailerService: MailerService) {}
 
-    private sendEmail(config) {
-        return this.mailerService.sendMail(config);
-    }
+  private sendEmail(config) {
+    return this.mailerService.sendMail(config);
+  }
 
-    async sendWelcomeEmail(email: string, username: string, activationLink: string, company: string) {
-        const year = new Date().getFullYear();
+  async sendWelcomeEmail(
+    email: string,
+    username: string,
+    activationLink: string,
+    company: string,
+  ) {
+    const year = new Date().getFullYear();
 
-        const emailConfig = {
-            to: email,
-            from: `"${company} Team" <feedback@pulsemarine.ai>`,
-            subject: `Welcome to ${company} - Set Password`,
-            text: `Welcome to ${company}! Your email is ${email}. Please verify your account here: ${activationLink}`,
-            html: `
+    const emailConfig = {
+      to: email,
+      from: `"${company} Team" <feedback@pulsemarine.ai>`,
+      subject: `Welcome to ${company} - Set Password`,
+      text: `Welcome to ${company}! Your email is ${email}. Please verify your account here: ${activationLink}`,
+      html: `
       <!DOCTYPE html>
       <html>
       <head>
@@ -92,26 +97,31 @@ export class EmailService {
       </body>
       </html>
       `,
-        };
+    };
 
-        try {
-            await this.sendEmail(emailConfig);
-            return true;
-        } catch (error) {
-            console.error("Error sending welcome email:", error);
-            return false;
-        }
+    try {
+      await this.sendEmail(emailConfig);
+      return true;
+    } catch (error) {
+      console.error('Error sending welcome email:', error);
+      return false;
     }
+  }
 
-    async sendOtpEmail(email: string, username: string, otp: string, company: string) {
-        const year = new Date().getFullYear();
+  async sendOtpEmail(
+    email: string,
+    username: string,
+    otp: string,
+    company: string,
+  ) {
+    const year = new Date().getFullYear();
 
-        const emailConfig = {
-            to: email,
-            from: `"${company} Team" <feedback@pulsemarine.ai>`,
-            subject: `${company} - Password Reset Verification`,
-            text: `Hello ${username}, your verification code is ${otp}. It is valid for 10 minutes.`,
-            html: `
+    const emailConfig = {
+      to: email,
+      from: `"${company} Team" <feedback@pulsemarine.ai>`,
+      subject: `${company} - Password Reset Verification`,
+      text: `Hello ${username}, your verification code is ${otp}. It is valid for 10 minutes.`,
+      html: `
       <!DOCTYPE html>
       <html>
       <head>
@@ -173,25 +183,30 @@ export class EmailService {
       </body>
       </html>
       `,
-        };
+    };
 
-        try {
-            await this.sendEmail(emailConfig);
-            return true;
-        } catch (error) {
-            console.error("Error sending OTP email:", error);
-            return false;
-        }
+    try {
+      await this.sendEmail(emailConfig);
+      return true;
+    } catch (error) {
+      console.error('Error sending OTP email:', error);
+      return false;
     }
-    async sendNotificationEmail(email: string, title: string, message: string, company: string = 'Pulse Marine') {
-        const year = new Date().getFullYear();
+  }
+  async sendNotificationEmail(
+    email: string,
+    title: string,
+    message: string,
+    company = 'Pulse Marine',
+  ) {
+    const year = new Date().getFullYear();
 
-        const emailConfig = {
-            to: email,
-            from: `"${company} Team" <feedback@pulsemarine.ai>`,
-            subject: `New Notification: ${title}`,
-            text: `Hello, you have a new notification: ${title}. ${message}`,
-            html: `
+    const emailConfig = {
+      to: email,
+      from: `"${company} Team" <feedback@pulsemarine.ai>`,
+      subject: `New Notification: ${title}`,
+      text: `Hello, you have a new notification: ${title}. ${message}`,
+      html: `
       <!DOCTYPE html>
       <html>
       <head>
@@ -247,15 +262,15 @@ export class EmailService {
       </body>
       </html>
       `,
-        };
+    };
 
-        try {
-            await this.sendEmail(emailConfig);
-            return true;
-        } catch (error) {
-            console.error("Error sending notification email:", error);
-            // We don't want to throw error here as it might block the notification flow
-            return false;
-        }
+    try {
+      await this.sendEmail(emailConfig);
+      return true;
+    } catch (error) {
+      console.error('Error sending notification email:', error);
+      // We don't want to throw error here as it might block the notification flow
+      return false;
     }
+  }
 }

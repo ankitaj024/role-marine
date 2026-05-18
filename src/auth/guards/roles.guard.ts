@@ -9,18 +9,18 @@ import { ROLES_KEY, SKIP_ROLE_CHECK_KEY } from '../decorator/roles.decorator';
 
 @Injectable()
 export class RolesGuard implements CanActivate {
-  constructor(private reflector: Reflector) { }
+  constructor(private reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
-    const requiredRoles = this.reflector.getAllAndOverride<string[]>(ROLES_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const requiredRoles = this.reflector.getAllAndOverride<string[]>(
+      ROLES_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
-    const skipRoleCheck = this.reflector.getAllAndOverride<boolean>(SKIP_ROLE_CHECK_KEY, [
-      context.getHandler(),
-      context.getClass(),
-    ]);
+    const skipRoleCheck = this.reflector.getAllAndOverride<boolean>(
+      SKIP_ROLE_CHECK_KEY,
+      [context.getHandler(), context.getClass()],
+    );
 
     if (skipRoleCheck) return true;
 
@@ -39,8 +39,8 @@ export class RolesGuard implements CanActivate {
     if (userRole === 'SUPER-ADMIN') return true;
 
     // Check if user role matches any of the required roles (case-insensitive)
-    const hasRequiredRole = requiredRoles.some(requiredRole =>
-      requiredRole === userRole
+    const hasRequiredRole = requiredRoles.some(
+      (requiredRole) => requiredRole === userRole,
     );
 
     if (!hasRequiredRole) {

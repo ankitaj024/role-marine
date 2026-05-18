@@ -18,7 +18,11 @@ export class ImpersonationGuard implements CanActivate {
     // If request.user is not yet populated (e.g. global guard running before JwtAuthGuard)
     if (isImpersonation === undefined) {
       const authHeader = request.headers.authorization;
-      if (authHeader && typeof authHeader === 'string' && authHeader.startsWith('Bearer ')) {
+      if (
+        authHeader &&
+        typeof authHeader === 'string' &&
+        authHeader.startsWith('Bearer ')
+      ) {
         const token = authHeader.split(' ')[1];
         try {
           const secret = this.configService.get<string>('JWT_SECRET');

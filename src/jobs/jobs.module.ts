@@ -5,8 +5,8 @@ import { DefectNotificationWorker } from './defect-notification.worker';
 import { JobsController } from './jobs.controller';
 
 @Module({
-    imports: [PrismaModule, NotificationModule],
-    controllers: [JobsController],
-    providers: [DefectNotificationWorker],
+  imports: [PrismaModule, NotificationModule],
+  controllers: [JobsController],
+  providers: [DefectNotificationWorker],
 })
-export class JobsModule { }
+export class JobsModule {}

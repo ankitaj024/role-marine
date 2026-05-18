@@ -38,7 +38,7 @@ import { extractCompanyId } from '../utils/common';
 @UseGuards(JwtAuthGuard, RolesGuard)
 @Controller('charterer')
 export class ChartererController {
-  constructor(private readonly chartererService: ChartererService) { }
+  constructor(private readonly chartererService: ChartererService) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new charterer' })
@@ -50,11 +50,15 @@ export class ChartererController {
   }
 
   @Get()
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
   @ApiOperation({
     summary: 'Get all charterers for a company (pagination & search)',
   })
-
   @ApiQuery({
     name: 'page',
     required: false,
@@ -83,7 +87,7 @@ export class ChartererController {
     @Request() req: any,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Query('search') search: string = '',
+    @Query('search') search = '',
   ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
@@ -94,14 +98,16 @@ export class ChartererController {
 
   @Get(':id')
   @ApiOperation({ summary: 'Get charterer by ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
   @ApiResponse({ status: 200, description: 'Charterer found successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
-  findOne(
-    @Param('id', new ParseUUIDPipe()) id: string,
-    @Request() req: any,
-  ) {
+  findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
@@ -111,7 +117,12 @@ export class ChartererController {
 
   @Patch(':id')
   @ApiOperation({ summary: 'Update charterer by ID' })
-  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
   @ApiBody({ type: UpdateChartererDto })
   @ApiResponse({ status: 200, description: 'Charterer updated successfully' })
@@ -130,10 +141,7 @@ export class ChartererController {
   @ApiParam({ name: 'id', type: String, description: 'Charterer ID' })
   @ApiResponse({ status: 200, description: 'Charterer deleted successfully' })
   @ApiResponse({ status: 404, description: 'Charterer not found' })
-  delete(
-    @Param('id', new ParseUUIDPipe()) id: string,
-  ) {
+  delete(@Param('id', new ParseUUIDPipe()) id: string) {
     return this.chartererService.delete(id);
   }
 }
-

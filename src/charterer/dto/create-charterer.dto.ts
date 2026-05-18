@@ -7,9 +7,11 @@ export class CreateChartererDto {
   @IsNotEmpty()
   companyId: string;
 
-  @ApiProperty({ example: 'ABC Shipping Company', description: 'Charterer name' })
+  @ApiProperty({
+    example: 'ABC Shipping Company',
+    description: 'Charterer name',
+  })
   @IsString()
   @IsNotEmpty()
   name: string;
 }
-

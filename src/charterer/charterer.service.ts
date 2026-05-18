@@ -18,7 +18,7 @@ import { errorResponse, response } from '../utils/common';
 
 @Injectable()
 export class ChartererService {
-  constructor(private readonly prisma: PrismaService) { }
+  constructor(private readonly prisma: PrismaService) {}
 
   async create(createChartererDto: CreateChartererDto) {
     try {
@@ -53,10 +53,7 @@ export class ChartererService {
       });
 
       if (existingCharterer) {
-        throw new HttpException(
-          chartererAlreadyExists,
-          HttpStatus.BAD_REQUEST,
-        );
+        throw new HttpException(chartererAlreadyExists, HttpStatus.BAD_REQUEST);
       }
 
       const newCharterer = await this.prisma.charterer.create({
@@ -76,7 +73,12 @@ export class ChartererService {
     }
   }
 
-  async findAll(companyId: string, page: number, limit: number, search: string) {
+  async findAll(
+    companyId: string,
+    page: number,
+    limit: number,
+    search: string,
+  ) {
     try {
       // Check if company exists
       const company = await this.prisma.company.findUnique({
@@ -112,11 +114,7 @@ export class ChartererService {
         },
       });
 
-      return response(
-        HttpStatus.OK,
-        chartererfoundSuccessfully,
-        charterers,
-      );
+      return response(HttpStatus.OK, chartererfoundSuccessfully, charterers);
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
@@ -148,11 +146,7 @@ export class ChartererService {
         throw new HttpException(chartererNotFound, HttpStatus.NOT_FOUND);
       }
 
-      return response(
-        HttpStatus.OK,
-        chartererfoundSuccessfully,
-        charterer,
-      );
+      return response(HttpStatus.OK, chartererfoundSuccessfully, charterer);
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
@@ -161,7 +155,11 @@ export class ChartererService {
     }
   }
 
-  async update(id: string, companyId: string, updateChartererDto: UpdateChartererDto) {
+  async update(
+    id: string,
+    companyId: string,
+    updateChartererDto: UpdateChartererDto,
+  ) {
     try {
       if (!id) {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
@@ -285,4 +283,3 @@ export class ChartererService {
     }
   }
 }
-

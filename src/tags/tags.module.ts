@@ -4,8 +4,8 @@ import { TagsController } from './tags.controller';
 import { PrismaService } from '../prisma/prisma.service';
 
 @Module({
-    controllers: [TagsController],
-    providers: [TagsService, PrismaService],
-    exports: [TagsService],
+  controllers: [TagsController],
+  providers: [TagsService, PrismaService],
+  exports: [TagsService],
 })
-export class TagsModule { }
+export class TagsModule {}

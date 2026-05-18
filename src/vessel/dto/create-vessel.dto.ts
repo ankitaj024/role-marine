@@ -12,7 +12,7 @@ import {
   ValidateIf,
   registerDecorator,
   ValidationOptions,
-  ValidationArguments
+  ValidationArguments,
 } from 'class-validator';
 import { vesselCatagory, vesselSubCatagory } from '@prisma/client';
 import { ApiProperty } from '@nestjs/swagger';
@@ -29,7 +29,11 @@ export class CreateVesselDto {
   @MaxLength(25)
   vesselName: string;
 
-  @ApiProperty({ example: 'VSL1', description: 'Vessel Code (4 letters)', required: false })
+  @ApiProperty({
+    example: 'VSL1',
+    description: 'Vessel Code (4 letters)',
+    required: false,
+  })
   @IsString()
   @IsOptional()
   @MaxLength(10)
@@ -70,11 +74,18 @@ export class CreateVesselDto {
     message: (args: ValidationArguments) => {
       const obj = args.object as CreateVesselDto;
       const cat = obj.vesselCatagory;
-      if (cat === vesselCatagory.HARBOUR) return `Sub category should be empty for HARBOUR`;
-      if (cat === vesselCatagory.OSV) return `Invalid sub category for OSV. Allowed: ${OSV_SUB_CATEGORIES.join(', ')}`;
-      if (cat === vesselCatagory.JACKUP_BARGE) return `Invalid sub category for JACKUP_BARGE. Allowed: ${JACKUP_SUB_CATEGORIES.join(', ')}`;
+      if (cat === vesselCatagory.HARBOUR)
+        return `Sub category should be empty for HARBOUR`;
+      if (cat === vesselCatagory.OSV)
+        return `Invalid sub category for OSV. Allowed: ${OSV_SUB_CATEGORIES.join(
+          ', ',
+        )}`;
+      if (cat === vesselCatagory.JACKUP_BARGE)
+        return `Invalid sub category for JACKUP_BARGE. Allowed: ${JACKUP_SUB_CATEGORIES.join(
+          ', ',
+        )}`;
       return 'Invalid sub category';
-    }
+    },
   })
   vesselSubCatagory?: vesselSubCatagory;
 
@@ -214,13 +225,13 @@ export class CreateVesselDto {
   attachmentKey?: string;
 
   @ApiProperty({
-    example: "true || false",
+    example: 'true || false',
     description: 'is assigned to anybody',
     required: false,
   })
   @IsBoolean()
   @IsOptional()
-  isAssigned: boolean = false;
+  isAssigned = false;
 
   @ApiProperty({
     example: 'FLEET_A',
@@ -272,7 +283,9 @@ const JACKUP_SUB_CATEGORIES: vesselSubCatagory[] = [
   vesselSubCatagory.OTHER,
 ];
 
-export function IsValidVesselSubCategory(validationOptions?: ValidationOptions) {
+export function IsValidVesselSubCategory(
+  validationOptions?: ValidationOptions,
+) {
   return function (object: Object, propertyName: string) {
     registerDecorator({
       name: 'isValidVesselSubCategory',
@@ -309,4 +322,3 @@ export function IsValidVesselSubCategory(validationOptions?: ValidationOptions) 
     });
   };
 }
-

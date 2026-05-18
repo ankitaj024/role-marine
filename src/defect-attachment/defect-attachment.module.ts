@@ -11,4 +11,3 @@ import { UploadModule } from '../upload/upload.module';
   exports: [DefectAttachmentService],
 })
 export class DefectAttachmentModule {}
-

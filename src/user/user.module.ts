@@ -13,7 +13,6 @@ import { JwtModule } from '@nestjs/jwt';
     }),
   ],
   controllers: [UserController],
-  providers: [UserService, PrismaService, EmailService]
+  providers: [UserService, PrismaService, EmailService],
 })
 export class UserModule {}
-

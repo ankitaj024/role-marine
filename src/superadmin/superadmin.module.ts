@@ -13,4 +13,3 @@ import { CompanyService } from '../company/company.service';
   providers: [SuperAdminService, PrismaService, RoleService, CompanyService],
 })
 export class SuperAdminModule {}
-

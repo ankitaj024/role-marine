@@ -47,7 +47,7 @@ export class SuperAdminController {
     private readonly superAdminService: SuperAdminService,
     private readonly roleService: RoleService,
     private readonly companyService: CompanyService,
-  ) { }
+  ) {}
 
   @Post()
   @ApiOperation({ summary: 'Create a new super admin' })
@@ -87,7 +87,7 @@ export class SuperAdminController {
   findAllSuperAdmins(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Query('search') search: string = '',
+    @Query('search') search = '',
   ) {
     return this.superAdminService.findAllSuperAdmins(page, limit, search);
   }
@@ -124,7 +124,7 @@ export class SuperAdminController {
   findAllRoles(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Query('search') search: string = '',
+    @Query('search') search = '',
   ) {
     return this.roleService.findAllRoles(page, limit, search);
   }
@@ -200,7 +200,13 @@ export class SuperAdminController {
     type: String,
     description: 'Search term',
   })
-  @ApiQuery({ name: 'sortByName', required: false, enum: ['asc', 'desc'], description: 'Sort by name (asc or desc)', example: 'asc' })
+  @ApiQuery({
+    name: 'sortByName',
+    required: false,
+    enum: ['asc', 'desc'],
+    description: 'Sort by name (asc or desc)',
+    example: 'asc',
+  })
   @ApiResponse({
     status: 200,
     description: 'List of companies retrieved successfully',
@@ -208,10 +214,15 @@ export class SuperAdminController {
   findAllCompanies(
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Query('search') search: string = '',
+    @Query('search') search = '',
     @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
   ) {
-    return this.companyService.findAllCompanies(page, limit, search, sortByName);
+    return this.companyService.findAllCompanies(
+      page,
+      limit,
+      search,
+      sortByName,
+    );
   }
 
   @Delete('company/:id')
@@ -224,47 +235,109 @@ export class SuperAdminController {
   }
 
   @Get('users')
-  @ApiOperation({ summary: 'Get all users by company ID with pagination and search' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID' })
-  @ApiQuery({ name: 'page', required: false, type: Number, description: 'Page number', example: 1 })
-  @ApiQuery({ name: 'limit', required: false, type: Number, description: 'Items per page', example: 10 })
-  @ApiQuery({ name: 'search', required: false, type: String, description: 'Search term' })
-  @ApiQuery({ name: 'sortByName', required: false, enum: ['asc', 'desc'], description: 'Sort by name (asc or desc)', example: 'asc' })
-  @ApiQuery({ name: 'isDeleted', required: false, type: Boolean, description: 'Filter by deleted status' })
-  @ApiQuery({ name: 'status', required: false, enum: UserStatus, description: 'Filter by user status' })
+  @ApiOperation({
+    summary: 'Get all users by company ID with pagination and search',
+  })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID',
+  })
+  @ApiQuery({
+    name: 'page',
+    required: false,
+    type: Number,
+    description: 'Page number',
+    example: 1,
+  })
+  @ApiQuery({
+    name: 'limit',
+    required: false,
+    type: Number,
+    description: 'Items per page',
+    example: 10,
+  })
+  @ApiQuery({
+    name: 'search',
+    required: false,
+    type: String,
+    description: 'Search term',
+  })
+  @ApiQuery({
+    name: 'sortByName',
+    required: false,
+    enum: ['asc', 'desc'],
+    description: 'Sort by name (asc or desc)',
+    example: 'asc',
+  })
+  @ApiQuery({
+    name: 'isDeleted',
+    required: false,
+    type: Boolean,
+    description: 'Filter by deleted status',
+  })
+  @ApiQuery({
+    name: 'status',
+    required: false,
+    enum: UserStatus,
+    description: 'Filter by user status',
+  })
   @ApiResponse({ status: 200, description: 'Users retrieved successfully' })
   getUsersByCompany(
     @Query('companyId') companyId: string,
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
-    @Query('search') search: string = '',
+    @Query('search') search = '',
     @Query('sortByName') sortByName: 'asc' | 'desc' = 'asc',
     @Query('isDeleted') isDeleted?: string,
     @Query('status') status?: UserStatus,
   ) {
-    return this.superAdminService.getUsersByCompany(companyId, page, limit, search, sortByName, isDeleted, status);
+    return this.superAdminService.getUsersByCompany(
+      companyId,
+      page,
+      limit,
+      search,
+      sortByName,
+      isDeleted,
+      status,
+    );
   }
 
   @Get('user/:id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiParam({ name: 'id', type: String, description: 'User ID' })
-  @ApiQuery({ name: 'companyId', required: true, type: String, description: 'Company ID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: true,
+    type: String,
+    description: 'Company ID',
+  })
   @ApiResponse({ status: 200, description: 'User found successfully' })
   @ApiResponse({ status: 404, description: 'User not found' })
-  getUserById(@Param('id', new ParseUUIDPipe()) id: string, @Query('companyId') companyId: string) {
+  getUserById(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('companyId') companyId: string,
+  ) {
     return this.superAdminService.getUserById(id, companyId);
   }
 
   @Get('stats')
   @ApiOperation({ summary: 'Get dashboard statistics' })
-  @ApiResponse({ status: 200, description: 'Statistics retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Statistics retrieved successfully',
+  })
   getStats(@Query() query: StatsQueryDto) {
     return this.superAdminService.getStats(query);
   }
 
   @Get('dashboard/company-breakdown')
   @ApiOperation({ summary: 'Get company breakdown for dashboard' })
-  @ApiResponse({ status: 200, description: 'Company breakdown retrieved successfully' })
+  @ApiResponse({
+    status: 200,
+    description: 'Company breakdown retrieved successfully',
+  })
   getCompanyBreakdown(@Query() query: CompanyBreakdownQueryDto) {
     return this.superAdminService.getCompanyBreakdown(query);
   }

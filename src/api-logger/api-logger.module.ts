@@ -3,8 +3,8 @@ import { ApiLoggerService } from './api-logger.service';
 import { PrismaModule } from '../prisma/prisma.module';
 
 @Module({
-    imports: [PrismaModule],
-    providers: [ApiLoggerService],
-    exports: [ApiLoggerService],
+  imports: [PrismaModule],
+  providers: [ApiLoggerService],
+  exports: [ApiLoggerService],
 })
-export class ApiLoggerModule { }
+export class ApiLoggerModule {}
