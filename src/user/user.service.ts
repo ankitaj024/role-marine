@@ -33,6 +33,7 @@ export class UserService {
     private readonly emailService: EmailService,
     private readonly jwtService: JwtService,
   ) {}
+  ) {}
 
   async create(createUserDto: CreateUserDto) {
     try {
@@ -185,6 +186,7 @@ export class UserService {
           where,
           include: {
             role: true,
+            fleet: { select: { id: true, name: true } },
             ...(role === 'SUPER-ADMIN' && {
               company: { select: { name: true } },
             }),
@@ -196,8 +198,35 @@ export class UserService {
         this.prisma.user.count({ where }),
       ]);
 
-      // Remove passwords from response
-      const usersWithoutPasswords = users.map(({ password, ...user }) => user);
+      // Collect all unique vessel IDs across fetched users to batch query names
+      const allVesselIds = Array.from(
+        new Set(users.flatMap((u) => u.vesselIds || [])),
+      );
+
+      const vessels =
+        allVesselIds.length > 0
+          ? await this.prisma.vessel.findMany({
+              where: { id: { in: allVesselIds } },
+              select: { id: true, vesselName: true },
+            })
+          : [];
+
+      const vesselMap = new Map<string, string>(
+        vessels.map((v) => [v.id, v.vesselName]),
+      );
+
+      // Remove passwords and enrich with fleet and vessel details
+      const usersWithoutPasswords = users.map(({ password, ...user }) => {
+        const userVessels = (user.vesselIds || []).map((vid) => ({
+          id: vid,
+          name: vesselMap.get(vid) || 'Unknown',
+        }));
+
+        return {
+          ...user,
+          vessels: userVessels,
+        };
+      });
 
       return response(HttpStatus.OK, userfoundSuccessfully, {
         users: usersWithoutPasswords,
@@ -244,6 +273,7 @@ export class UserService {
                 name: true,
               },
             },
+            vessels: true,
           },
         });
         if (user && user.isDeleted === true) {
