@@ -63,7 +63,8 @@ export class TemplatesService {
             description: dto.description || null,
             applicableTypes: dto.applicableTypes || [],
             importedFrom: dto.importedFrom || null,
-            createdById: user.id,
+            createdById: user.userType === 'admin' ? null : user.id,
+            roleId: dto.roleId || null,
           },
         });
 
@@ -90,6 +91,7 @@ export class TemplatesService {
     limit = 10,
     category?: TemplateCategory,
     status?: TemplateStatus,
+    roleId?: string,
   ) {
     try {
       if (!companyId) {
@@ -108,6 +110,7 @@ export class TemplatesService {
 
         if (category) where.category = category;
         if (status) where.status = status;
+        if (roleId) where.roleId = roleId;
 
         const [templates, total] = await Promise.all([
           tx.inspectionTemplate.findMany({
@@ -116,6 +119,7 @@ export class TemplatesService {
             take: limit,
             include: {
               createdBy: { select: { id: true, name: true, email: true } },
+              role: { select: { id: true, name: true } },
               _count: { select: { sections: true } },
             },
             orderBy: { createdAt: 'desc' },
@@ -149,9 +153,10 @@ export class TemplatesService {
           where: { id, companyId, isDeleted: false },
           include: {
             createdBy: { select: { id: true, name: true, email: true } },
+            role: { select: { id: true, name: true } },
             sections: {
               where: { isDeleted: false },
-              include: {
+               include: {
                 subsections: {
                   where: { isDeleted: false },
                   orderBy: { sortOrder: 'asc' },
@@ -323,7 +328,8 @@ export class TemplatesService {
             description: source.description,
             applicableTypes: source.applicableTypes,
             importedFrom: source.importedFrom,
-            createdById: user.id,
+            createdById: user.userType === 'admin' ? null : user.id,
+            roleId: source.roleId,
           },
         });
 
@@ -384,6 +390,68 @@ export class TemplatesService {
           HttpStatus.CREATED,
           'Template cloned successfully',
           clone,
+        );
+      });
+    } catch (error) {
+      return errorResponse(
+         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ── 6.1. UPDATE TEMPLATE ──────────────────────────────────────────
+  async update(
+    user: RlsUserContext,
+    id: string,
+    dto: UpdateTemplateDto,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+      if (!id) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            'Cannot modify an archived template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const updated = await tx.inspectionTemplate.update({
+          where: { id },
+          data: {
+            name: dto.name !== undefined ? dto.name.trim() : undefined,
+            category: dto.category || undefined,
+            version: dto.version || undefined,
+            description:
+              dto.description !== undefined
+                ? dto.description?.trim() || null
+                : undefined,
+            applicableTypes: dto.applicableTypes || undefined,
+            importedFrom:
+              dto.importedFrom !== undefined
+                ? dto.importedFrom?.trim() || null
+                : undefined,
+            roleId: dto.roleId !== undefined ? dto.roleId || null : undefined,
+          },
+        });
+
+        return response(
+          HttpStatus.OK,
+          'Template updated successfully',
+          updated,
         );
       });
     } catch (error) {

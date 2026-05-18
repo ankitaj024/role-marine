@@ -89,10 +89,11 @@ model user {
 }
 
 model role {
-  id        String   @id @default(uuid())
-  name      String   @unique
-  createdAt DateTime @default(now())
-  users     user[]
+  id                  String               @id @default(uuid())
+  name                String               @unique
+  createdAt           DateTime             @default(now())
+  users               user[]
+  inspectionTemplates inspectionTemplate[]
 }
 
 model vessel {
@@ -511,13 +512,15 @@ model inspectionTemplate {
   publishedBy     String?
   archivedAt      DateTime?
   archivedBy      String?
-  createdById     String
+  createdById     String?
   isDeleted       Boolean?           @default(false)
   createdAt       DateTime           @default(now())
   updatedAt       DateTime           @updatedAt
+  roleId          String?
 
   company         company            @relation(fields: [companyId], references: [id])
-  createdBy       user               @relation(fields: [createdById], references: [id])
+  createdBy       user?              @relation(fields: [createdById], references: [id])
+  role            role?              @relation(fields: [roleId], references: [id])
   sections        templateSection[]
 }
 

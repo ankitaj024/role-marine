@@ -56,6 +56,12 @@ export class TemplatesController {
   @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
   @ApiOperation({ summary: 'Create a new draft template' })
   @ApiBody({ type: CreateTemplateDto })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
   @ApiResponse({ status: 201, description: 'Template created successfully' })
   @ApiResponse({ status: 400, description: 'Bad request' })
   @ApiResponse({ status: 403, description: 'Forbidden' })
@@ -76,6 +82,12 @@ export class TemplatesController {
   @ApiQuery({ name: 'category', required: false, enum: TemplateCategory })
   @ApiQuery({ name: 'status', required: false, enum: TemplateStatus })
   @ApiQuery({
+    name: 'roleId',
+    required: false,
+    type: String,
+    description: 'Optional Role ID to filter templates by role',
+  })
+  @ApiQuery({
     name: 'companyId',
     required: false,
     type: String,
@@ -92,6 +104,7 @@ export class TemplatesController {
     @Query('search', new DefaultValuePipe('')) search: string,
     @Query('category') category?: TemplateCategory,
     @Query('status') status?: TemplateStatus,
+    @Query('roleId') roleId?: string,
   ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
@@ -105,6 +118,7 @@ export class TemplatesController {
       limit,
       category,
       status,
+      roleId,
     );
   }
 
@@ -132,6 +146,39 @@ export class TemplatesController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.templatesService.findOne(req.user, id, companyId);
+  }
+
+  // ── 3.1. UPDATE TEMPLATE ──────────────────────────────────────────
+  @Patch(':id')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Update a draft template' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiBody({ type: UpdateTemplateDto })
+  @ApiResponse({ status: 200, description: 'Template updated successfully' })
+  @ApiResponse({ status: 400, description: 'Bad Request' })
+  @ApiResponse({ status: 403, description: 'Forbidden' })
+  @ApiResponse({ status: 404, description: 'Template not found' })
+  update(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() updateTemplateDto: UpdateTemplateDto,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.update(
+      req.user,
+      id,
+      updateTemplateDto,
+      companyId,
+    );
   }
 
   // ── 4. PUBLISH TEMPLATE ──────────────────────────────────────────

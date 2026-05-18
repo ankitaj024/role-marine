@@ -5,6 +5,7 @@ import {
   IsOptional,
   IsString,
   IsArray,
+  IsUUID,
 } from 'class-validator';
 import { TemplateCategory } from '@prisma/client';
 
@@ -60,4 +61,12 @@ export class CreateTemplateDto {
   @IsString()
   @IsOptional()
   importedFrom?: string;
+
+  @ApiPropertyOptional({
+    example: 'd3b07384-d113-49cd-a5d6-8488e07823e5',
+    description: 'Associated Role ID',
+  })
+  @IsUUID()
+  @IsOptional()
+  roleId?: string;
 }
