@@ -4,6 +4,10 @@ import { CreateTemplateDto } from './dto/create-template.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
+import { CreateSectionDto } from './dto/create-section.dto';
+import { UpdateSectionDto } from './dto/update-section.dto';
+import { CreateSubsectionDto } from './dto/create-subsection.dto';
+import { UpdateSubsectionDto } from './dto/update-subsection.dto';
 import {
   RlsUserContext,
   getRoleName,
@@ -707,6 +711,405 @@ export class TemplatesService {
           'Question deactivated successfully',
           null,
         );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ── SECTION CRUD METHODS ──────────────────────────────────────────
+  async addSection(
+    user: RlsUserContext,
+    templateId: string,
+    dto: CreateSectionDto,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            'Cannot modify an archived template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const existingSection = await tx.templateSection.findFirst({
+          where: {
+            templateId,
+            code: dto.code.trim().toUpperCase(),
+            isDeleted: false,
+          },
+        });
+
+        if (existingSection) {
+          throw new HttpException(
+            `Section with code "${dto.code}" already exists in this template`,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const section = await tx.templateSection.create({
+          data: {
+            templateId,
+            code: dto.code.trim().toUpperCase(),
+            title: dto.title.trim(),
+            sortOrder: dto.sortOrder ?? 0,
+          },
+        });
+
+        return response(
+          HttpStatus.CREATED,
+          'Section created successfully',
+          section,
+        );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async updateSection(
+    user: RlsUserContext,
+    templateId: string,
+    sectionId: string,
+    dto: UpdateSectionDto,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            'Cannot modify an archived template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const section = await tx.templateSection.findFirst({
+          where: { id: sectionId, templateId, isDeleted: false },
+        });
+
+        if (!section) {
+          throw new HttpException('Section not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (dto.code) {
+          const duplicate = await tx.templateSection.findFirst({
+            where: {
+              templateId,
+              code: dto.code.trim().toUpperCase(),
+              id: { not: sectionId },
+              isDeleted: false,
+            },
+          });
+          if (duplicate) {
+            throw new HttpException(
+              `Another section already uses code "${dto.code}" in this template`,
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+        }
+
+        const updated = await tx.templateSection.update({
+          where: { id: sectionId },
+          data: {
+            code: dto.code ? dto.code.trim().toUpperCase() : undefined,
+            title: dto.title ? dto.title.trim() : undefined,
+            sortOrder: dto.sortOrder !== undefined ? dto.sortOrder : undefined,
+          },
+        });
+
+        return response(HttpStatus.OK, 'Section updated successfully', updated);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async deleteSection(
+    user: RlsUserContext,
+    templateId: string,
+    sectionId: string,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            'Cannot modify an archived template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const section = await tx.templateSection.findFirst({
+          where: { id: sectionId, templateId, isDeleted: false },
+        });
+
+        if (!section) {
+          throw new HttpException('Section not found', HttpStatus.NOT_FOUND);
+        }
+
+        // Soft delete the section
+        await tx.templateSection.update({
+          where: { id: sectionId },
+          data: { isDeleted: true },
+        });
+
+        // Cascade soft delete subsections
+        await tx.templateSubsection.updateMany({
+          where: { sectionId, isDeleted: false },
+          data: { isDeleted: true },
+        });
+
+        // Cascade soft delete questions
+        await tx.templateQuestion.updateMany({
+          where: { sectionId, isDeleted: false },
+          data: { isDeleted: true, isActive: false },
+        });
+
+        return response(HttpStatus.OK, 'Section deleted successfully', null);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ── SUBSECTION CRUD METHODS ───────────────────────────────────────
+  async addSubsection(
+    user: RlsUserContext,
+    templateId: string,
+    dto: CreateSubsectionDto,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            'Cannot modify an archived template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const section = await tx.templateSection.findFirst({
+          where: { id: dto.sectionId, templateId, isDeleted: false },
+        });
+
+        if (!section) {
+          throw new HttpException(
+            'Parent section not found in this template',
+            HttpStatus.NOT_FOUND,
+          );
+        }
+
+        const existingSub = await tx.templateSubsection.findFirst({
+          where: {
+            sectionId: dto.sectionId,
+            code: dto.code.trim().toUpperCase(),
+            isDeleted: false,
+          },
+        });
+
+        if (existingSub) {
+          throw new HttpException(
+            `Subsection with code "${dto.code}" already exists in this section`,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const subsection = await tx.templateSubsection.create({
+          data: {
+            sectionId: dto.sectionId,
+            code: dto.code.trim().toUpperCase(),
+            title: dto.title.trim(),
+            sortOrder: dto.sortOrder ?? 0,
+          },
+        });
+
+        return response(
+          HttpStatus.CREATED,
+          'Subsection created successfully',
+          subsection,
+        );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async updateSubsection(
+    user: RlsUserContext,
+    templateId: string,
+    subsectionId: string,
+    dto: UpdateSubsectionDto,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            'Cannot modify an archived template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const subsection = await tx.templateSubsection.findFirst({
+          where: { id: subsectionId, isDeleted: false },
+        });
+
+        if (!subsection) {
+          throw new HttpException('Subsection not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (dto.code) {
+          const duplicate = await tx.templateSubsection.findFirst({
+            where: {
+              sectionId: subsection.sectionId,
+              code: dto.code.trim().toUpperCase(),
+              id: { not: subsectionId },
+              isDeleted: false,
+            },
+          });
+          if (duplicate) {
+            throw new HttpException(
+              `Another subsection already uses code "${dto.code}" in this section`,
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+        }
+
+        const updated = await tx.templateSubsection.update({
+          where: { id: subsectionId },
+          data: {
+            code: dto.code ? dto.code.trim().toUpperCase() : undefined,
+            title: dto.title ? dto.title.trim() : undefined,
+            sortOrder: dto.sortOrder !== undefined ? dto.sortOrder : undefined,
+          },
+        });
+
+        return response(
+          HttpStatus.OK,
+          'Subsection updated successfully',
+          updated,
+        );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async deleteSubsection(
+    user: RlsUserContext,
+    templateId: string,
+    subsectionId: string,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            'Cannot modify an archived template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const subsection = await tx.templateSubsection.findFirst({
+          where: { id: subsectionId, isDeleted: false },
+        });
+
+        if (!subsection) {
+          throw new HttpException('Subsection not found', HttpStatus.NOT_FOUND);
+        }
+
+        // Soft delete subsection
+        await tx.templateSubsection.update({
+          where: { id: subsectionId },
+          data: { isDeleted: true },
+        });
+
+        // Cascade soft delete questions of this subsection
+        await tx.templateQuestion.updateMany({
+          where: { subsectionId, isDeleted: false },
+          data: { isDeleted: true, isActive: false },
+        });
+
+        return response(HttpStatus.OK, 'Subsection deleted successfully', null);
       });
     } catch (error) {
       return errorResponse(

@@ -39,6 +39,10 @@ import { CreateTemplateDto } from './dto/create-template.dto';
 import { UpdateTemplateDto } from './dto/update-template.dto';
 import { CreateQuestionDto } from './dto/create-question.dto';
 import { UpdateQuestionDto } from './dto/update-question.dto';
+import { CreateSectionDto } from './dto/create-section.dto';
+import { UpdateSectionDto } from './dto/update-section.dto';
+import { CreateSubsectionDto } from './dto/create-subsection.dto';
+import { UpdateSubsectionDto } from './dto/update-subsection.dto';
 import { TemplateCategory, TemplateStatus } from '@prisma/client';
 
 @ApiTags('Inspection Templates')
@@ -390,6 +394,188 @@ export class TemplatesController {
       companyId,
       id,
       file.buffer,
+    );
+  }
+
+  // ── SECTION ENDPOINTS ─────────────────────────────────────────────
+  @Post(':id/sections')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Add a new section to a template' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiBody({ type: CreateSectionDto })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 201, description: 'Section created successfully' })
+  addSection(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() createSectionDto: CreateSectionDto,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.addSection(
+      req.user,
+      id,
+      createSectionDto,
+      companyId,
+    );
+  }
+
+  @Patch(':templateId/sections/:sid')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Update a specific template section' })
+  @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
+  @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
+  @ApiBody({ type: UpdateSectionDto })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Section updated successfully' })
+  updateSection(
+    @Param('templateId', new ParseUUIDPipe()) templateId: string,
+    @Param('sid', new ParseUUIDPipe()) sid: string,
+    @Body() updateSectionDto: UpdateSectionDto,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.updateSection(
+      req.user,
+      templateId,
+      sid,
+      updateSectionDto,
+      companyId,
+    );
+  }
+
+  @Delete(':templateId/sections/:sid')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Soft-delete a section and its cascade items' })
+  @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
+  @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Section deleted successfully' })
+  deleteSection(
+    @Param('templateId', new ParseUUIDPipe()) templateId: string,
+    @Param('sid', new ParseUUIDPipe()) sid: string,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.deleteSection(
+      req.user,
+      templateId,
+      sid,
+      companyId,
+    );
+  }
+
+  // ── SUBSECTION ENDPOINTS ──────────────────────────────────────────
+  @Post(':id/subsections')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Add a new subsection to a section' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiBody({ type: CreateSubsectionDto })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 201, description: 'Subsection created successfully' })
+  addSubsection(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() createSubsectionDto: CreateSubsectionDto,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.addSubsection(
+      req.user,
+      id,
+      createSubsectionDto,
+      companyId,
+    );
+  }
+
+  @Patch(':templateId/subsections/:subid')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Update a specific template subsection' })
+  @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
+  @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })
+  @ApiBody({ type: UpdateSubsectionDto })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Subsection updated successfully' })
+  updateSubsection(
+    @Param('templateId', new ParseUUIDPipe()) templateId: string,
+    @Param('subid', new ParseUUIDPipe()) subid: string,
+    @Body() updateSubsectionDto: UpdateSubsectionDto,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.updateSubsection(
+      req.user,
+      templateId,
+      subid,
+      updateSubsectionDto,
+      companyId,
+    );
+  }
+
+  @Delete(':templateId/subsections/:subid')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @ApiOperation({ summary: 'Soft-delete a subsection and its questions' })
+  @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
+  @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Subsection deleted successfully' })
+  deleteSubsection(
+    @Param('templateId', new ParseUUIDPipe()) templateId: string,
+    @Param('subid', new ParseUUIDPipe()) subid: string,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.deleteSubsection(
+      req.user,
+      templateId,
+      subid,
+      companyId,
     );
   }
 }
