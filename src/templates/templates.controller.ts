@@ -346,6 +346,18 @@ export class TemplatesController {
   @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
+  @ApiBody({
+    schema: {
+      type: 'object',
+      properties: {
+        file: {
+          type: 'string',
+          format: 'binary',
+          description: 'Excel file (.xlsx, .xls) containing sections and questions template',
+        },
+      },
+    },
+  })
   @ApiOperation({
     summary: 'Import sections and questions from Excel (.xlsx) file',
   })
