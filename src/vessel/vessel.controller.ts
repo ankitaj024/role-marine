@@ -270,22 +270,35 @@ export class VesselController {
     );
   }
 
-  @Get(':id/stats')
+  @Get('stats')
   @ApiOperation({ summary: 'Get vessel stats for dashboard cards' })
-  @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiQuery({
+    name: 'id',
+    required: false,
+    type: String,
+    description: 'Vessel ID (required for roles other than fleet manager, superintendent, vessel staff)',
+  })
   @ApiResponse({
     status: 200,
     description: 'Vessel stats retrieved successfully',
   })
   getVesselStats(
-    @Param('id', new ParseUUIDPipe()) id: string,
+    @Query('id') id: string,
     @Request() req: any,
   ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.vesselService.getVesselStats(req.user, id, companyId);
+    const role = req.user.role;
+    const userId = req.user.id;
+    return this.vesselService.getVesselStats(req.user, companyId, role, userId, id);
   }
 
   @Get(':id')
