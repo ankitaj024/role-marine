@@ -57,7 +57,7 @@ export class TemplatesController {
 
   // ── 1. CREATE DRAFT TEMPLATE ──────────────────────────────────────
   @Post()
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Create a new draft template' })
   @ApiBody({ type: CreateTemplateDto })
   @ApiQuery({
@@ -154,7 +154,7 @@ export class TemplatesController {
 
   // ── 3.1. UPDATE TEMPLATE ──────────────────────────────────────────
   @Patch(':id')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Update a draft template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -187,7 +187,7 @@ export class TemplatesController {
 
   // ── 4. PUBLISH TEMPLATE ──────────────────────────────────────────
   @Post(':id/publish')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Publish a draft template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -207,7 +207,7 @@ export class TemplatesController {
 
   // ── 5. ARCHIVE TEMPLATE ──────────────────────────────────────────
   @Post(':id/archive')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Archive a template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -227,7 +227,7 @@ export class TemplatesController {
 
   // ── 6. CLONE TEMPLATE (DEEP COPY) ─────────────────────────────────
   @Post(':id/clone')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Deep clone a template as a new draft' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -247,7 +247,7 @@ export class TemplatesController {
 
   // ── 7. ADD QUESTION TO SECTION ────────────────────────────────────
   @Post(':id/questions')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Add a new question to a template section' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateQuestionDto })
@@ -277,7 +277,7 @@ export class TemplatesController {
 
   // ── 8. UPDATE QUESTION ───────────────────────────────────────────
   @Patch(':templateId/questions/:qid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Update a specific template question' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
@@ -310,7 +310,7 @@ export class TemplatesController {
 
   // ── 9. SOFT-DISABLE QUESTION ─────────────────────────────────────
   @Delete(':templateId/questions/:qid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Deactivate / Soft-delete a question' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
@@ -343,7 +343,7 @@ export class TemplatesController {
 
   // ── 10. EXCEL XLSX SPREADSHEET IMPORT ─────────────────────────────
   @Post(':id/import')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -411,7 +411,7 @@ export class TemplatesController {
 
   // ── SECTION ENDPOINTS ─────────────────────────────────────────────
   @Post(':id/sections')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Add a new section to a template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateSectionDto })
@@ -440,7 +440,7 @@ export class TemplatesController {
   }
 
   @Patch(':templateId/sections/:sid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Update a specific template section' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
@@ -472,7 +472,7 @@ export class TemplatesController {
   }
 
   @Delete(':templateId/sections/:sid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Soft-delete a section and its cascade items' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
@@ -502,7 +502,7 @@ export class TemplatesController {
 
   // ── SUBSECTION ENDPOINTS ──────────────────────────────────────────
   @Post(':id/subsections')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Add a new subsection to a section' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateSubsectionDto })
@@ -531,7 +531,7 @@ export class TemplatesController {
   }
 
   @Patch(':templateId/subsections/:subid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Update a specific template subsection' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })
@@ -563,7 +563,7 @@ export class TemplatesController {
   }
 
   @Delete(':templateId/subsections/:subid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager')
+  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
   @ApiOperation({ summary: 'Soft-delete a subsection and its questions' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })

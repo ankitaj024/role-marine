@@ -131,8 +131,29 @@ export class TemplatesService {
           tx.inspectionTemplate.count({ where }),
         ]);
 
+        // Fetch question counts for returned templates in one batch query
+        const templateIds = templates.map((t) => t.id);
+        const questionCounts = await tx.templateQuestion.groupBy({
+          by: ['templateId'],
+          where: {
+            templateId: { in: templateIds },
+            isActive: true,
+            isDeleted: false,
+          },
+          _count: { id: true },
+        });
+
+        const questionCountMap = new Map(
+          questionCounts.map((qc) => [qc.templateId, qc._count.id]),
+        );
+
+        const templatesWithCounts = templates.map((t) => ({
+          ...t,
+          questionCount: questionCountMap.get(t.id) ?? 0,
+        }));
+
         return response(HttpStatus.OK, 'Templates retrieved successfully', {
-          templates,
+          templates: templatesWithCounts,
           total,
           page,
           limit,
@@ -179,10 +200,15 @@ export class TemplatesService {
           throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
         }
 
+        // Compute total question count across all active sections
+        const questionCount = await tx.templateQuestion.count({
+          where: { templateId: id, isActive: true, isDeleted: false },
+        });
+
         return response(
           HttpStatus.OK,
           'Template retrieved successfully',
-          template,
+          { ...template, questionCount },
         );
       });
     } catch (error) {
