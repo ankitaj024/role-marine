@@ -25,6 +25,7 @@ const TEMPLATE_MANAGER_ROLES = [
   'SUPER-ADMIN',
   'system administrator',
   'fleet manager',
+  'superintendent',
 ];
 
 @Injectable()
