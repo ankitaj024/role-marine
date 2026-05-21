@@ -619,23 +619,65 @@ export class VesselService {
     }
   }
 
-  async getVesselStats(user: RlsUserContext, id: string, companyId: string) {
+  async getVesselStats(user: RlsUserContext, companyId: string, role?: any, userId?: string, vesselId?: string) {
     try {
-      if (!id) {
-        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
-      }
-
       const { defects } = await this.prisma.withRLS(user, async (tx) => {
-        const vessel = await tx.vessel.findFirst({
-          where: { id, companyId, isDeleted: false },
+        const rawRole = typeof role === 'string' ? role : role?.name;
+        const roleName = rawRole?.toLowerCase()?.trim();
+
+        let vesselWhereClause: any = { companyId, isDeleted: false };
+
+        if (roleName === 'fleet manager') {
+          // Fleet manager: get all vessels in their fleet
+          const usr = await tx.user.findUnique({
+            where: { id: userId },
+            select: { fleetId: true },
+          });
+          if (usr?.fleetId) {
+            vesselWhereClause.fleetId = usr.fleetId;
+          }
+        } else if (roleName === 'superintendent' || roleName === 'vessel staff') {
+          // Superintendent / vessel staff: get vessels from their vesselIds
+          const usr = await tx.user.findUnique({
+            where: { id: userId },
+            select: { vesselIds: true },
+          });
+          if (usr?.vesselIds && usr.vesselIds.length > 0) {
+            vesselWhereClause.id = { in: usr.vesselIds };
+          }
+        } else {
+          // Other roles: vessel ID is required
+          if (!vesselId) {
+            throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+          }
+          vesselWhereClause.id = vesselId;
+        }
+
+        // If vesselId is explicitly passed, narrow down further
+        if (vesselId && !vesselWhereClause.id) {
+          vesselWhereClause.id = vesselId;
+        } else if (vesselId && vesselWhereClause.id?.in) {
+          // Ensure the passed vesselId is within allowed list
+          if (!vesselWhereClause.id.in.includes(vesselId)) {
+            throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
+          }
+          vesselWhereClause.id = vesselId;
+        }
+
+        const vessels = await tx.vessel.findMany({
+          where: vesselWhereClause,
+          select: { id: true },
         });
-        if (!vessel) {
+
+        if (vessels.length === 0) {
           throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
         }
 
+        const vesselIds = vessels.map((v) => v.id);
+
         const defects = await tx.defect.findMany({
           where: {
-            vesselId: id,
+            vesselId: { in: vesselIds },
             companyId,
             isDeleted: false,
           },
