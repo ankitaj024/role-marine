@@ -147,10 +147,13 @@ export class TemplatesService {
           questionCounts.map((qc) => [qc.templateId, qc._count.id]),
         );
 
-        const templatesWithCounts = templates.map((t) => ({
-          ...t,
-          questionCount: questionCountMap.get(t.id) ?? 0,
-        }));
+        const templatesWithCounts = templates.map((t) => {
+          const questions = questionCountMap.get(t.id) ?? 0;
+          return {
+            ...t,
+            _count: t._count ? { ...t._count, questions } : { sections: 0, questions },
+          };
+        });
 
         return response(HttpStatus.OK, 'Templates retrieved successfully', {
           templates: templatesWithCounts,
