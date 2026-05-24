@@ -43,6 +43,7 @@ import { CreateSectionDto } from './dto/create-section.dto';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { CreateSubsectionDto } from './dto/create-subsection.dto';
 import { UpdateSubsectionDto } from './dto/update-subsection.dto';
+import { PublishTemplateDto } from './dto/publish-template.dto';
 import { TemplateCategory, TemplateStatus } from '@prisma/client';
 
 @ApiTags('Inspection Templates')
@@ -57,7 +58,7 @@ export class TemplatesController {
 
   // ── 1. CREATE DRAFT TEMPLATE ──────────────────────────────────────
   @Post()
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Create a new draft template' })
   @ApiBody({ type: CreateTemplateDto })
   @ApiQuery({
@@ -154,7 +155,7 @@ export class TemplatesController {
 
   // ── 3.1. UPDATE TEMPLATE ──────────────────────────────────────────
   @Patch(':id')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Update a draft template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -187,7 +188,7 @@ export class TemplatesController {
 
   // ── 4. PUBLISH TEMPLATE ──────────────────────────────────────────
   @Post(':id/publish')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Publish a draft template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -196,18 +197,23 @@ export class TemplatesController {
     type: String,
     description: 'Optional Company ID (Super Admin only)',
   })
+  @ApiBody({ type: PublishTemplateDto, required: false })
   @ApiResponse({ status: 200, description: 'Template published successfully' })
-  publish(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+  publish(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() publishTemplateDto: PublishTemplateDto,
+    @Request() req: any,
+  ) {
     const companyId = extractCompanyId(req);
     if (!companyId) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
-    return this.templatesService.publish(req.user, id, companyId);
+    return this.templatesService.publish(req.user, id, companyId, publishTemplateDto);
   }
 
   // ── 5. ARCHIVE TEMPLATE ──────────────────────────────────────────
   @Post(':id/archive')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Archive a template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -227,7 +233,7 @@ export class TemplatesController {
 
   // ── 6. CLONE TEMPLATE (DEEP COPY) ─────────────────────────────────
   @Post(':id/clone')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Deep clone a template as a new draft' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -247,7 +253,7 @@ export class TemplatesController {
 
   // ── 7. ADD QUESTION TO SECTION ────────────────────────────────────
   @Post(':id/questions')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Add a new question to a template section' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateQuestionDto })
@@ -277,7 +283,7 @@ export class TemplatesController {
 
   // ── 8. UPDATE QUESTION ───────────────────────────────────────────
   @Patch(':templateId/questions/:qid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Update a specific template question' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
@@ -310,7 +316,7 @@ export class TemplatesController {
 
   // ── 9. SOFT-DISABLE QUESTION ─────────────────────────────────────
   @Delete(':templateId/questions/:qid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Deactivate / Soft-delete a question' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
@@ -343,7 +349,7 @@ export class TemplatesController {
 
   // ── 10. EXCEL XLSX SPREADSHEET IMPORT ─────────────────────────────
   @Post(':id/import')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -411,7 +417,7 @@ export class TemplatesController {
 
   // ── SECTION ENDPOINTS ─────────────────────────────────────────────
   @Post(':id/sections')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Add a new section to a template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateSectionDto })
@@ -439,8 +445,9 @@ export class TemplatesController {
     );
   }
 
+  // ── PATCH SECTION ─────────────────────────────────────────────────
   @Patch(':templateId/sections/:sid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Update a specific template section' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
@@ -471,8 +478,9 @@ export class TemplatesController {
     );
   }
 
+  // ── DELETE SECTION ────────────────────────────────────────────────
   @Delete(':templateId/sections/:sid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Soft-delete a section and its cascade items' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
@@ -502,7 +510,7 @@ export class TemplatesController {
 
   // ── SUBSECTION ENDPOINTS ──────────────────────────────────────────
   @Post(':id/subsections')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Add a new subsection to a section' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateSubsectionDto })
@@ -530,8 +538,9 @@ export class TemplatesController {
     );
   }
 
+  // ── PATCH SUBSECTION ──────────────────────────────────────────────
   @Patch(':templateId/subsections/:subid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Update a specific template subsection' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })
@@ -562,8 +571,9 @@ export class TemplatesController {
     );
   }
 
+  // ── DELETE SUBSECTION ─────────────────────────────────────────────
   @Delete(':templateId/subsections/:subid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'fleet manager', 'superintendent')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
   @ApiOperation({ summary: 'Soft-delete a subsection and its questions' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })
@@ -589,5 +599,53 @@ export class TemplatesController {
       subid,
       companyId,
     );
+  }
+
+  // ── CREATE DRAFT VERSION OF EXISTING PUBLISHED TEMPLATE ───────────
+  @Post(':id/create-draft')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @ApiOperation({ summary: 'Create a draft version of a published template' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 201, description: 'Draft version created successfully' })
+  @ApiResponse({ status: 400, description: 'Bad request' })
+  createDraft(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.createDraftFromPublished(req.user, id, companyId);
+  }
+
+  // ── GET TEMPLATE VERSION HISTORY ──────────────────────────────────
+  @Get(':id/versions')
+  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @ApiOperation({ summary: 'Get all versions (history) of a template group' })
+  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
+  @ApiQuery({
+    name: 'companyId',
+    required: false,
+    type: String,
+    description: 'Optional Company ID (Super Admin only)',
+  })
+  @ApiResponse({ status: 200, description: 'Version history retrieved successfully' })
+  @ApiResponse({ status: 404, description: 'Template not found' })
+  getVersionHistory(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: any,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.templatesService.getVersionHistory(req.user, id, companyId);
   }
 }

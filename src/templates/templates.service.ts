@@ -8,6 +8,8 @@ import { CreateSectionDto } from './dto/create-section.dto';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { CreateSubsectionDto } from './dto/create-subsection.dto';
 import { UpdateSubsectionDto } from './dto/update-subsection.dto';
+import { PublishTemplateDto } from './dto/publish-template.dto';
+import { randomUUID } from 'crypto';
 import {
   RlsUserContext,
   getRoleName,
@@ -23,9 +25,7 @@ import {
 
 const TEMPLATE_MANAGER_ROLES = [
   'SUPER-ADMIN',
-  'system administrator',
-  'fleet manager',
-  'superintendent',
+  'HSSEQ Manager / DPA',
 ];
 
 @Injectable()
@@ -58,6 +58,8 @@ export class TemplatesService {
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
+        const groupId = randomUUID();
+
         const template = await tx.inspectionTemplate.create({
           data: {
             companyId,
@@ -70,6 +72,7 @@ export class TemplatesService {
             importedFrom: dto.importedFrom || null,
             createdById: user.userType === 'admin' ? null : user.id,
             roleId: dto.roleId || null,
+            groupId,
           },
         });
 
@@ -107,6 +110,9 @@ export class TemplatesService {
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
+        const roleName = getRoleName(user);
+        const isDPA = TEMPLATE_MANAGER_ROLES.includes(roleName);
+
         const where: any = {
           companyId,
           isDeleted: false,
@@ -114,8 +120,21 @@ export class TemplatesService {
         };
 
         if (category) where.category = category;
-        if (status) where.status = status;
         if (roleId) where.roleId = roleId;
+
+        // Visibility restrictions
+        if (!isDPA) {
+          // Normal users only see live (published) templates
+          where.status = TemplateStatus.PUBLISHED;
+        } else {
+          // DPA can filter by status
+          if (status) {
+            where.status = status;
+          } else {
+            // Default list for DPA shows Drafts and Published templates, excludes Archived
+            where.status = { in: [TemplateStatus.PUBLISHED, TemplateStatus.DRAFT] };
+          }
+        }
 
         const [templates, total] = await Promise.all([
           tx.inspectionTemplate.findMany({
@@ -204,6 +223,13 @@ export class TemplatesService {
           throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
         }
 
+        const roleName = getRoleName(user);
+        const isDPA = TEMPLATE_MANAGER_ROLES.includes(roleName);
+
+        if (!isDPA && template.status !== TemplateStatus.PUBLISHED) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
         // Compute total question count across all active sections
         const questionCount = await tx.templateQuestion.count({
           where: { templateId: id, isActive: true, isDeleted: false },
@@ -224,7 +250,12 @@ export class TemplatesService {
   }
 
   // ── 4. PUBLISH TEMPLATE ──────────────────────────────────────────
-  async publish(user: RlsUserContext, id: string, companyId: string) {
+  async publish(
+    user: RlsUserContext,
+    id: string,
+    companyId: string,
+    dto?: PublishTemplateDto,
+  ) {
     try {
       this.checkManagerPermissions(user);
       if (!id)
@@ -237,6 +268,13 @@ export class TemplatesService {
 
         if (!template) {
           throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.PUBLISHED) {
+          throw new HttpException(
+            'Template is already published',
+            HttpStatus.BAD_REQUEST,
+          );
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
@@ -257,12 +295,32 @@ export class TemplatesService {
           );
         }
 
+        const groupId = template.groupId || template.id;
+
+        // Auto-archive the previous active published version within the same template group
+        await tx.inspectionTemplate.updateMany({
+          where: {
+            groupId,
+            companyId,
+            status: TemplateStatus.PUBLISHED,
+            id: { not: id },
+            isDeleted: false,
+          },
+          data: {
+            status: TemplateStatus.ARCHIVED,
+            archivedAt: new Date(),
+            archivedBy: user.id,
+          },
+        });
+
         const updated = await tx.inspectionTemplate.update({
           where: { id },
           data: {
             status: TemplateStatus.PUBLISHED,
+            version: dto?.version ? dto.version.trim() : template.version,
             publishedAt: new Date(),
             publishedBy: user.id,
+            groupId,
           },
         });
 
@@ -351,6 +409,8 @@ export class TemplatesService {
           );
         }
 
+        const newGroupId = randomUUID();
+
         // Create new draft template copy
         const clone = await tx.inspectionTemplate.create({
           data: {
@@ -364,6 +424,7 @@ export class TemplatesService {
             importedFrom: source.importedFrom,
             createdById: user.userType === 'admin' ? null : user.id,
             roleId: source.roleId,
+            groupId: newGroupId,
           },
         });
 
@@ -1140,6 +1201,196 @@ export class TemplatesService {
         });
 
         return response(HttpStatus.OK, 'Subsection deleted successfully', null);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ── CREATE DRAFT VERSION OF EXISTING PUBLISHED TEMPLATE ───────────
+  async createDraftFromPublished(user: RlsUserContext, id: string, companyId: string) {
+    try {
+      this.checkManagerPermissions(user);
+      if (!id)
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const source = await tx.inspectionTemplate.findFirst({
+          where: { id, companyId, isDeleted: false },
+        });
+
+        if (!source) {
+          throw new HttpException('Source template not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (source.status !== TemplateStatus.PUBLISHED) {
+          throw new HttpException(
+            'Can only create a draft from a published template',
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        // If the source template doesn't have a groupId, initialize it to its own ID
+        const groupId = source.groupId || source.id;
+        if (!source.groupId) {
+          await tx.inspectionTemplate.update({
+            where: { id: source.id },
+            data: { groupId },
+          });
+        }
+
+        // Check if an active DRAFT already exists in this template group (sharing the same groupId)
+        const existingDraft = await tx.inspectionTemplate.findFirst({
+          where: { groupId, companyId, status: TemplateStatus.DRAFT, isDeleted: false },
+        });
+
+        if (existingDraft) {
+          return response(
+            HttpStatus.OK,
+            'Returned existing draft version',
+            existingDraft,
+          );
+        }
+
+        // Generate auto-incremented minor version number
+        const nextVersion = this.incrementMinorVersion(source.version);
+
+        // Deep copy published template as a new DRAFT
+        const draft = await tx.inspectionTemplate.create({
+          data: {
+            companyId,
+            name: source.name,
+            category: source.category,
+            version: nextVersion,
+            status: TemplateStatus.DRAFT,
+            description: source.description,
+            applicableTypes: source.applicableTypes,
+            importedFrom: source.importedFrom,
+            createdById: user.userType === 'admin' ? null : user.id,
+            roleId: source.roleId,
+            groupId,
+          },
+        });
+
+        // Deep copy all sections, subsections, and questions
+        const sections = await tx.templateSection.findMany({
+          where: { templateId: source.id, isDeleted: false },
+          include: {
+            subsections: { where: { isDeleted: false } },
+            questions: { where: { isActive: true, isDeleted: false } },
+          },
+        });
+
+        for (const section of sections) {
+          const createdSection = await tx.templateSection.create({
+            data: {
+              templateId: draft.id,
+              code: section.code,
+              title: section.title,
+              sortOrder: section.sortOrder,
+            },
+          });
+
+          const subsectionMap = new Map<string, string>();
+          for (const sub of section.subsections) {
+            const createdSub = await tx.templateSubsection.create({
+              data: {
+                sectionId: createdSection.id,
+                code: sub.code,
+                title: sub.title,
+                sortOrder: sub.sortOrder,
+              },
+            });
+            subsectionMap.set(sub.id, createdSub.id);
+          }
+
+          for (const q of section.questions) {
+            const targetSubId = q.subsectionId ? subsectionMap.get(q.subsectionId) : null;
+            await tx.templateQuestion.create({
+              data: {
+                templateId: draft.id,
+                sectionId: createdSection.id,
+                subsectionId: targetSubId || null,
+                code: q.code,
+                text: q.text,
+                guidanceNote: q.guidanceNote,
+                evidenceNote: q.evidenceNote,
+                responseType: q.responseType,
+                isMandatory: q.isMandatory,
+                defaultSeverity: q.defaultSeverity,
+                defaultDept: q.defaultDept,
+                requiresEvidenceIfFail: q.requiresEvidenceIfFail,
+                sortOrder: q.sortOrder,
+                isActive: true,
+              },
+            });
+          }
+        }
+
+        return response(
+          HttpStatus.CREATED,
+          'Draft version created successfully',
+          draft,
+        );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  private incrementMinorVersion(version: string): string {
+    const parts = version.split('.');
+    if (parts.length === 2) {
+      const major = parseInt(parts[0], 10);
+      const minor = parseInt(parts[1], 10);
+      if (!isNaN(major) && !isNaN(minor)) {
+        return `${major}.${minor + 1}`;
+      }
+    }
+    return '1.1'; // Default fallback
+  }
+
+  // ── GET TEMPLATE VERSION HISTORY ──────────────────────────────────
+  async getVersionHistory(user: RlsUserContext, id: string, companyId: string) {
+    try {
+      this.checkManagerPermissions(user);
+      if (!id)
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        }
+
+        const groupId = template.groupId || template.id;
+
+        const history = await tx.inspectionTemplate.findMany({
+          where: { groupId, companyId, isDeleted: false },
+          include: {
+            createdBy: { select: { id: true, name: true, email: true } },
+            role: { select: { id: true, name: true } },
+            _count: { select: { sections: true } },
+          },
+          orderBy: [
+            { createdAt: 'desc' },
+          ],
+        });
+
+        return response(
+          HttpStatus.OK,
+          'Template version history retrieved successfully',
+          history,
+        );
       });
     } catch (error) {
       return errorResponse(
