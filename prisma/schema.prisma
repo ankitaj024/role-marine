@@ -518,10 +518,14 @@ model inspectionTemplate {
   updatedAt       DateTime           @updatedAt
   roleId          String?
 
+  groupId         String?            // Group identifier to link all versions of this template
+
   company         company            @relation(fields: [companyId], references: [id])
   createdBy       user?              @relation(fields: [createdById], references: [id])
   role            role?              @relation(fields: [roleId], references: [id])
   sections        templateSection[]
+
+  @@index([groupId])
 }
 
 model templateSection {
