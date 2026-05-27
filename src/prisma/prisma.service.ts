@@ -103,6 +103,9 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get templateQuestion() {
     return this._client.templateQuestion;
   }
+  get userReminder() {
+    return this._client.userReminder;
+  }
 
   // ── PrismaClient utility methods ─────────────────────────────────────────
   $transaction(...args: any[]): Promise<any> {

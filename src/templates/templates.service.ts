@@ -30,7 +30,7 @@ const TEMPLATE_MANAGER_ROLES = [
 
 @Injectable()
 export class TemplatesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   private checkManagerPermissions(user: RlsUserContext) {
     const roleName = getRoleName(user);
@@ -204,7 +204,7 @@ export class TemplatesService {
             role: { select: { id: true, name: true } },
             sections: {
               where: { isDeleted: false },
-               include: {
+              include: {
                 subsections: {
                   where: { isDeleted: false },
                   orderBy: { sortOrder: 'asc' },
@@ -489,7 +489,7 @@ export class TemplatesService {
       });
     } catch (error) {
       return errorResponse(
-         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
         error.message || internalServerError,
       );
     }

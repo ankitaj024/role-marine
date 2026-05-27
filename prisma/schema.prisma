@@ -86,6 +86,11 @@ model user {
   chiefEngineerVessels vessel[]              @relation("VesselChiefEngineer")
   masterVessels        vessel[]              @relation("VesselMaster")
   inspectionTemplates   inspectionTemplate[]
+  timezone             String?                @default("UTC")
+  language             String?                @default("en-GB")
+  profileImage         String?
+  notifPreferences     Json?                  @default("{}")
+  reminders            userReminder[]
 }
 
 model role {
@@ -585,4 +590,23 @@ model templateQuestion {
   subsection             templateSubsection?  @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
 
   @@unique([sectionId, code])
+}
+
+model userReminder {
+  id           String   @id @default(uuid())
+  userId       String
+  type         String   // e.g., "defect_overdue" | "inspection_due"
+  leadDays     Int      @default(7)
+  channel      String   @default("BOTH") // e.g. IN_APP, EMAIL, BOTH
+  isEnabled    Boolean  @default(true)
+  isCustom     Boolean  @default(false)
+  label        String?
+  scheduleExpr String?  // Custom cron notation (e.g. "0 8 * * 1")
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  companyId    String?
+
+  user         user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, isEnabled])
 }
