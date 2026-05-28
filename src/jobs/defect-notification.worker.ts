@@ -77,29 +77,59 @@ export class DefectNotificationWorker implements OnModuleInit {
         let notificationMessage = '';
         let notificationTitle = '';
 
-        if (diffDays === 15) {
-          shouldNotify = true;
-          notificationTitle = `Defect ${defect.defectNumber} is due in 15 days`;
-          notificationMessage = `The defect "${defect.title}" on ${
-            defect.vessel?.vesselName || 'vessel'
-          } is approaching its closing target date (${targetDate.toLocaleDateString()}). Please check the status.`;
-        } else if (diffDays === 3) {
-          shouldNotify = true;
-          notificationTitle = `URGENT: Defect ${defect.defectNumber} is due in 3 days!`;
-          notificationMessage = `The defect "${defect.title}" on ${
-            defect.vessel?.vesselName || 'vessel'
-          } has only 3 days left until its target close date (${targetDate.toLocaleDateString()}). Please prioritize this.`;
-        } else if (diffDays < 0 && Math.abs(diffDays) % 10 === 0) {
-          // If the difference is negative (overdue) AND is exactly divisible by 10
-          // e.g., -10, -20, -30 days...
-          shouldNotify = true;
-          const overdueDays = Math.abs(diffDays);
-          notificationTitle = `OVERDUE: Defect ${defect.defectNumber} by ${overdueDays} days`;
-          notificationMessage = `The target close date for defect "${
-            defect.title
-          }" on ${
-            defect.vessel?.vesselName || 'vessel'
-          } has passed by ${overdueDays} days. Immediate action is required.`;
+        // Query any user-specific reminders for this user
+        const userReminders = await this.prisma.userReminder.findMany({
+          where: {
+            userId: defect.assignedToId,
+            isEnabled: true,
+          },
+        });
+
+        if (userReminders.length > 0) {
+          // Evaluate dynamic user-configured reminder rules
+          for (const reminder of userReminders) {
+            if (reminder.type === 'defect_overdue') {
+              if (diffDays === reminder.leadDays) {
+                shouldNotify = true;
+                notificationTitle = `Defect ${defect.defectNumber} is due in ${reminder.leadDays} days`;
+                notificationMessage = `Reminder Alert ("${reminder.label || 'Overdue Alert'}"): The defect "${defect.title}" on ${
+                  defect.vessel?.vesselName || 'vessel'
+                } is due in ${reminder.leadDays} days (${targetDate.toLocaleDateString()}). [Channel: ${reminder.channel}]`;
+                break;
+              } else if (diffDays < 0 && Math.abs(diffDays) === reminder.leadDays) {
+                shouldNotify = true;
+                notificationTitle = `OVERDUE: Defect ${defect.defectNumber} by ${Math.abs(diffDays)} days`;
+                notificationMessage = `Reminder Alert ("${reminder.label || 'Overdue Alert'}"): The defect "${defect.title}" on ${
+                  defect.vessel?.vesselName || 'vessel'
+                } has been overdue for ${Math.abs(diffDays)} days. [Channel: ${reminder.channel}]`;
+                break;
+              }
+            }
+          }
+        } else {
+          // Fall back to default system-wide reminder intervals
+          if (diffDays === 15) {
+            shouldNotify = true;
+            notificationTitle = `Defect ${defect.defectNumber} is due in 15 days`;
+            notificationMessage = `The defect "${defect.title}" on ${
+              defect.vessel?.vesselName || 'vessel'
+            } is approaching its closing target date (${targetDate.toLocaleDateString()}). Please check the status.`;
+          } else if (diffDays === 3) {
+            shouldNotify = true;
+            notificationTitle = `URGENT: Defect ${defect.defectNumber} is due in 3 days!`;
+            notificationMessage = `The defect "${defect.title}" on ${
+              defect.vessel?.vesselName || 'vessel'
+            } has only 3 days left until its target close date (${targetDate.toLocaleDateString()}). Please prioritize this.`;
+          } else if (diffDays < 0 && Math.abs(diffDays) % 10 === 0) {
+            shouldNotify = true;
+            const overdueDays = Math.abs(diffDays);
+            notificationTitle = `OVERDUE: Defect ${defect.defectNumber} by ${overdueDays} days`;
+            notificationMessage = `The target close date for defect "${
+              defect.title
+            }" on ${
+              defect.vessel?.vesselName || 'vessel'
+            } has passed by ${overdueDays} days. Immediate action is required.`;
+          }
         }
 
         if (shouldNotify) {

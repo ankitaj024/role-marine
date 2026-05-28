@@ -110,6 +110,56 @@ export class UserController {
     );
   }
 
+  @Get('me')
+  @ApiOperation({ summary: 'Get current user profile' })
+  @ApiResponse({ status: 200, description: 'Profile retrieved successfully' })
+  findMe(@Request() req: any) {
+    return this.userService.findProfile(req.user, req.user.id);
+  }
+
+  @Patch('me')
+  @ApiOperation({ summary: 'Update current user profile' })
+  @ApiResponse({ status: 200, description: 'Profile updated successfully' })
+  updateMe(@Body() updateDto: UpdateUserDto, @Request() req: any) {
+    return this.userService.updateProfile(req.user, req.user.id, updateDto);
+  }
+
+  @Patch('me/preferences')
+  @ApiOperation({ summary: 'Update current user notification preferences' })
+  @ApiBody({
+    schema: {
+      type: 'object',
+      example: {
+        defect_assigned: { email: true, in_app: true },
+        defect_overdue: { email: false, in_app: true }
+      }
+    }
+  })
+  @ApiResponse({ status: 200, description: 'Notification preferences updated successfully' })
+  updateMePreferences(@Body() preferences: any, @Request() req: any) {
+    return this.userService.updatePreferences(req.user, req.user.id, preferences);
+  }
+
+  @Get('me/export')
+  @ApiOperation({ summary: 'Download structured personal data export (GDPR/PDPL)' })
+  @ApiResponse({ status: 200, description: 'Structured JSON data generated successfully' })
+  exportMe(@Request() req: any) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.userService.exportMyData(req.user, req.user.id, companyId);
+  }
+
+  @Roles('SUPER-ADMIN', 'system administrator')
+  @Post(':id/request-erasure')
+  @ApiOperation({ summary: 'GDPR Right to Erasure user anonymization (Admin only)' })
+  @ApiParam({ name: 'id', type: String, description: 'User ID to erase' })
+  @ApiResponse({ status: 200, description: 'User personal data anonymized successfully' })
+  requestErasure(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
+    return this.userService.requestErasure(req.user, id);
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get user by ID' })
   @ApiQuery({

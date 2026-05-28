@@ -91,4 +91,40 @@ export class CreateUserDto {
   @IsOptional()
   @IsBoolean()
   isDeleted?: boolean;
+
+  @ApiProperty({
+    example: 'UTC',
+    description: 'User timezone preference',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  timezone?: string;
+
+  @ApiProperty({
+    example: 'en-GB',
+    description: 'User language / locale preference',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  language?: string;
+
+  @ApiProperty({
+    example: 'https://example.com/avatar.png',
+    description: 'User avatar / profile image URL',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  profileImage?: string;
+
+  @ApiProperty({
+    example: { email: true, in_app: true },
+    description: 'User notification preferences matrix',
+    required: false,
+  })
+  @IsOptional()
+  @IsObject()
+  notifPreferences?: any;
 }

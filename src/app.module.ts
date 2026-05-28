@@ -30,6 +30,7 @@ import { ApiLoggerModule } from './api-logger/api-logger.module';
 import { RequestContextModule } from './common/request-context/request-context.module';
 import { PgBossModule } from './pg-boss/pg-boss.module';
 import { JobsModule } from './jobs/jobs.module';
+import { ReminderModule } from './reminder/reminder.module';
 
 @Module({
   imports: [
@@ -76,6 +77,7 @@ import { JobsModule } from './jobs/jobs.module';
     RequestContextModule,
     PgBossModule,
     JobsModule,
+    ReminderModule,
   ],
   controllers: [AppController],
   providers: [
