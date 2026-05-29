@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateUserDto } from './dto/create-user.dto';
 import { UpdateUserDto } from './dto/update-user.dto';
+import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 import {
   internalServerError,
   pleaseProvideRequireFields,
@@ -490,6 +491,205 @@ export class UserService {
         userDeletedSuccessfully,
         userWithoutPassword,
       );
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async findProfile(userCtx: RlsUserContext, userId: string) {
+    try {
+      return await this.prisma.withRLS(userCtx, async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          include: {
+            role: { select: { id: true, name: true } },
+            company: { select: { id: true, name: true } },
+          },
+        });
+        if (!user) {
+          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+        }
+        const { password, ...userWithoutPassword } = user;
+        return response(HttpStatus.OK, 'Profile retrieved successfully', userWithoutPassword);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async updateProfile(userCtx: RlsUserContext, userId: string, updateDto: any) {
+    try {
+      return await this.prisma.withRLS(userCtx, async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+        });
+        if (!user) {
+          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        const updateData: any = {};
+        if (updateDto.name !== undefined) updateData.name = updateDto.name.trim();
+        if (updateDto.phoneNumber !== undefined) updateData.phoneNumber = updateDto.phoneNumber;
+        if (updateDto.timezone !== undefined) updateData.timezone = updateDto.timezone;
+        if (updateDto.language !== undefined) updateData.language = updateDto.language;
+        if (updateDto.profileImage !== undefined) updateData.profileImage = updateDto.profileImage;
+
+        const updated = await tx.user.update({
+          where: { id: userId },
+          data: updateData,
+        });
+
+        const { password, ...userWithoutPassword } = updated;
+        return response(HttpStatus.OK, 'Profile updated successfully', userWithoutPassword);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async updatePreferences(userCtx: RlsUserContext, userId: string, preferences: any) {
+    try {
+      return await this.prisma.withRLS(userCtx, async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+        });
+        if (!user) {
+          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        const updated = await tx.user.update({
+          where: { id: userId },
+          data: {
+            notifPreferences: preferences || {},
+          },
+        });
+
+        const { password, ...userWithoutPassword } = updated;
+        return response(HttpStatus.OK, 'Notification preferences updated successfully', userWithoutPassword);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async exportMyData(userCtx: RlsUserContext, userId: string, companyId: string) {
+    try {
+      return await this.prisma.withRLS(userCtx, async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id: userId },
+          include: {
+            role: { select: { name: true } },
+            company: { select: { name: true } },
+          },
+        });
+        if (!user) {
+          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        const comments = await tx.defectComment.findMany({
+          where: { authorId: userId },
+          select: { id: true, comment: true, createdAt: true, defectId: true },
+        });
+
+        const defects = await tx.defect.findMany({
+          where: { assignedToId: userId },
+          select: { id: true, defectNumber: true, title: true, status: true, severity: true, createdAt: true },
+        });
+
+        const history = await tx.defectStatusHistory.findMany({
+          where: { changedBy: userId },
+          select: { id: true, defectId: true, status: true, workflowStatus: true, changedAt: true },
+        });
+
+        const data = {
+          profile: {
+             id: user.id,
+             name: user.name,
+             email: user.email,
+             phoneNumber: user.phoneNumber,
+             role: user.role?.name,
+             company: user.company?.name,
+             timezone: user.timezone,
+             language: user.language,
+             createdAt: user.createdAt,
+          },
+          activity: {
+             commentsCount: comments.length,
+             defectsCount: defects.length,
+             historyCount: history.length,
+          },
+          comments,
+          defects,
+          history,
+        };
+
+        return response(HttpStatus.OK, 'Data export generated successfully', data);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async requestErasure(userCtx: RlsUserContext, id: string) {
+    try {
+      return await this.prisma.withRLS(userCtx, async (tx) => {
+        const user = await tx.user.findUnique({
+          where: { id },
+          include: { role: true },
+        });
+        if (!user) {
+          throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (user.role?.name === ROLES.SUPERINTENDENT) {
+          await tx.vessel.updateMany({
+            where: { assignedToId: id },
+            data: {
+              assignedToId: null,
+              isAssigned: false,
+            },
+          });
+        }
+
+        const anonymizedEmail = `deleted_${id.substring(0, 8)}@anonymized.local`;
+        const updated = await tx.user.update({
+          where: { id },
+          data: {
+            name: 'Anonymized User',
+            email: anonymizedEmail,
+            phoneNumber: '0000000000',
+            password: null,
+            profileImage: null,
+            otp: null,
+            otpExpiry: null,
+            status: UserStatus.INACTIVE,
+            isDeleted: true,
+            vesselIds: [],
+          },
+        });
+
+        const { password, ...userWithoutPassword } = updated;
+        return response(
+          HttpStatus.OK,
+          'User personal data erased and account anonymized successfully',
+          userWithoutPassword,
+        );
+      });
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
