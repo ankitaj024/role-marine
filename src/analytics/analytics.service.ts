@@ -19,6 +19,7 @@ import {
   WorkflowStatus,
 } from '@prisma/client';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
+import { cleanDefectNumber } from '../utils/common';
 
 @Injectable()
 export class AnalyticsService {
@@ -420,7 +421,7 @@ export class AnalyticsService {
       else if (nbDays > 90) aging = '90-180';
 
       return {
-        defectCode: d.defectNumber,
+        defectCode: cleanDefectNumber(d.defectNumber),
         fleet: d.fleet?.name || 'N/A',
         vessel: d.vessel?.vesselName || 'N/A',
         equipment: d.equipmentSubcatagory
