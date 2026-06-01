@@ -2,6 +2,7 @@ import { Injectable, OnModuleInit, Inject, Logger } from '@nestjs/common';
 import * as PgBoss from 'pg-boss';
 import { PrismaService } from '../prisma/prisma.service';
 import { NotificationService } from '../notification/notification.service';
+import { cleanDefectNumber } from '../utils/common';
 
 @Injectable()
 export class DefectNotificationWorker implements OnModuleInit {
@@ -66,6 +67,7 @@ export class DefectNotificationWorker implements OnModuleInit {
       for (const defect of defects) {
         if (!defect.targetCloseDate || !defect.assignedToId) continue;
 
+        const cleanDefectNo = cleanDefectNumber(defect.defectNumber);
         const targetDate = new Date(defect.targetCloseDate);
         targetDate.setHours(0, 0, 0, 0);
 
@@ -91,14 +93,14 @@ export class DefectNotificationWorker implements OnModuleInit {
             if (reminder.type === 'defect_overdue') {
               if (diffDays === reminder.leadDays) {
                 shouldNotify = true;
-                notificationTitle = `Defect ${defect.defectNumber} is due in ${reminder.leadDays} days`;
+                notificationTitle = `Defect ${cleanDefectNo} is due in ${reminder.leadDays} days`;
                 notificationMessage = `Reminder Alert ("${reminder.label || 'Overdue Alert'}"): The defect "${defect.title}" on ${
                   defect.vessel?.vesselName || 'vessel'
                 } is due in ${reminder.leadDays} days (${targetDate.toLocaleDateString()}). [Channel: ${reminder.channel}]`;
                 break;
               } else if (diffDays < 0 && Math.abs(diffDays) === reminder.leadDays) {
                 shouldNotify = true;
-                notificationTitle = `OVERDUE: Defect ${defect.defectNumber} by ${Math.abs(diffDays)} days`;
+                notificationTitle = `OVERDUE: Defect ${cleanDefectNo} by ${Math.abs(diffDays)} days`;
                 notificationMessage = `Reminder Alert ("${reminder.label || 'Overdue Alert'}"): The defect "${defect.title}" on ${
                   defect.vessel?.vesselName || 'vessel'
                 } has been overdue for ${Math.abs(diffDays)} days. [Channel: ${reminder.channel}]`;
@@ -110,20 +112,20 @@ export class DefectNotificationWorker implements OnModuleInit {
           // Fall back to default system-wide reminder intervals
           if (diffDays === 15) {
             shouldNotify = true;
-            notificationTitle = `Defect ${defect.defectNumber} is due in 15 days`;
+            notificationTitle = `Defect ${cleanDefectNo} is due in 15 days`;
             notificationMessage = `The defect "${defect.title}" on ${
               defect.vessel?.vesselName || 'vessel'
             } is approaching its closing target date (${targetDate.toLocaleDateString()}). Please check the status.`;
           } else if (diffDays === 3) {
             shouldNotify = true;
-            notificationTitle = `URGENT: Defect ${defect.defectNumber} is due in 3 days!`;
+            notificationTitle = `URGENT: Defect ${cleanDefectNo} is due in 3 days!`;
             notificationMessage = `The defect "${defect.title}" on ${
               defect.vessel?.vesselName || 'vessel'
             } has only 3 days left until its target close date (${targetDate.toLocaleDateString()}). Please prioritize this.`;
           } else if (diffDays < 0 && Math.abs(diffDays) % 10 === 0) {
             shouldNotify = true;
             const overdueDays = Math.abs(diffDays);
-            notificationTitle = `OVERDUE: Defect ${defect.defectNumber} by ${overdueDays} days`;
+            notificationTitle = `OVERDUE: Defect ${cleanDefectNo} by ${overdueDays} days`;
             notificationMessage = `The target close date for defect "${
               defect.title
             }" on ${
@@ -143,7 +145,7 @@ export class DefectNotificationWorker implements OnModuleInit {
           } as any); // using any for dto bypass if strict
 
           this.logger.log(
-            `Sent notification for defect ${defect.defectNumber} to user ${defect.assignedToId} (diffDays: ${diffDays})`,
+            `Sent notification for defect ${cleanDefectNo} to user ${defect.assignedToId} (diffDays: ${diffDays})`,
           );
           notificationsSent++;
         }

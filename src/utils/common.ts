@@ -21,3 +21,13 @@ export const extractCompanyId = (req: any): string | undefined => {
   }
   return companyId;
 };
+
+export const cleanDefectNumber = (defectNumber: string): string => {
+  if (!defectNumber) return defectNumber;
+  const parts = defectNumber.split('-');
+  if (parts.length === 5) {
+    return parts.slice(0, 4).join('-');
+  }
+  return defectNumber;
+};
+

@@ -19,7 +19,7 @@ import {
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { UploadService } from '../upload/upload.service';
-import { errorResponse, response } from '../utils/common';
+import { errorResponse, response, cleanDefectNumber } from '../utils/common';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 
 @Injectable()
@@ -88,6 +88,10 @@ export class DefectAttachmentService {
             },
           },
         });
+
+        if (newAttachment.defect) {
+          newAttachment.defect.defectNumber = cleanDefectNumber(newAttachment.defect.defectNumber);
+        }
 
         return response(
           HttpStatus.CREATED,
@@ -195,6 +199,10 @@ export class DefectAttachmentService {
           );
         }
 
+        if (attachment.defect) {
+          attachment.defect.defectNumber = cleanDefectNumber(attachment.defect.defectNumber);
+        }
+
         return response(
           HttpStatus.OK,
           defectAttachmentfoundSuccessfully,
@@ -291,6 +299,10 @@ export class DefectAttachmentService {
             },
           },
         });
+
+        if (updatedAttachment.defect) {
+          updatedAttachment.defect.defectNumber = cleanDefectNumber(updatedAttachment.defect.defectNumber);
+        }
 
         return response(
           HttpStatus.OK,

@@ -18,7 +18,7 @@ import {
   deleteOwnCommentOnly,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
-import { errorResponse, response } from '../utils/common';
+import { errorResponse, response, cleanDefectNumber } from '../utils/common';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
 
 @Injectable()
@@ -109,6 +109,10 @@ export class DefectCommentService {
 
       // Notifications are sent OUTSIDE of withRLS — they write for other users
       const defectData = newComment.defect;
+      if (defectData) {
+        defectData.defectNumber = cleanDefectNumber(defectData.defectNumber);
+      }
+
       if (defectCreatedById) {
         await this.notificationService.create({
           userId: defectCreatedById,

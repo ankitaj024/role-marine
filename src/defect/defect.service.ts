@@ -21,7 +21,7 @@ import {
   onlySuperintendentCanBeAssigned,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
-import { errorResponse, response } from '../utils/common';
+import { errorResponse, response, cleanDefectNumber } from '../utils/common';
 import {
   DefectStatus,
   DefectSeverity,
@@ -361,19 +361,23 @@ export class DefectService {
 
       // Notifications OUTSIDE withRLS — writes for other users
       if (assignedToId) {
+        const cleanDefectNo = cleanDefectNumber(newDefect.defectNumber);
         await this.notificationService.create({
           userId: assignedToId,
           title: 'Defect Assigned',
-          message: `You have been assigned to defect ${newDefect.defectNumber}: ${newDefect.title}`,
+          message: `You have been assigned to defect ${cleanDefectNo}: ${newDefect.title}`,
           type: 'DEFECT_ASSIGNED',
           metadata: {
             defectId: newDefect.id,
-            defectNumber: newDefect.defectNumber,
+            defectNumber: cleanDefectNo,
           },
         });
       }
 
-      return response(HttpStatus.CREATED, defectCreatedSuccessfully, newDefect);
+      return response(HttpStatus.CREATED, defectCreatedSuccessfully, {
+        ...newDefect,
+        defectNumber: cleanDefectNumber(newDefect.defectNumber),
+      });
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
@@ -581,7 +585,10 @@ export class DefectService {
             });
           });
 
-          success.push(defect);
+          success.push({
+            ...defect,
+            defectNumber: cleanDefectNumber(defect.defectNumber),
+          });
         } catch (err) {
           failed.push({ row, reason: err.message });
         }
@@ -905,6 +912,7 @@ export class DefectService {
         const mappedDefects = defects.map((d) => ({
           ...d,
           reportedByName: d.superintendentName || d.reportedByName,
+          defectNumber: cleanDefectNumber(d.defectNumber),
         }));
 
         return response(HttpStatus.OK, defectfoundSuccessfully, {
@@ -1170,7 +1178,7 @@ export class DefectService {
     ];
 
     const rows = defects.map((d) => [
-      d.defectNumber || '',
+      cleanDefectNumber(d.defectNumber) || '',
       d.vesselName || d.vessel?.vesselName || '',
       d.equipmentName || '',
       d.title || '',
@@ -1263,6 +1271,7 @@ export class DefectService {
         if (defect) {
           defect.reportedByName =
             defect.superintendentName || defect.reportedByName;
+          defect.defectNumber = cleanDefectNumber(defect.defectNumber);
         }
 
         return response(HttpStatus.OK, defectfoundSuccessfully, defect);
@@ -1405,20 +1414,24 @@ export class DefectService {
       // Notifications OUTSIDE withRLS
       if (newAssignedToId && newAssignedToId !== prevAssignedToId) {
         if (newAssignedToId !== changedByUserId) {
+          const cleanDefectNo = cleanDefectNumber(updatedDefect.defectNumber);
           await this.notificationService.create({
             userId: newAssignedToId,
             title: 'Defect Assigned',
-            message: `You have been assigned to defect ${updatedDefect.defectNumber}: ${updatedDefect.title}`,
+            message: `You have been assigned to defect ${cleanDefectNo}: ${updatedDefect.title}`,
             type: 'DEFECT_ASSIGNED',
             metadata: {
               defectId: updatedDefect.id,
-              defectNumber: updatedDefect.defectNumber,
+              defectNumber: cleanDefectNo,
             },
           });
         }
       }
 
-      return response(HttpStatus.OK, defectUpdatedSuccessfully, updatedDefect);
+      return response(HttpStatus.OK, defectUpdatedSuccessfully, {
+        ...updatedDefect,
+        defectNumber: cleanDefectNumber(updatedDefect.defectNumber),
+      });
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
@@ -1453,6 +1466,7 @@ export class DefectService {
           throw new HttpException(defectNotFound, HttpStatus.NOT_FOUND);
         }
 
+        const cleanDefectNo = cleanDefectNumber(defect.defectNumber);
         const role = roleName?.toLowerCase();
         let newStatus: DefectStatus | null = null;
         let newWorkflowStatus: WorkflowStatus | null = null;
@@ -1463,23 +1477,23 @@ export class DefectService {
           newStatus = DefectStatus.REPAIR_COMPLETED;
           newWorkflowStatus = WorkflowStatus.UNDER_SUPDT_REVIEW;
           notificationTitle = 'Defect Repair Completed';
-          notificationMessage = `Defect ${defect.defectNumber} repair completed. Awaiting superintendent review.`;
+          notificationMessage = `Defect ${cleanDefectNo} repair completed. Awaiting superintendent review.`;
         } else if (role === 'superintendent') {
           if (defect.severity === 'HIGH' || defect.severity === 'CRITICAL') {
             newWorkflowStatus = WorkflowStatus.UNDER_FM_REVIEW;
             notificationTitle = 'Defect Under FM Review';
-            notificationMessage = `Defect ${defect.defectNumber} escalated to Fleet Manager review.`;
+            notificationMessage = `Defect ${cleanDefectNo} escalated to Fleet Manager review.`;
           } else {
             newStatus = DefectStatus.CLOSED;
             newWorkflowStatus = WorkflowStatus.SUPDT_REVIEWED;
             notificationTitle = 'Defect Closed';
-            notificationMessage = `Defect ${defect.defectNumber} reviewed and closed by superintendent.`;
+            notificationMessage = `Defect ${cleanDefectNo} reviewed and closed by superintendent.`;
           }
         } else if (role === 'fleet manager') {
           newStatus = DefectStatus.CLOSED;
           newWorkflowStatus = WorkflowStatus.FM_APPROVED;
           notificationTitle = 'Defect FM Approved & Closed';
-          notificationMessage = `Defect ${defect.defectNumber} approved and closed by fleet manager.`;
+          notificationMessage = `Defect ${cleanDefectNo} approved and closed by fleet manager.`;
         } else {
           throw new HttpException(
             'Your role is not authorized to advance defect status',
@@ -1538,7 +1552,7 @@ export class DefectService {
 
         const metadata = {
           defectId: updatedDefect.id,
-          defectNumber: updatedDefect.defectNumber,
+          defectNumber: cleanDefectNo,
           newStatus,
           newWorkflowStatus,
           message,
@@ -1579,7 +1593,10 @@ export class DefectService {
         });
       }
 
-      return response(HttpStatus.OK, defectUpdatedSuccessfully, updatedDefect);
+      return response(HttpStatus.OK, defectUpdatedSuccessfully, {
+        ...updatedDefect,
+        defectNumber: cleanDefectNumber(updatedDefect.defectNumber),
+      });
     } catch (error) {
       return errorResponse(
         error.status || HttpStatus.INTERNAL_SERVER_ERROR,
