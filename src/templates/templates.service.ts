@@ -10,12 +10,58 @@ import { CreateSubsectionDto } from './dto/create-subsection.dto';
 import { UpdateSubsectionDto } from './dto/update-subsection.dto';
 import { PublishTemplateDto } from './dto/publish-template.dto';
 import { randomUUID } from 'crypto';
+import { ROLES } from '../utils/roles.constant';
 import {
   RlsUserContext,
   getRoleName,
 } from '../common/interfaces/rls-user-context.interface';
 import { response, errorResponse } from '../utils/common';
-import { internalServerError, pleaseProvideValidId } from '../utils/constant';
+import {
+  internalServerError,
+  pleaseProvideValidId,
+  templateNotFound,
+  questionNotFound,
+  sectionNotFound,
+  subsectionNotFound,
+  sourceTemplateNotFound,
+  insufficientPermissionsToManageTemplates,
+  companyIdRequiredToCreateTemplate,
+  companyIdRequiredToAccessTemplates,
+  templateAlreadyPublished,
+  cannotPublishArchivedTemplate,
+  templateMustHaveSectionBeforePublishing,
+  cannotModifyArchivedTemplate,
+  cannotModifyQuestionsOfArchivedTemplate,
+  sectionNotFoundInTemplate,
+  subsectionNotFoundInSection,
+  parentSectionNotFoundInTemplate,
+  canOnlyCreateDraftFromPublished,
+  templatesRetrievedSuccessfully,
+  templateCreatedSuccessfully,
+  templateRetrievedSuccessfully,
+  templatePublishedSuccessfully,
+  templateArchivedSuccessfully,
+  templateClonedSuccessfully,
+  templateUpdatedSuccessfully,
+  questionAddedSuccessfully,
+  questionUpdatedSuccessfully,
+  questionDeactivatedSuccessfully,
+  sectionCreatedSuccessfully,
+  sectionUpdatedSuccessfully,
+  sectionDeletedSuccessfully,
+  subsectionCreatedSuccessfully,
+  subsectionUpdatedSuccessfully,
+  subsectionDeletedSuccessfully,
+  returnedExistingDraftVersion,
+  draftVersionCreatedSuccessfully,
+  templateVersionHistoryRetrievedSuccessfully,
+  questionCodeAlreadyExists,
+  questionCodeAlreadyUsed,
+  sectionCodeAlreadyExists,
+  sectionCodeAlreadyUsed,
+  subsectionCodeAlreadyExists,
+  subsectionCodeAlreadyUsed,
+} from '../utils/constant';
 import {
   TemplateStatus,
   TemplateCategory,
@@ -23,9 +69,9 @@ import {
   DefectSeverity,
 } from '@prisma/client';
 
-const TEMPLATE_MANAGER_ROLES = [
-  'SUPER-ADMIN',
-  'HSSEQ Manager / DPA',
+const TEMPLATE_MANAGER_ROLES: string[] = [
+  ROLES.SUPER_ADMIN,
+  ROLES.HSSEQ_MANAGER_DPA,
 ];
 
 @Injectable()
@@ -36,7 +82,7 @@ export class TemplatesService {
     const roleName = getRoleName(user);
     if (!TEMPLATE_MANAGER_ROLES.includes(roleName)) {
       throw new HttpException(
-        'Insufficient permissions to manage templates',
+        insufficientPermissionsToManageTemplates,
         HttpStatus.FORBIDDEN,
       );
     }
@@ -52,7 +98,7 @@ export class TemplatesService {
       this.checkManagerPermissions(user);
       if (!companyId) {
         throw new HttpException(
-          'Company ID is required to create a template',
+          companyIdRequiredToCreateTemplate,
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -78,7 +124,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.CREATED,
-          'Template created successfully',
+          templateCreatedSuccessfully,
           template,
         );
       });
@@ -104,7 +150,7 @@ export class TemplatesService {
     try {
       if (!companyId) {
         throw new HttpException(
-          'Company ID is required to access templates',
+          companyIdRequiredToAccessTemplates,
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -175,7 +221,7 @@ export class TemplatesService {
           };
         });
 
-        return response(HttpStatus.OK, 'Templates retrieved successfully', {
+        return response(HttpStatus.OK, templatesRetrievedSuccessfully, {
           templates: templatesWithCounts,
           total,
           page,
@@ -220,14 +266,14 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         const roleName = getRoleName(user);
         const isDPA = TEMPLATE_MANAGER_ROLES.includes(roleName);
 
         if (!isDPA && template.status !== TemplateStatus.PUBLISHED) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         // Compute total question count across all active sections
@@ -237,7 +283,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Template retrieved successfully',
+          templateRetrievedSuccessfully,
           { ...template, questionCount },
         );
       });
@@ -267,19 +313,19 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.PUBLISHED) {
           throw new HttpException(
-            'Template is already published',
+            templateAlreadyPublished,
             HttpStatus.BAD_REQUEST,
           );
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot publish an archived template',
+            cannotPublishArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -290,7 +336,7 @@ export class TemplatesService {
 
         if (sectionCount === 0) {
           throw new HttpException(
-            'Template must have at least one section before publishing',
+            templateMustHaveSectionBeforePublishing,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -326,7 +372,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Template published successfully',
+          templatePublishedSuccessfully,
           updated,
         );
       });
@@ -351,7 +397,7 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         const updated = await tx.inspectionTemplate.update({
@@ -365,7 +411,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Template archived successfully',
+          templateArchivedSuccessfully,
           updated,
         );
       });
@@ -404,7 +450,7 @@ export class TemplatesService {
 
         if (!source) {
           throw new HttpException(
-            'Source template not found',
+            sourceTemplateNotFound,
             HttpStatus.NOT_FOUND,
           );
         }
@@ -483,7 +529,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.CREATED,
-          'Template cloned successfully',
+          templateClonedSuccessfully,
           clone,
         );
       });
@@ -514,12 +560,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -545,7 +591,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Template updated successfully',
+          templateUpdatedSuccessfully,
           updated,
         );
       });
@@ -573,12 +619,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -590,7 +636,7 @@ export class TemplatesService {
 
         if (!section) {
           throw new HttpException(
-            'Section not found in this template',
+            sectionNotFoundInTemplate,
             HttpStatus.NOT_FOUND,
           );
         }
@@ -605,7 +651,7 @@ export class TemplatesService {
           });
           if (!sub) {
             throw new HttpException(
-              'Subsection not found in this section',
+              subsectionNotFoundInSection,
               HttpStatus.NOT_FOUND,
             );
           }
@@ -621,7 +667,7 @@ export class TemplatesService {
 
         if (existingQuestion) {
           throw new HttpException(
-            `Question with code "${dto.code}" already exists in this section`,
+            questionCodeAlreadyExists(dto.code),
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -647,7 +693,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.CREATED,
-          'Question added successfully',
+          questionAddedSuccessfully,
           question,
         );
       });
@@ -676,12 +722,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify questions of an archived template',
+            cannotModifyQuestionsOfArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -691,7 +737,7 @@ export class TemplatesService {
         });
 
         if (!question) {
-          throw new HttpException('Question not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(questionNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (dto.code) {
@@ -705,7 +751,7 @@ export class TemplatesService {
           });
           if (duplicate) {
             throw new HttpException(
-              `Another question already uses code "${dto.code}" in this section`,
+              questionCodeAlreadyUsed(dto.code),
               HttpStatus.BAD_REQUEST,
             );
           }
@@ -742,7 +788,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Question updated successfully',
+          questionUpdatedSuccessfully,
           updated,
         );
       });
@@ -770,12 +816,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -785,7 +831,7 @@ export class TemplatesService {
         });
 
         if (!question) {
-          throw new HttpException('Question not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(questionNotFound, HttpStatus.NOT_FOUND);
         }
 
         // Deactivate & soft delete
@@ -799,7 +845,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Question deactivated successfully',
+          questionDeactivatedSuccessfully,
           null,
         );
       });
@@ -827,12 +873,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -847,7 +893,7 @@ export class TemplatesService {
 
         if (existingSection) {
           throw new HttpException(
-            `Section with code "${dto.code}" already exists in this template`,
+            sectionCodeAlreadyExists(dto.code),
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -863,7 +909,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.CREATED,
-          'Section created successfully',
+          sectionCreatedSuccessfully,
           section,
         );
       });
@@ -891,12 +937,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -906,7 +952,7 @@ export class TemplatesService {
         });
 
         if (!section) {
-          throw new HttpException('Section not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(sectionNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (dto.code) {
@@ -920,7 +966,7 @@ export class TemplatesService {
           });
           if (duplicate) {
             throw new HttpException(
-              `Another section already uses code "${dto.code}" in this template`,
+              sectionCodeAlreadyUsed(dto.code),
               HttpStatus.BAD_REQUEST,
             );
           }
@@ -935,7 +981,7 @@ export class TemplatesService {
           },
         });
 
-        return response(HttpStatus.OK, 'Section updated successfully', updated);
+        return response(HttpStatus.OK, sectionUpdatedSuccessfully, updated);
       });
     } catch (error) {
       return errorResponse(
@@ -960,12 +1006,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -975,7 +1021,7 @@ export class TemplatesService {
         });
 
         if (!section) {
-          throw new HttpException('Section not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(sectionNotFound, HttpStatus.NOT_FOUND);
         }
 
         // Soft delete the section
@@ -996,7 +1042,7 @@ export class TemplatesService {
           data: { isDeleted: true, isActive: false },
         });
 
-        return response(HttpStatus.OK, 'Section deleted successfully', null);
+        return response(HttpStatus.OK, sectionDeletedSuccessfully, null);
       });
     } catch (error) {
       return errorResponse(
@@ -1022,12 +1068,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -1038,7 +1084,7 @@ export class TemplatesService {
 
         if (!section) {
           throw new HttpException(
-            'Parent section not found in this template',
+            parentSectionNotFoundInTemplate,
             HttpStatus.NOT_FOUND,
           );
         }
@@ -1053,7 +1099,7 @@ export class TemplatesService {
 
         if (existingSub) {
           throw new HttpException(
-            `Subsection with code "${dto.code}" already exists in this section`,
+            subsectionCodeAlreadyExists(dto.code),
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -1069,7 +1115,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.CREATED,
-          'Subsection created successfully',
+          subsectionCreatedSuccessfully,
           subsection,
         );
       });
@@ -1097,12 +1143,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -1112,7 +1158,7 @@ export class TemplatesService {
         });
 
         if (!subsection) {
-          throw new HttpException('Subsection not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(subsectionNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (dto.code) {
@@ -1126,7 +1172,7 @@ export class TemplatesService {
           });
           if (duplicate) {
             throw new HttpException(
-              `Another subsection already uses code "${dto.code}" in this section`,
+              subsectionCodeAlreadyUsed(dto.code),
               HttpStatus.BAD_REQUEST,
             );
           }
@@ -1143,7 +1189,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Subsection updated successfully',
+          subsectionUpdatedSuccessfully,
           updated,
         );
       });
@@ -1170,12 +1216,12 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (template.status === TemplateStatus.ARCHIVED) {
           throw new HttpException(
-            'Cannot modify an archived template',
+            cannotModifyArchivedTemplate,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -1185,7 +1231,7 @@ export class TemplatesService {
         });
 
         if (!subsection) {
-          throw new HttpException('Subsection not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(subsectionNotFound, HttpStatus.NOT_FOUND);
         }
 
         // Soft delete subsection
@@ -1200,7 +1246,7 @@ export class TemplatesService {
           data: { isDeleted: true, isActive: false },
         });
 
-        return response(HttpStatus.OK, 'Subsection deleted successfully', null);
+        return response(HttpStatus.OK, subsectionDeletedSuccessfully, null);
       });
     } catch (error) {
       return errorResponse(
@@ -1223,12 +1269,12 @@ export class TemplatesService {
         });
 
         if (!source) {
-          throw new HttpException('Source template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(sourceTemplateNotFound, HttpStatus.NOT_FOUND);
         }
 
         if (source.status !== TemplateStatus.PUBLISHED) {
           throw new HttpException(
-            'Can only create a draft from a published template',
+            canOnlyCreateDraftFromPublished,
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -1250,7 +1296,7 @@ export class TemplatesService {
         if (existingDraft) {
           return response(
             HttpStatus.OK,
-            'Returned existing draft version',
+            returnedExistingDraftVersion,
             existingDraft,
           );
         }
@@ -1332,7 +1378,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.CREATED,
-          'Draft version created successfully',
+          draftVersionCreatedSuccessfully,
           draft,
         );
       });
@@ -1369,7 +1415,7 @@ export class TemplatesService {
         });
 
         if (!template) {
-          throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
         const groupId = template.groupId || template.id;
@@ -1388,7 +1434,7 @@ export class TemplatesService {
 
         return response(
           HttpStatus.OK,
-          'Template version history retrieved successfully',
+          templateVersionHistoryRetrievedSuccessfully,
           history,
         );
       });

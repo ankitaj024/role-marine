@@ -19,6 +19,16 @@ import {
   fleetNotFound,
   pleaseProvideValidCompanyId,
   onlySuperintendentCanBeAssigned,
+  pleaseProvideFile,
+  roleNotAuthorizedToAdvanceDefect,
+  defectsImportedSuccessfully,
+  filterMetadataRetrievedSuccessfully,
+  duplicateDefectMessage,
+  vesselNotFoundWithName,
+  fleetNotFoundWithName,
+  vesselNotFoundWithIdOrName,
+  fleetNotFoundWithIdOrName,
+  defectAlreadyExistsWithTitle,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response, cleanDefectNumber } from '../utils/common';
@@ -35,6 +45,7 @@ import { Readable } from 'stream';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
+import { ROLES } from '../utils/roles.constant';
 
 @Injectable()
 export class DefectService {
@@ -327,7 +338,7 @@ export class DefectService {
           );
           if (duplicate) {
             throw new HttpException(
-              `Duplicate defect detected. Similar to defect no - ${duplicate.defectNumber}.`,
+              duplicateDefectMessage(duplicate.defectNumber),
               HttpStatus.CONFLICT,
             );
           }
@@ -392,7 +403,7 @@ export class DefectService {
   async createFromCsv(user: RlsUserContext, file: any, companyId: string) {
     try {
       if (!file) {
-        return errorResponse(400, 'Please provide a file');
+        return errorResponse(400, pleaseProvideFile);
       }
 
       const rows = await this.parseCSV(file.buffer);
@@ -426,7 +437,7 @@ export class DefectService {
                 dto.vesselId = vessel.id;
               } else {
                 throw new HttpException(
-                  `Vessel not found with name: ${dto.vesselId}`,
+                  vesselNotFoundWithName(dto.vesselId),
                   HttpStatus.BAD_REQUEST,
                 );
               }
@@ -454,7 +465,7 @@ export class DefectService {
                 dto.fleetId = fleet.id;
               } else {
                 throw new HttpException(
-                  `Fleet not found with name: ${dto.fleetId}`,
+                  fleetNotFoundWithName(dto.fleetId),
                   HttpStatus.BAD_REQUEST,
                 );
               }
@@ -489,9 +500,9 @@ export class DefectService {
             });
             if (!vessel) {
               throw new HttpException(
-                `Vessel not found with ID or name: ${
-                  row['Vessel Name'] || row['Vessel Name '] || dto.vesselId
-                }`,
+                vesselNotFoundWithIdOrName(
+                  row['Vessel Name'] || row['Vessel Name '] || dto.vesselId,
+                ),
                 HttpStatus.BAD_REQUEST,
               );
             }
@@ -502,9 +513,7 @@ export class DefectService {
               });
               if (!fleet) {
                 throw new HttpException(
-                  `Fleet not found with ID or name: ${
-                    row['Fleet Name'] || dto.fleetId
-                  }`,
+                  fleetNotFoundWithIdOrName(row['Fleet Name'] || dto.fleetId),
                   HttpStatus.BAD_REQUEST,
                 );
               }
@@ -524,7 +533,7 @@ export class DefectService {
 
             if (existingDefect) {
               throw new HttpException(
-                `Defect with title "${dto.title}" on this date already exists for this vessel`,
+                defectAlreadyExistsWithTitle(dto.title),
                 HttpStatus.BAD_REQUEST,
               );
             }
@@ -594,7 +603,7 @@ export class DefectService {
         }
       }
 
-      return response(201, 'Defects imported successfully', {
+      return response(201, defectsImportedSuccessfully, {
         successCount: success.length,
         failedCount: failed.length,
         success,
@@ -959,7 +968,7 @@ export class DefectService {
 
         return response(
           HttpStatus.OK,
-          'Filter metadata retrieved successfully',
+          filterMetadataRetrievedSuccessfully,
           {
             vessels: vessels.map((v) => ({ id: v.id, name: v.vesselName })),
             fleets: fleets.map((f) => ({ id: f.id, name: f.name })),
@@ -1014,9 +1023,9 @@ export class DefectService {
     }
 
     const adminRoles = [
-      'super-admin',
+      ROLES.SUPER_ADMIN.toLowerCase(),
       'super admin',
-      'system administrator',
+      ROLES.SYSTEM_ADMINISTRATOR.toLowerCase(),
       'system adminstrator',
     ];
     if (!roleName || !adminRoles.includes(roleName)) {
@@ -1027,7 +1036,7 @@ export class DefectService {
 
     // Role-based filtering logic
     if (userId && roleName) {
-      if (roleName === 'fleet manager') {
+      if (roleName === ROLES.FLEET_MANAGER.toLowerCase()) {
         const usr = await tx.user.findUnique({
           where: { id: userId },
           select: { fleetId: true },
@@ -1035,7 +1044,7 @@ export class DefectService {
         if (usr?.fleetId) {
           where.fleetId = usr.fleetId;
         }
-      } else if (roleName === 'superintendent' || roleName === 'vessel staff') {
+      } else if (roleName === ROLES.SUPERINTENDENT.toLowerCase() || roleName === ROLES.VESSEL_STAFF.toLowerCase()) {
         const usr = await tx.user.findUnique({
           where: { id: userId },
           select: { vesselIds: true },
@@ -1231,7 +1240,7 @@ export class DefectService {
           where.companyId = companyId;
         }
 
-        if (role !== 'SUPER-ADMIN') {
+        if (role !== ROLES.SUPER_ADMIN) {
           where.isDeleted = false;
         }
 
@@ -1317,7 +1326,7 @@ export class DefectService {
         if (companyId) {
           where.companyId = companyId;
         }
-        if (role !== 'SUPER-ADMIN') {
+        if (role !== ROLES.SUPER_ADMIN) {
           where.isDeleted = false;
         }
 
@@ -1473,12 +1482,12 @@ export class DefectService {
         let notificationTitle = '';
         let notificationMessage = '';
 
-        if (role === 'vessel staff') {
+        if (role === ROLES.VESSEL_STAFF.toLowerCase()) {
           newStatus = DefectStatus.REPAIR_COMPLETED;
           newWorkflowStatus = WorkflowStatus.UNDER_SUPDT_REVIEW;
           notificationTitle = 'Defect Repair Completed';
           notificationMessage = `Defect ${cleanDefectNo} repair completed. Awaiting superintendent review.`;
-        } else if (role === 'superintendent') {
+        } else if (role === ROLES.SUPERINTENDENT.toLowerCase()) {
           if (defect.severity === 'HIGH' || defect.severity === 'CRITICAL') {
             newWorkflowStatus = WorkflowStatus.UNDER_FM_REVIEW;
             notificationTitle = 'Defect Under FM Review';
@@ -1489,14 +1498,14 @@ export class DefectService {
             notificationTitle = 'Defect Closed';
             notificationMessage = `Defect ${cleanDefectNo} reviewed and closed by superintendent.`;
           }
-        } else if (role === 'fleet manager') {
+        } else if (role === ROLES.FLEET_MANAGER.toLowerCase()) {
           newStatus = DefectStatus.CLOSED;
           newWorkflowStatus = WorkflowStatus.FM_APPROVED;
           notificationTitle = 'Defect FM Approved & Closed';
           notificationMessage = `Defect ${cleanDefectNo} approved and closed by fleet manager.`;
         } else {
           throw new HttpException(
-            'Your role is not authorized to advance defect status',
+            roleNotAuthorizedToAdvanceDefect,
             HttpStatus.FORBIDDEN,
           );
         }
@@ -1506,13 +1515,13 @@ export class DefectService {
         if (newWorkflowStatus) updateData.workflowStatus = newWorkflowStatus;
 
         if (message) {
-          if (role === 'vessel staff') {
+          if (role === ROLES.VESSEL_STAFF.toLowerCase()) {
             updateData.vesselReport = message;
             updateData.vesselReportDate = new Date();
-          } else if (role === 'superintendent') {
+          } else if (role === ROLES.SUPERINTENDENT.toLowerCase()) {
             updateData.superintendentReport = message;
             updateData.superintendentReportDate = new Date();
-          } else if (role === 'fleet manager') {
+          } else if (role === ROLES.FLEET_MANAGER.toLowerCase()) {
             updateData.fleetManagerReport = message;
             updateData.fleetManagerReportDate = new Date();
           }
@@ -1621,7 +1630,7 @@ export class DefectService {
         }
 
         let deletedDefect;
-        if (role === 'SUPER-ADMIN') {
+        if (role === ROLES.SUPER_ADMIN) {
           deletedDefect = await tx.defect.delete({ where: { id } });
         } else {
           deletedDefect = await tx.defect.update({

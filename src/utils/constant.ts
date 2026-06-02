@@ -136,3 +136,107 @@ export const updateOwnCommentOnly = 'You can only update your own comments';
 export const deleteOwnCommentOnly = 'You can only delete your own comments';
 export const onlySuperintendentCanBeAssigned =
   'Only user with superintendent role can be assigned to a defect';
+
+// reminder module success and error messages
+export const reminderCreatedSuccessfully = 'Reminder schedule created successfully';
+export const reminderSchedulesRetrievedSuccessfully = 'Reminder schedules retrieved successfully';
+export const reminderScheduleRetrievedSuccessfully = 'Reminder schedule retrieved successfully';
+export const reminderScheduleNotFound = 'Reminder schedule not found';
+export const reminderScheduleUpdatedSuccessfully = 'Reminder schedule updated successfully';
+export const reminderScheduleDeletedSuccessfully = 'Reminder schedule deleted successfully';
+
+// template module error messages
+export const templateNotFound = 'Template not found';
+export const questionNotFound = 'Question not found';
+export const sectionNotFound = 'Section not found';
+export const subsectionNotFound = 'Subsection not found';
+export const sourceTemplateNotFound = 'Source template not found';
+export const companyIdRequiredToImport = 'Company ID is required to import template';
+export const cannotImportArchived = 'Cannot import into an archived template';
+export const invalidOrCorruptXlsx = 'Invalid or corrupt XLSX file';
+export const xlsxHasNoSheets = 'XLSX has no sheets';
+export const xlsxHasNoDataRows = 'XLSX has no data rows';
+
+// password messages
+export const passwordCannotBeUpdated = "Password can't update";
+
+// roles guard messages
+export const userRoleMissing = 'User role missing';
+export const accessDeniedForRole = 'Access denied for your role';
+
+// impersonation messages
+export const impersonationNotAllowed = 'Impersonate you are not allowed to execute this work';
+
+// jwt messages
+export const invalidToken = 'Invalid token';
+
+// spreadsheet / csv messages
+export const pleaseUploadSpreadsheetFile = 'Please upload a spreadsheet file';
+export const onlyExcelSpreadsheetAccepted = 'Only Excel spreadsheet files (.xlsx, .xls) are accepted';
+export const onlyCsvOrExcelAccepted = 'Only CSV or Excel files are accepted';
+export const pleaseProvideFile = 'Please provide a file';
+
+// dynamic message helpers
+export const duplicateDefectMessage = (no: string) => `Duplicate defect detected. Similar to defect no - ${no}.`;
+export const vesselNotFoundWithName = (name: string) => `Vessel not found with name: ${name}`;
+export const fleetNotFoundWithName = (name: string) => `Fleet not found with name: ${name}`;
+export const vesselNotFoundWithIdOrName = (val: string) => `Vessel not found with ID or name: ${val}`;
+export const fleetNotFoundWithIdOrName = (val: string) => `Fleet not found with ID or name: ${val}`;
+export const defectAlreadyExistsWithTitle = (title: string) => `Defect with title "${title}" on this date already exists for this vessel`;
+export const questionCodeAlreadyExists = (code: string) => `Question with code "${code}" already exists in this section`;
+export const questionCodeAlreadyUsed = (code: string) => `Another question already uses code "${code}" in this section`;
+export const sectionCodeAlreadyExists = (code: string) => `Section with code "${code}" already exists in this template`;
+export const sectionCodeAlreadyUsed = (code: string) => `Another section already uses code "${code}" in this template`;
+export const subsectionCodeAlreadyExists = (code: string) => `Subsection with code "${code}" already exists in this section`;
+export const subsectionCodeAlreadyUsed = (code: string) => `Another subsection already uses code "${code}" in this section`;
+
+// defect module specific messages
+export const roleNotAuthorizedToAdvanceDefect = 'Your role is not authorized to advance defect status';
+export const defectsImportedSuccessfully = 'Defects imported successfully';
+export const filterMetadataRetrievedSuccessfully = 'Filter metadata retrieved successfully';
+
+// vessel module messages
+export const vesselStatsRetrievedSuccessfully = 'Vessel stats retrieved successfully';
+
+// superadmin stats messages
+export const dashboardStatsRetrievedSuccessfully = 'Dashboard statistics retrieved successfully';
+export const companyBreakdownRetrievedSuccessfully = 'Company breakdown retrieved successfully';
+
+// user stats messages
+export const notificationPreferencesUpdatedSuccessfully = 'Notification preferences updated successfully';
+export const dataExportGeneratedSuccessfully = 'Data export generated successfully';
+export const userPersonalDataErasedSuccessfully = 'User personal data erased and account anonymized successfully';
+
+// template module exception & success messages
+export const insufficientPermissionsToManageTemplates = 'Insufficient permissions to manage templates';
+export const companyIdRequiredToCreateTemplate = 'Company ID is required to create a template';
+export const companyIdRequiredToAccessTemplates = 'Company ID is required to access templates';
+export const templateAlreadyPublished = 'Template is already published';
+export const cannotPublishArchivedTemplate = 'Cannot publish an archived template';
+export const templateMustHaveSectionBeforePublishing = 'Template must have at least one section before publishing';
+export const cannotModifyArchivedTemplate = 'Cannot modify an archived template';
+export const cannotModifyQuestionsOfArchivedTemplate = 'Cannot modify questions of an archived template';
+export const sectionNotFoundInTemplate = 'Section not found in this template';
+export const subsectionNotFoundInSection = 'Subsection not found in this section';
+export const parentSectionNotFoundInTemplate = 'Parent section not found in this template';
+export const canOnlyCreateDraftFromPublished = 'Can only create a draft from a published template';
+
+export const templatesRetrievedSuccessfully = 'Templates retrieved successfully';
+export const templateCreatedSuccessfully = 'Template created successfully';
+export const templateRetrievedSuccessfully = 'Template retrieved successfully';
+export const templatePublishedSuccessfully = 'Template published successfully';
+export const templateArchivedSuccessfully = 'Template archived successfully';
+export const templateClonedSuccessfully = 'Template cloned successfully';
+export const templateUpdatedSuccessfully = 'Template updated successfully';
+export const questionAddedSuccessfully = 'Question added successfully';
+export const questionUpdatedSuccessfully = 'Question updated successfully';
+export const questionDeactivatedSuccessfully = 'Question deactivated successfully';
+export const sectionCreatedSuccessfully = 'Section created successfully';
+export const sectionUpdatedSuccessfully = 'Section updated successfully';
+export const sectionDeletedSuccessfully = 'Section deleted successfully';
+export const subsectionCreatedSuccessfully = 'Subsection created successfully';
+export const subsectionUpdatedSuccessfully = 'Subsection updated successfully';
+export const subsectionDeletedSuccessfully = 'Subsection deleted successfully';
+export const returnedExistingDraftVersion = 'Returned existing draft version';
+export const draftVersionCreatedSuccessfully = 'Draft version created successfully';
+export const templateVersionHistoryRetrievedSuccessfully = 'Template version history retrieved successfully';

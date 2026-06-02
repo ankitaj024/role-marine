@@ -31,8 +31,13 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { ROLES } from '../utils/roles.constant';
 import { extractCompanyId, errorResponse } from '../utils/common';
-import { companyIdRequired } from '../utils/constant';
+import {
+  companyIdRequired,
+  pleaseUploadSpreadsheetFile,
+  onlyExcelSpreadsheetAccepted,
+} from '../utils/constant';
 import { TemplatesService } from './templates.service';
 import { TemplateImportService } from './services/template-import.service';
 import { CreateTemplateDto } from './dto/create-template.dto';
@@ -58,7 +63,7 @@ export class TemplatesController {
 
   // ── 1. CREATE DRAFT TEMPLATE ──────────────────────────────────────
   @Post()
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Create a new draft template' })
   @ApiBody({ type: CreateTemplateDto })
   @ApiQuery({
@@ -155,7 +160,7 @@ export class TemplatesController {
 
   // ── 3.1. UPDATE TEMPLATE ──────────────────────────────────────────
   @Patch(':id')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Update a draft template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -188,7 +193,7 @@ export class TemplatesController {
 
   // ── 4. PUBLISH TEMPLATE ──────────────────────────────────────────
   @Post(':id/publish')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Publish a draft template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -213,7 +218,7 @@ export class TemplatesController {
 
   // ── 5. ARCHIVE TEMPLATE ──────────────────────────────────────────
   @Post(':id/archive')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Archive a template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -233,7 +238,7 @@ export class TemplatesController {
 
   // ── 6. CLONE TEMPLATE (DEEP COPY) ─────────────────────────────────
   @Post(':id/clone')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Deep clone a template as a new draft' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -253,7 +258,7 @@ export class TemplatesController {
 
   // ── 7. ADD QUESTION TO SECTION ────────────────────────────────────
   @Post(':id/questions')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Add a new question to a template section' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateQuestionDto })
@@ -283,7 +288,7 @@ export class TemplatesController {
 
   // ── 8. UPDATE QUESTION ───────────────────────────────────────────
   @Patch(':templateId/questions/:qid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Update a specific template question' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
@@ -316,7 +321,7 @@ export class TemplatesController {
 
   // ── 9. SOFT-DISABLE QUESTION ─────────────────────────────────────
   @Delete(':templateId/questions/:qid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Deactivate / Soft-delete a question' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'qid', type: String, description: 'Question UUID' })
@@ -349,7 +354,7 @@ export class TemplatesController {
 
   // ── 10. EXCEL XLSX SPREADSHEET IMPORT ─────────────────────────────
   @Post(':id/import')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -391,7 +396,7 @@ export class TemplatesController {
     if (!file) {
       return errorResponse(
         HttpStatus.BAD_REQUEST,
-        'Please upload a spreadsheet file',
+        pleaseUploadSpreadsheetFile,
       );
     }
 
@@ -403,7 +408,7 @@ export class TemplatesController {
     if (!acceptedMimeTypes.includes(file.mimetype)) {
       return errorResponse(
         HttpStatus.BAD_REQUEST,
-        'Only Excel spreadsheet files (.xlsx, .xls) are accepted',
+        onlyExcelSpreadsheetAccepted,
       );
     }
 
@@ -417,7 +422,7 @@ export class TemplatesController {
 
   // ── SECTION ENDPOINTS ─────────────────────────────────────────────
   @Post(':id/sections')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Add a new section to a template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateSectionDto })
@@ -447,7 +452,7 @@ export class TemplatesController {
 
   // ── PATCH SECTION ─────────────────────────────────────────────────
   @Patch(':templateId/sections/:sid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Update a specific template section' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
@@ -480,7 +485,7 @@ export class TemplatesController {
 
   // ── DELETE SECTION ────────────────────────────────────────────────
   @Delete(':templateId/sections/:sid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Soft-delete a section and its cascade items' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'sid', type: String, description: 'Section UUID' })
@@ -510,7 +515,7 @@ export class TemplatesController {
 
   // ── SUBSECTION ENDPOINTS ──────────────────────────────────────────
   @Post(':id/subsections')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Add a new subsection to a section' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiBody({ type: CreateSubsectionDto })
@@ -540,7 +545,7 @@ export class TemplatesController {
 
   // ── PATCH SUBSECTION ──────────────────────────────────────────────
   @Patch(':templateId/subsections/:subid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Update a specific template subsection' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })
@@ -573,7 +578,7 @@ export class TemplatesController {
 
   // ── DELETE SUBSECTION ─────────────────────────────────────────────
   @Delete(':templateId/subsections/:subid')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Soft-delete a subsection and its questions' })
   @ApiParam({ name: 'templateId', type: String, description: 'Template UUID' })
   @ApiParam({ name: 'subid', type: String, description: 'Subsection UUID' })
@@ -603,7 +608,7 @@ export class TemplatesController {
 
   // ── CREATE DRAFT VERSION OF EXISTING PUBLISHED TEMPLATE ───────────
   @Post(':id/create-draft')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Create a draft version of a published template' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
@@ -627,7 +632,7 @@ export class TemplatesController {
 
   // ── GET TEMPLATE VERSION HISTORY ──────────────────────────────────
   @Get(':id/versions')
-  @Roles('SUPER-ADMIN', 'system administrator', 'HSSEQ Manager / DPA')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Get all versions (history) of a template group' })
   @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({

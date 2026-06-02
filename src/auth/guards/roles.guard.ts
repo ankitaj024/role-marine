@@ -7,6 +7,9 @@ import {
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY, SKIP_ROLE_CHECK_KEY } from '../decorator/roles.decorator';
 
+import { ROLES } from '../../utils/roles.constant';
+import { userRoleMissing, accessDeniedForRole } from '../../utils/constant';
+
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private reflector: Reflector) {}
@@ -29,14 +32,14 @@ export class RolesGuard implements CanActivate {
     const { user } = context.switchToHttp().getRequest();
 
     if (!user || !user.role?.name) {
-      throw new ForbiddenException('User role missing');
+      throw new ForbiddenException(userRoleMissing);
     }
 
     // Get user role name (normalized structure from JWT strategy)
     const userRole = user.role.name;
 
     // SUPER-ADMIN bypasses all role restrictions
-    if (userRole === 'SUPER-ADMIN') return true;
+    if (userRole === ROLES.SUPER_ADMIN) return true;
 
     // Check if user role matches any of the required roles (case-insensitive)
     const hasRequiredRole = requiredRoles.some(
@@ -44,7 +47,7 @@ export class RolesGuard implements CanActivate {
     );
 
     if (!hasRequiredRole) {
-      throw new ForbiddenException('Access denied for your role');
+      throw new ForbiddenException(accessDeniedForRole);
     }
 
     return true;

@@ -6,6 +6,7 @@ import {
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as jwt from 'jsonwebtoken';
+import { impersonationNotAllowed } from '../../utils/constant';
 
 @Injectable()
 export class ImpersonationGuard implements CanActivate {
@@ -40,9 +41,7 @@ export class ImpersonationGuard implements CanActivate {
       const method = request.method;
       const blockedMethods = ['PATCH', 'PUT', 'DELETE'];
       if (blockedMethods.includes(method)) {
-        throw new ForbiddenException(
-          'Impersonate you are not allowed to execute this work',
-        );
+        throw new ForbiddenException(impersonationNotAllowed);
       }
     }
 

@@ -18,9 +18,12 @@ import {
   userNotFound,
   vesselNotFoundWithId,
   companyNotFoundWithId,
+  dashboardStatsRetrievedSuccessfully,
+  companyBreakdownRetrievedSuccessfully,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
+import { ROLES } from '../utils/roles.constant';
 import * as bcrypt from 'bcrypt';
 import { UserStatus, Prisma, DefectStatus } from '@prisma/client';
 import * as argon2 from 'argon2';
@@ -76,7 +79,7 @@ export class SuperAdminService {
           password: hashedPassword,
           status:
             (createSuperAdminDto.status as UserStatus) || UserStatus.ACTIVE,
-          role: 'SUPER-ADMIN',
+          role: ROLES.SUPER_ADMIN,
         },
       });
 
@@ -102,7 +105,7 @@ export class SuperAdminService {
         skip: (page - 1) * limit,
         take: limit,
         where: {
-          role: 'SUPER-ADMIN',
+          role: ROLES.SUPER_ADMIN,
           OR: [
             {
               name: {
@@ -151,7 +154,7 @@ export class SuperAdminService {
           id: id,
         },
       });
-      if (!superAdmin || superAdmin.role !== 'SUPER-ADMIN') {
+      if (!superAdmin || superAdmin.role !== ROLES.SUPER_ADMIN) {
         throw new HttpException(superAdminNotFound, HttpStatus.NOT_FOUND);
       }
 
@@ -186,7 +189,7 @@ export class SuperAdminService {
       const superAdmin = await this.prisma.admin.findUnique({
         where: { id: id },
       });
-      if (!superAdmin || superAdmin.role !== 'SUPER-ADMIN') {
+      if (!superAdmin || superAdmin.role !== ROLES.SUPER_ADMIN) {
         throw new HttpException(superAdminNotFound, HttpStatus.NOT_FOUND);
       }
 
@@ -265,7 +268,7 @@ export class SuperAdminService {
       const superAdmin = await this.prisma.admin.findUnique({
         where: { id: id },
       });
-      if (!superAdmin || superAdmin.role !== 'SUPER-ADMIN') {
+      if (!superAdmin || superAdmin.role !== ROLES.SUPER_ADMIN) {
         throw new HttpException(superAdminNotFound, HttpStatus.BAD_REQUEST);
       }
       const deletedSuperAdmin = await this.prisma.admin.delete({
@@ -466,7 +469,7 @@ export class SuperAdminService {
 
       return response(
         HttpStatus.OK,
-        'Dashboard statistics retrieved successfully',
+        dashboardStatsRetrievedSuccessfully,
         {
           totalCompanies,
           totalVessels,
@@ -553,7 +556,7 @@ export class SuperAdminService {
 
       return response(
         HttpStatus.OK,
-        'Company breakdown retrieved successfully',
+        companyBreakdownRetrievedSuccessfully,
         {
           data,
           total,

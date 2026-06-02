@@ -15,6 +15,7 @@ import {
   companyNotFoundWithId,
   userNotFoundWithId,
   fleetNotFound,
+  vesselStatsRetrievedSuccessfully,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -30,6 +31,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { VesselStatsDto } from './dto/vessel-stats.dto';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
+import { ROLES } from '../utils/roles.constant';
 
 @Injectable()
 export class VesselService {
@@ -627,7 +629,7 @@ export class VesselService {
 
         let vesselWhereClause: any = { companyId, isDeleted: false };
 
-        if (roleName === 'fleet manager') {
+        if (roleName === ROLES.FLEET_MANAGER) {
           // Fleet manager: get all vessels in their fleet
           const usr = await tx.user.findUnique({
             where: { id: userId },
@@ -636,7 +638,7 @@ export class VesselService {
           if (usr?.fleetId) {
             vesselWhereClause.fleetId = usr.fleetId;
           }
-        } else if (roleName === 'superintendent' || roleName === 'vessel staff') {
+        } else if (roleName === ROLES.SUPERINTENDENT || roleName === ROLES.VESSEL_STAFF) {
           // Superintendent / vessel staff: get vessels from their vesselIds
           const usr = await tx.user.findUnique({
             where: { id: userId },
@@ -759,7 +761,7 @@ export class VesselService {
 
       return response(
         HttpStatus.OK,
-        'Vessel stats retrieved successfully',
+        vesselStatsRetrievedSuccessfully,
         stats,
       );
     } catch (error) {
@@ -886,7 +888,7 @@ export class VesselService {
         }
 
         let deletedVessel;
-        if (role === 'SUPER-ADMIN') {
+        if (role === ROLES.SUPER_ADMIN) {
           deletedVessel = await tx.vessel.delete({ where: { id } });
         } else {
           deletedVessel = await tx.vessel.update({

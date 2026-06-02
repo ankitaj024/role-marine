@@ -1,3 +1,5 @@
+import { ROLES } from './roles.constant';
+
 export const response = (status: number, message: string, data: any) => {
   return {
     status,
@@ -16,7 +18,7 @@ export const errorResponse = (status: number, message: string) => {
 export const extractCompanyId = (req: any): string | undefined => {
   let companyId = req.user?.companyId;
   const roleName = req.user?.role?.name || req.user?.role;
-  if (!companyId && req.query?.companyId && roleName === 'SUPER-ADMIN') {
+  if (!companyId && req.query?.companyId && roleName === ROLES.SUPER_ADMIN) {
     companyId = req.query.companyId as string;
   }
   return companyId;

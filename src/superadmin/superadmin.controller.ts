@@ -30,6 +30,7 @@ import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { SkipRoleCheck } from '../auth/decorator/roles.decorator';
+import { ROLES } from '../utils/roles.constant';
 import { CompanyService } from '../company/company.service';
 import { CreateCompanyDto } from '../company/dto/create-company.dto';
 import { UpdateCompanyDto } from '../company/dto/update-company.dto';
@@ -40,7 +41,7 @@ import { DefectStatus, UserStatus } from '@prisma/client';
 @ApiTags('Super Admin')
 @ApiBearerAuth('JWT-auth')
 @UseGuards(JwtAuthGuard, RolesGuard)
-@Roles('SUPER-ADMIN')
+@Roles(ROLES.SUPER_ADMIN)
 @Controller('superadmin')
 export class SuperAdminController {
   constructor(

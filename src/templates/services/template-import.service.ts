@@ -2,6 +2,14 @@ import { Injectable, HttpException, HttpStatus, Logger } from '@nestjs/common';
 import { PrismaService } from '../../prisma/prisma.service';
 import { RlsUserContext } from '../../common/interfaces/rls-user-context.interface';
 import {
+  companyIdRequiredToImport,
+  templateNotFound,
+  cannotImportArchived,
+  invalidOrCorruptXlsx,
+  xlsxHasNoSheets,
+  xlsxHasNoDataRows,
+} from '../../utils/constant';
+import {
   TemplateStatus,
   QuestionResponseType,
   DefectSeverity,
@@ -26,7 +34,7 @@ export class TemplateImportService {
   }> {
     if (!companyId) {
       throw new HttpException(
-        'Company ID is required to import template',
+        companyIdRequiredToImport,
         HttpStatus.BAD_REQUEST,
       );
     }
@@ -37,12 +45,12 @@ export class TemplateImportService {
       });
 
       if (!template) {
-        throw new HttpException('Template not found', HttpStatus.NOT_FOUND);
+        throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
       }
 
       if (template.status === TemplateStatus.ARCHIVED) {
         throw new HttpException(
-          'Cannot import into an archived template',
+          cannotImportArchived,
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -56,14 +64,14 @@ export class TemplateImportService {
         });
       } catch {
         throw new HttpException(
-          'Invalid or corrupt XLSX file',
+          invalidOrCorruptXlsx,
           HttpStatus.BAD_REQUEST,
         );
       }
 
       const sheetName = workbook.SheetNames[0];
       if (!sheetName) {
-        throw new HttpException('XLSX has no sheets', HttpStatus.BAD_REQUEST);
+        throw new HttpException(xlsxHasNoSheets, HttpStatus.BAD_REQUEST);
       }
 
       const rows: any[][] = XLSX.utils.sheet_to_json(
@@ -73,7 +81,7 @@ export class TemplateImportService {
 
       if (rows.length < 2) {
         throw new HttpException(
-          'XLSX has no data rows',
+          xlsxHasNoDataRows,
           HttpStatus.BAD_REQUEST,
         );
       }

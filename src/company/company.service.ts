@@ -16,6 +16,7 @@ import {
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { CompanyStatus, Prisma } from '@prisma/client';
+import { ROLES } from '../utils/roles.constant';
 
 @Injectable()
 export class CompanyService {
@@ -126,7 +127,7 @@ export class CompanyService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       let company;
-      if (role === 'SUPER-ADMIN') {
+      if (role === ROLES.SUPER_ADMIN) {
         company = await this.prisma.company.findUnique({ where: { id } });
       } else {
         company = await this.prisma.company.findUnique({ where: { id } });
@@ -161,7 +162,7 @@ export class CompanyService {
       }
 
       let company;
-      if (role === 'SUPER-ADMIN') {
+      if (role === ROLES.SUPER_ADMIN) {
         company = await this.prisma.company.findUnique({ where: { id } });
       } else {
         company = await this.prisma.company.findUnique({ where: { id } });
