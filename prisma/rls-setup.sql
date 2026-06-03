@@ -62,6 +62,7 @@ ALTER TABLE public."templateSection"      ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."templateSubsection"   ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."templateQuestion"     ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public."userReminder"         ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public."vesselAssignment"     ENABLE ROW LEVEL SECURITY;
 
 
 -- ------------------------------------------------------------
@@ -87,6 +88,7 @@ DROP POLICY IF EXISTS rls_template_section      ON public."templateSection";
 DROP POLICY IF EXISTS rls_template_subsection   ON public."templateSubsection";
 DROP POLICY IF EXISTS rls_template_question     ON public."templateQuestion";
 DROP POLICY IF EXISTS rls_user_reminder         ON public."userReminder";
+DROP POLICY IF EXISTS rls_vessel_assignment     ON public."vesselAssignment";
 
 
 -- ------------------------------------------------------------
@@ -460,6 +462,22 @@ CREATE POLICY rls_user_reminder ON public."userReminder"
   WITH CHECK (
     COALESCE(current_setting('app.current_role', true), '') = 'SUPER-ADMIN'
     OR "userId" = COALESCE(current_setting('app.current_user_id', true), '')
+  );
+
+
+-- ── vesselAssignment ──────────────────────────────────────────
+-- SUPER-ADMIN: all.
+-- Regular users: company assignments only.
+
+CREATE POLICY rls_vessel_assignment ON public."vesselAssignment"
+  FOR ALL
+  USING (
+    COALESCE(current_setting('app.current_role', true), '') = 'SUPER-ADMIN'
+    OR "companyId" = COALESCE(current_setting('app.current_company_id', true), '')
+  )
+  WITH CHECK (
+    COALESCE(current_setting('app.current_role', true), '') = 'SUPER-ADMIN'
+    OR "companyId" = COALESCE(current_setting('app.current_company_id', true), '')
   );
 
 
