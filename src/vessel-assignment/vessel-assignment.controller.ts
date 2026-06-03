@@ -91,7 +91,8 @@ export class VesselAssignmentController {
     @Query('responsibility') responsibility?: string,
   ) {
     const companyId = extractCompanyId(req);
-    if (!companyId) {
+    const roleName = req.user?.role?.name || req.user?.role;
+    if (!companyId && roleName !== ROLES.SUPER_ADMIN) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.vesselAssignmentService.findAll(
@@ -117,7 +118,8 @@ export class VesselAssignmentController {
     @Request() req: any,
   ) {
     const companyId = extractCompanyId(req);
-    if (!companyId) {
+    const roleName = req.user?.role?.name || req.user?.role;
+    if (!companyId && roleName !== ROLES.SUPER_ADMIN) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.vesselAssignmentService.findOne(req.user, id, companyId);
@@ -141,7 +143,8 @@ export class VesselAssignmentController {
     @Request() req: any,
   ) {
     const companyId = extractCompanyId(req);
-    if (!companyId) {
+    const roleName = req.user?.role?.name || req.user?.role;
+    if (!companyId && roleName !== ROLES.SUPER_ADMIN) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.vesselAssignmentService.update(req.user, id, companyId, updateDto);
@@ -163,7 +166,8 @@ export class VesselAssignmentController {
     @Request() req: any,
   ) {
     const companyId = extractCompanyId(req);
-    if (!companyId) {
+    const roleName = req.user?.role?.name || req.user?.role;
+    if (!companyId && roleName !== ROLES.SUPER_ADMIN) {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.vesselAssignmentService.delete(req.user, id, companyId);
