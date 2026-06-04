@@ -29,6 +29,7 @@ import {
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { ROLES } from '../utils/roles.constant';
 import { extractCompanyId } from '../utils/common';
 
 @ApiTags('Fleets')
@@ -39,7 +40,7 @@ export class FleetsController {
   constructor(private readonly fleetsService: FleetsService) {}
 
   @Post()
-  @Roles('SUPER-ADMIN', 'system administrator')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR)
   @ApiOperation({ summary: 'Create a new fleet' })
   @ApiResponse({ status: 201, description: 'Fleet created successfully' })
   create(@Body() createFleetDto: CreateFleetDto, @Request() req: any) {
@@ -87,7 +88,7 @@ export class FleetsController {
   }
 
   @Patch(':id')
-  @Roles('SUPER-ADMIN', 'system administrator')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR)
   @ApiOperation({ summary: 'Update fleet' })
   update(
     @Param('id', new ParseUUIDPipe()) id: string,
@@ -98,7 +99,7 @@ export class FleetsController {
   }
 
   @Delete(':id')
-  @Roles('SUPER-ADMIN', 'system administrator')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR)
   @ApiOperation({ summary: 'Delete fleet' })
   remove(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
     return this.fleetsService.remove(req.user, id);

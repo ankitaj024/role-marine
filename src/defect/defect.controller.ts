@@ -43,8 +43,9 @@ import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
 import { ImportDefectDto } from './dto/import-defect.dto';
 import { FilterMetadataDto } from './dto/filter-metadata.dto';
-import { companyIdRequired } from '../utils/constant';
+import { companyIdRequired, onlyCsvOrExcelAccepted } from '../utils/constant';
 import { extractCompanyId } from '../utils/common';
+import { ROLES } from '../utils/roles.constant';
 
 @ApiTags('Defects')
 @ApiBearerAuth('JWT-auth')
@@ -54,7 +55,7 @@ export class DefectController {
   constructor(private readonly defectService: DefectService) {}
 
   @Post()
-  @Roles('vessel staff', 'superintendent')
+  @Roles(ROLES.VESSEL_STAFF, ROLES.SUPERINTENDENT)
   @ApiOperation({ summary: 'Create a new defect' })
   @ApiBody({ type: CreateDefectDto })
   @ApiResponse({ status: 201, description: 'Defect created successfully' })
@@ -70,7 +71,7 @@ export class DefectController {
   }
 
   @Post('bulk-upload')
-  @Roles('vessel staff', 'superintendent', 'system administrator')
+  @Roles(ROLES.VESSEL_STAFF, ROLES.SUPERINTENDENT, ROLES.SYSTEM_ADMINISTRATOR)
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiOperation({ summary: 'Upload Excel to bulk create defects' })
@@ -100,7 +101,7 @@ export class DefectController {
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       ].includes(file.mimetype)
     ) {
-      return errorResponse(400, 'Only CSV or Excel files are accepted');
+      return errorResponse(400, onlyCsvOrExcelAccepted);
     }
     return this.defectService.createFromCsv(req.user, file, companyId);
   }
@@ -237,11 +238,11 @@ export class DefectController {
 
   @Get('export')
   @Roles(
-    'superintendent',
-    'fleet manager',
-    'senior management',
-    'system administrator',
-    'hsseq',
+    ROLES.SUPERINTENDENT,
+    ROLES.FLEET_MANAGER,
+    ROLES.SENIOR_MANAGEMENT,
+    ROLES.SYSTEM_ADMINISTRATOR,
+    ROLES.HSSEQ,
   )
   @ApiOperation({ summary: 'Export defects to Excel (.xlsx)' })
   @ApiQuery({
@@ -331,7 +332,7 @@ export class DefectController {
   }
 
   @Patch(':id')
-  @Roles('superintendent', 'fleet manager')
+  @Roles(ROLES.SUPERINTENDENT, ROLES.FLEET_MANAGER)
   @ApiOperation({ summary: 'Update defect by ID' })
   @ApiQuery({
     name: 'companyId',
@@ -363,7 +364,7 @@ export class DefectController {
   }
 
   @Patch(':id/status')
-  @Roles('vessel staff', 'superintendent', 'fleet manager')
+  @Roles(ROLES.VESSEL_STAFF, ROLES.SUPERINTENDENT, ROLES.FLEET_MANAGER)
   @ApiQuery({
     name: 'companyId',
     required: false,
@@ -411,7 +412,7 @@ export class DefectController {
   }
 
   @Delete(':id')
-  @Roles('fleet manager', 'system administrator')
+  @Roles(ROLES.FLEET_MANAGER, ROLES.SYSTEM_ADMINISTRATOR)
   @ApiOperation({ summary: 'Delete defect by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Defect ID' })
   @ApiResponse({ status: 200, description: 'Defect deleted successfully' })

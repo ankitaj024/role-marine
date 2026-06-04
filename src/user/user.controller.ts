@@ -30,6 +30,7 @@ import { UpdateUserDto } from './dto/update-user.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
+import { ROLES } from '../utils/roles.constant';
 import { companyIdRequired } from '../utils/constant';
 import { extractCompanyId } from '../utils/common';
 
@@ -151,7 +152,7 @@ export class UserController {
     return this.userService.exportMyData(req.user, req.user.id, companyId);
   }
 
-  @Roles('SUPER-ADMIN', 'system administrator')
+  @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR)
   @Post(':id/request-erasure')
   @ApiOperation({ summary: 'GDPR Right to Erasure user anonymization (Admin only)' })
   @ApiParam({ name: 'id', type: String, description: 'User ID to erase' })

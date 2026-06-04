@@ -8,6 +8,12 @@ import {
   internalServerError,
   pleaseProvideRequireFields,
   pleaseProvideValidId,
+  reminderCreatedSuccessfully,
+  reminderSchedulesRetrievedSuccessfully,
+  reminderScheduleRetrievedSuccessfully,
+  reminderScheduleNotFound,
+  reminderScheduleUpdatedSuccessfully,
+  reminderScheduleDeletedSuccessfully,
 } from '../utils/constant';
 
 @Injectable()
@@ -40,7 +46,7 @@ export class ReminderService {
 
         return response(
           HttpStatus.CREATED,
-          'Reminder schedule created successfully',
+          reminderCreatedSuccessfully,
           reminder,
         );
       });
@@ -62,7 +68,7 @@ export class ReminderService {
 
         return response(
           HttpStatus.OK,
-          'Reminder schedules retrieved successfully',
+          reminderSchedulesRetrievedSuccessfully,
           reminders,
         );
       });
@@ -86,12 +92,12 @@ export class ReminderService {
         });
 
         if (!reminder) {
-          throw new HttpException('Reminder schedule not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(reminderScheduleNotFound, HttpStatus.NOT_FOUND);
         }
 
         return response(
           HttpStatus.OK,
-          'Reminder schedule retrieved successfully',
+          reminderScheduleRetrievedSuccessfully,
           reminder,
         );
       });
@@ -115,7 +121,7 @@ export class ReminderService {
         });
 
         if (!reminder) {
-          throw new HttpException('Reminder schedule not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(reminderScheduleNotFound, HttpStatus.NOT_FOUND);
         }
 
         const updateData: any = {};
@@ -134,7 +140,7 @@ export class ReminderService {
 
         return response(
           HttpStatus.OK,
-          'Reminder schedule updated successfully',
+          reminderScheduleUpdatedSuccessfully,
           updated,
         );
       });
@@ -158,7 +164,7 @@ export class ReminderService {
         });
 
         if (!reminder) {
-          throw new HttpException('Reminder schedule not found', HttpStatus.NOT_FOUND);
+          throw new HttpException(reminderScheduleNotFound, HttpStatus.NOT_FOUND);
         }
 
         await tx.userReminder.delete({
@@ -167,7 +173,7 @@ export class ReminderService {
 
         return response(
           HttpStatus.OK,
-          'Reminder schedule deleted successfully',
+          reminderScheduleDeletedSuccessfully,
           reminder,
         );
       });

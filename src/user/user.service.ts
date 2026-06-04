@@ -16,6 +16,10 @@ import {
   companyNotFound,
   companyNotFoundWithId,
   deletedUserFound,
+  passwordCannotBeUpdated,
+  notificationPreferencesUpdatedSuccessfully,
+  dataExportGeneratedSuccessfully,
+  userPersonalDataErasedSuccessfully,
 } from '../utils/constant';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
@@ -175,7 +179,7 @@ export class UserService {
         companyId: companyId,
       };
 
-      if (role !== 'SUPER-ADMIN') {
+      if (role !== ROLES.SUPER_ADMIN) {
         where.isDeleted = false;
       }
 
@@ -187,7 +191,7 @@ export class UserService {
           include: {
             role: true,
             fleet: { select: { id: true, name: true } },
-            ...(role === 'SUPER-ADMIN' && {
+            ...(role === ROLES.SUPER_ADMIN && {
               company: { select: { name: true } },
             }),
           },
@@ -251,7 +255,7 @@ export class UserService {
         throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
       }
       let user;
-      if (role === 'SUPER-ADMIN') {
+      if (role === ROLES.SUPER_ADMIN) {
         user = await this.prisma.user.findUnique({
           where: {
             id,
@@ -292,7 +296,7 @@ export class UserService {
         vesselWhereClauses.push({ id: { in: user.vesselIds } });
       }
 
-      if (user.role?.name === 'fleet manager') {
+      if (user.role?.name === ROLES.FLEET_MANAGER) {
         if (user.fleetId) {
           vesselWhereClauses.push({ fleetId: user.fleetId });
         } else if (user.fleetName) {
@@ -365,7 +369,7 @@ export class UserService {
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-      if (role !== 'SUPER-ADMIN' && updateUserDto.isDeleted !== false) {
+      if (role !== ROLES.SUPER_ADMIN && updateUserDto.isDeleted !== false) {
         if (user.isDeleted === true) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
@@ -382,7 +386,7 @@ export class UserService {
 
       if (updateUserDto.password) {
         throw new HttpException(
-          "Password can't update",
+          passwordCannotBeUpdated,
           HttpStatus.BAD_REQUEST,
         );
       }
@@ -477,7 +481,7 @@ export class UserService {
       }
 
       let deletedUser;
-      if (role === 'SUPER-ADMIN') {
+      if (role === ROLES.SUPER_ADMIN) {
         deletedUser = await this.prisma.user.delete({ where: { id } });
       } else {
         deletedUser = await this.prisma.user.update({
@@ -574,7 +578,7 @@ export class UserService {
         });
 
         const { password, ...userWithoutPassword } = updated;
-        return response(HttpStatus.OK, 'Notification preferences updated successfully', userWithoutPassword);
+        return response(HttpStatus.OK, notificationPreferencesUpdatedSuccessfully, userWithoutPassword);
       });
     } catch (error) {
       return errorResponse(
@@ -635,7 +639,7 @@ export class UserService {
           history,
         };
 
-        return response(HttpStatus.OK, 'Data export generated successfully', data);
+        return response(HttpStatus.OK, dataExportGeneratedSuccessfully, data);
       });
     } catch (error) {
       return errorResponse(
@@ -686,7 +690,7 @@ export class UserService {
         const { password, ...userWithoutPassword } = updated;
         return response(
           HttpStatus.OK,
-          'User personal data erased and account anonymized successfully',
+          userPersonalDataErasedSuccessfully,
           userWithoutPassword,
         );
       });

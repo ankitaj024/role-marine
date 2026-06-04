@@ -37,8 +37,9 @@ import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
 import { FileInterceptor } from '@nestjs/platform-express';
 import { errorResponse } from 'src/utils/common';
-import { companyIdRequired } from '../utils/constant';
+import { companyIdRequired, onlyCsvOrExcelAccepted } from '../utils/constant';
 import { extractCompanyId } from '../utils/common';
+import { ROLES } from '../utils/roles.constant';
 
 @ApiTags('Vessels')
 @ApiBearerAuth('JWT-auth')
@@ -48,7 +49,7 @@ export class VesselController {
   constructor(private readonly vesselService: VesselService) {}
 
   @Post()
-  @Roles('system administrator')
+  @Roles(ROLES.SYSTEM_ADMINISTRATOR)
   @ApiOperation({ summary: 'Create a new vessel' })
   @ApiBody({ type: CreateVesselDto })
   @ApiResponse({ status: 201, description: 'Vessel created successfully' })
@@ -58,7 +59,7 @@ export class VesselController {
   }
 
   @Post('bulk-upload')
-  @Roles('system administrator')
+  @Roles(ROLES.SYSTEM_ADMINISTRATOR)
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
   @ApiBody({
@@ -93,7 +94,7 @@ export class VesselController {
         'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
       ].includes(file.mimetype)
     ) {
-      return errorResponse(400, 'Only CSV or Excel files are accepted');
+      return errorResponse(400, onlyCsvOrExcelAccepted);
     }
 
     return this.vesselService.createFromCsv(req.user, file, companyId);
@@ -101,11 +102,11 @@ export class VesselController {
 
   @Get('export')
   @Roles(
-    'superintendent',
-    'fleet manager',
-    'senior management',
-    'system administrator',
-    'hsseq',
+    ROLES.SUPERINTENDENT,
+    ROLES.FLEET_MANAGER,
+    ROLES.SENIOR_MANAGEMENT,
+    ROLES.SYSTEM_ADMINISTRATOR,
+    ROLES.HSSEQ,
   )
   @ApiOperation({ summary: 'Export all vessels to Excel (.xlsx)' })
   @ApiQuery({
@@ -321,7 +322,7 @@ export class VesselController {
   }
 
   @Patch(':id')
-  @Roles('system administrator')
+  @Roles(ROLES.SYSTEM_ADMINISTRATOR)
   @ApiOperation({ summary: 'Update vessel by ID' })
   @ApiQuery({
     name: 'companyId',
@@ -343,7 +344,7 @@ export class VesselController {
   }
 
   @Delete(':id')
-  @Roles('system administrator')
+  @Roles(ROLES.SYSTEM_ADMINISTRATOR)
   @ApiOperation({ summary: 'Delete vessel by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Vessel ID' })
   @ApiResponse({ status: 200, description: 'Vessel deleted successfully' })
