@@ -31,6 +31,7 @@ import { RequestContextModule } from './common/request-context/request-context.m
 import { PgBossModule } from './pg-boss/pg-boss.module';
 import { JobsModule } from './jobs/jobs.module';
 import { ReminderModule } from './reminder/reminder.module';
+import { VesselAssignmentModule } from './vessel-assignment/vessel-assignment.module';
 
 @Module({
   imports: [
@@ -78,6 +79,7 @@ import { ReminderModule } from './reminder/reminder.module';
     PgBossModule,
     JobsModule,
     ReminderModule,
+    VesselAssignmentModule,
   ],
   controllers: [AppController],
   providers: [

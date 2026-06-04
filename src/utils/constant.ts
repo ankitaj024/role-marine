@@ -240,3 +240,12 @@ export const subsectionDeletedSuccessfully = 'Subsection deleted successfully';
 export const returnedExistingDraftVersion = 'Returned existing draft version';
 export const draftVersionCreatedSuccessfully = 'Draft version created successfully';
 export const templateVersionHistoryRetrievedSuccessfully = 'Template version history retrieved successfully';
+
+// vessel assignments
+export const vesselAssignmentAlreadyExists = 'Vessel assignment already exists';
+export const vesselAssignmentNotFound = 'Vessel assignment not found';
+export const vesselAssignmentUpdatedSuccessfully = 'Vessel assignment updated successfully';
+export const vesselAssignmentDeletedSuccessfully = 'Vessel assignment deleted successfully';
+export const vesselAssignmentCreatedSuccessfully = 'Vessel assignment created successfully';
+export const vesselAssignmentFoundSuccessfully = 'Vessel assignment found successfully';
+

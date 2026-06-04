@@ -42,6 +42,7 @@ model company {
   users                 user[]
   vessels               vessel[]
   inspectionTemplates   inspectionTemplate[]
+  vesselAssignments     vesselAssignment[]    @relation("CompanyAssignments")
 }
 
 model charterer {
@@ -91,6 +92,11 @@ model user {
   profileImage         String?
   notifPreferences     Json?                  @default("{}")
   reminders            userReminder[]
+  techAssignments      vesselAssignment[]    @relation("TechSupAssignment")
+  marineAssignments    vesselAssignment[]    @relation("MarineSupAssignment")
+  hseAssignments       vesselAssignment[]    @relation("HseSupAssignment")
+  dpaAssignments       vesselAssignment[]    @relation("DpaAssignment")
+  staffAssignments     vesselAssignment[]    @relation("StaffAssignment")
 }
 
 model role {
@@ -140,6 +146,7 @@ model vessel {
   company                     company            @relation(fields: [companyId], references: [id])
   fleet                       fleet?             @relation(fields: [fleetId], references: [id])
   master                      user?              @relation("VesselMaster", fields: [masterId], references: [id])
+  assignments                 vesselAssignment[] @relation("VesselAssignments")
 }
 
 model defect {
@@ -266,6 +273,7 @@ model fleet {
   fleetManager   user?       @relation("FleetManager", fields: [fleetManagerId], references: [id])
   members        user[]      @relation("UserFleet")
   vessels        vessel[]
+  assignments    vesselAssignment[] @relation("FleetAssignments")
 }
 
 model notification {
@@ -609,4 +617,35 @@ model userReminder {
   user         user     @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isEnabled])
+}
+
+// ── VESSEL ASSIGNMENTS ────────────────────────────────
+model vesselAssignment {
+  id              String             @id @default(uuid())
+  vesselId        String
+  type            String?
+  companyId       String
+  fleetId         String?
+  techSupId       String?
+  marineSupId     String?
+  hseSupId        String?
+  staffId         String?
+  dpaId           String?
+  status          String             @default("ACTIVE")
+  responsibility  String             @default("INCOMPLETE")
+  effectiveFrom   DateTime?
+  reasonForChange String?
+  notes           String?
+  isDeleted       Boolean?           @default(false)
+  createdAt       DateTime           @default(now())
+  updatedAt       DateTime           @updatedAt
+
+  vessel          vessel             @relation("VesselAssignments", fields: [vesselId], references: [id], onDelete: Cascade)
+  company         company            @relation("CompanyAssignments", fields: [companyId], references: [id], onDelete: Cascade)
+  fleet           fleet?             @relation("FleetAssignments", fields: [fleetId], references: [id], onDelete: SetNull)
+  techSup         user?              @relation("TechSupAssignment", fields: [techSupId], references: [id], onDelete: SetNull)
+  marineSup       user?              @relation("MarineSupAssignment", fields: [marineSupId], references: [id], onDelete: SetNull)
+  hseSup          user?              @relation("HseSupAssignment", fields: [hseSupId], references: [id], onDelete: SetNull)
+  dpa             user?              @relation("DpaAssignment", fields: [dpaId], references: [id], onDelete: SetNull)
+  staff           user?              @relation("StaffAssignment", fields: [staffId], references: [id], onDelete: SetNull)
 }

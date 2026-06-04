@@ -118,6 +118,17 @@ export class VesselService {
           },
         });
 
+        await tx.vesselAssignment.create({
+          data: {
+            vesselId: newVessel.id,
+            type: newVessel.vesselType,
+            companyId: newVessel.companyId,
+            fleetId: newVessel.fleetId,
+            status: 'ACTIVE',
+            responsibility: 'INCOMPLETE',
+          },
+        });
+
         return response(
           HttpStatus.CREATED,
           vesselCreatedSuccessfully,
@@ -206,13 +217,26 @@ export class VesselService {
                 ? (dto.isAssigned as string).toLowerCase() === 'true'
                 : Boolean(dto.isAssigned);
 
-            return tx.vessel.create({
+            const newVessel = await tx.vessel.create({
               data: {
                 ...dataPayload,
                 status: vesselStatus,
                 isAssigned: isAssignedBool,
               } as any,
             });
+
+            await tx.vesselAssignment.create({
+              data: {
+                vesselId: newVessel.id,
+                type: newVessel.vesselType,
+                companyId: newVessel.companyId,
+                fleetId: newVessel.fleetId,
+                status: 'ACTIVE',
+                responsibility: 'INCOMPLETE',
+              },
+            });
+
+            return newVessel;
           });
 
           success.push(vessel);
