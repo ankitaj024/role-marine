@@ -120,6 +120,15 @@ export class CreateUserDto {
   profileImage?: string;
 
   @ApiProperty({
+    example: 'TECHNICAL',
+    description: 'Superintendent type if user is a superintendent',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  superintendentType?: string;
+
+  @ApiProperty({
     example: { email: true, in_app: true },
     description: 'User notification preferences matrix',
     required: false,

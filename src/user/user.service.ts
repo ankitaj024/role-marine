@@ -407,6 +407,8 @@ export class UserService {
         updateData.fleetId = updateUserDto.fleetId;
       if (updateUserDto.fleetName !== undefined)
         updateData.fleetName = updateUserDto.fleetName;
+      if (updateUserDto.superintendentType !== undefined)
+        updateData.superintendentType = updateUserDto.superintendentType;
       if (updateUserDto.isDeleted !== undefined) {
         updateData.isDeleted = updateUserDto.isDeleted;
         if (updateUserDto.isDeleted === false) {

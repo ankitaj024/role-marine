@@ -37,10 +37,15 @@ export class CreateVesselAssignmentDto {
   @IsOptional()
   hseSupId?: string;
 
-  @ApiProperty({ example: 'uuid-user-id', description: 'Staff User ID', required: false })
+  @ApiProperty({ example: 'uuid-user-id', description: 'Vessel Staff User ID (previously staffId)', required: false })
   @IsUUID()
   @IsOptional()
-  staffId?: string;
+  vesselStaffId?: string;
+
+  @ApiProperty({ example: 'Chief Engineer', description: 'Vessel Staff Rank', required: false })
+  @IsString()
+  @IsOptional()
+  vesselStaffRank?: string;
 
   @ApiProperty({ example: 'uuid-user-id', description: 'DPA User ID', required: false })
   @IsUUID()
