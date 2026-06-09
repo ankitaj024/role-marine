@@ -25,8 +25,11 @@ export class VesselAssignment {
   @ApiProperty({ example: 'uuid-user-id', description: 'HSE Superintendent ID', nullable: true })
   hseSupId: string | null;
 
-  @ApiProperty({ example: 'uuid-user-id', description: 'Staff User ID', nullable: true })
-  staffId: string | null;
+  @ApiProperty({ example: 'uuid-user-id', description: 'Vessel Staff User ID (previously staffId)', nullable: true })
+  vesselStaffId: string | null;
+
+  @ApiProperty({ example: 'Chief Engineer', description: 'Vessel Staff Rank', nullable: true })
+  vesselStaffRank: string | null;
 
   @ApiProperty({ example: 'uuid-user-id', description: 'DPA User ID', nullable: true })
   dpaId: string | null;

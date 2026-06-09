@@ -90,6 +90,7 @@ model user {
   timezone             String?                @default("UTC")
   language             String?                @default("en-GB")
   profileImage         String?
+  superintendentType   String?
   notifPreferences     Json?                  @default("{}")
   reminders            userReminder[]
   techAssignments      vesselAssignment[]    @relation("TechSupAssignment")
@@ -574,6 +575,7 @@ model templateSubsection {
   @@unique([sectionId, code])
 }
 
+
 model templateQuestion {
   id                     String               @id @default(uuid())
   templateId             String
@@ -629,7 +631,8 @@ model vesselAssignment {
   techSupId       String?
   marineSupId     String?
   hseSupId        String?
-  staffId         String?
+  vesselStaffId   String?
+  vesselStaffRank String?
   dpaId           String?
   status          String             @default("ACTIVE")
   responsibility  String             @default("INCOMPLETE")
@@ -647,5 +650,5 @@ model vesselAssignment {
   marineSup       user?              @relation("MarineSupAssignment", fields: [marineSupId], references: [id], onDelete: SetNull)
   hseSup          user?              @relation("HseSupAssignment", fields: [hseSupId], references: [id], onDelete: SetNull)
   dpa             user?              @relation("DpaAssignment", fields: [dpaId], references: [id], onDelete: SetNull)
-  staff           user?              @relation("StaffAssignment", fields: [staffId], references: [id], onDelete: SetNull)
+  staff           user?              @relation("StaffAssignment", fields: [vesselStaffId], references: [id], onDelete: SetNull)
 }
