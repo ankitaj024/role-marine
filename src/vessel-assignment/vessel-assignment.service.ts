@@ -18,6 +18,24 @@ import {
   fleetNotFound,
 } from '../utils/constant';
 
+export const ROLE_NAME_MAP: Record<string, string> = {
+  techSupId: 'Technical Superintendent',
+  marineSupId: 'Marine Superintendent',
+  hseSupId: 'HSE Superintendent',
+  dpaId: 'DPA',
+  vesselStaffId: 'Vessel Staff',
+  fleetManagerId: 'Fleet Manager',
+};
+
+export const ROLE_TO_FIELD_MAP: Record<string, string> = {
+  'Technical Superintendent': 'techSupId',
+  'Marine Superintendent': 'marineSupId',
+  'HSE Superintendent': 'hseSupId',
+  'DPA': 'dpaId',
+  'Vessel Staff': 'vesselStaffId',
+  'Fleet Manager': 'fleetManagerId',
+};
+
 @Injectable()
 export class VesselAssignmentService {
   constructor(private readonly prisma: PrismaService) { }
@@ -258,11 +276,11 @@ export class VesselAssignmentService {
 
         // Track and log role assignment history
         const rolesToTrack = [
-          { roleName: 'techSupId', field: 'techSupId' },
-          { roleName: 'marineSupId', field: 'marineSupId' },
-          { roleName: 'hseSupId', field: 'hseSupId' },
-          { roleName: 'vesselStaffId', field: 'vesselStaffId' },
-          { roleName: 'dpaId', field: 'dpaId' },
+          { roleName: 'Technical Superintendent', field: 'techSupId' },
+          { roleName: 'Marine Superintendent', field: 'marineSupId' },
+          { roleName: 'HSE Superintendent', field: 'hseSupId' },
+          { roleName: 'Vessel Staff', field: 'vesselStaffId' },
+          { roleName: 'DPA', field: 'dpaId' },
         ];
 
         const historyRecords = [];
@@ -386,7 +404,7 @@ export class VesselAssignmentService {
         const effectiveDate = dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date();
         let affectedCount = 0;
 
-        if (dto.roleToReassign === 'fleetManagerId') {
+        if (dto.roleToReassign === 'Fleet Manager') {
           // 1. Update the fleet manager on the fleet record itself
           if (fleet.fleetManagerId === dto.replaceUserId) {
             await tx.fleet.update({
@@ -419,7 +437,7 @@ export class VesselAssignmentService {
                 assignmentId: assignment ? assignment.id : null,
                 vesselId: vessel.id,
                 companyId,
-                roleName: 'fleetManagerId',
+                roleName: 'Fleet Manager',
                 oldUserId: dto.replaceUserId,
                 newUserId: dto.withUserId || null,
                 changedById: user.id,
@@ -444,8 +462,7 @@ export class VesselAssignmentService {
           };
         } else {
           // Vessel roles reassignment (techSupId, marineSupId, hseSupId, dpaId, vesselStaffId)
-          const roleField = dto.roleToReassign;
-
+          const roleField = ROLE_TO_FIELD_MAP[dto.roleToReassign] || dto.roleToReassign;
           const assignments = await tx.vesselAssignment.findMany({
             where: {
               vessel: {
@@ -475,7 +492,7 @@ export class VesselAssignmentService {
                 assignmentId: assignment.id,
                 vesselId: assignment.vesselId,
                 companyId,
-                roleName: roleField,
+                roleName: dto.roleToReassign,
                 oldUserId: dto.replaceUserId,
                 newUserId: dto.withUserId || null,
                 changedById: user.id,
@@ -495,7 +512,7 @@ export class VesselAssignmentService {
 
           return {
             success: true,
-            message: `Successfully reassigned role ${roleField} for ${affectedCount} vessels in the fleet.`,
+            message: `Successfully reassigned role ${dto.roleToReassign} for ${affectedCount} vessels in the fleet.`,
             affectedVesselCount: affectedCount,
           };
         }

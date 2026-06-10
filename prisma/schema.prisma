@@ -662,7 +662,7 @@ model vesselAssignmentHistory {
   assignmentId    String? // Nullable if the assignment itself is deleted
   vesselId        String
   companyId       String
-  roleName        String // "techSupId" | "marineSupId" | "hseSupId" | "dpaId" | "vesselStaffId" | "fleetManagerId"
+  roleName        String // "Technical Superintendent" | "Marine Superintendent" | "HSE Superintendent" | "DPA" | "Vessel Staff" | "Fleet Manager"
   oldUserId       String?
   newUserId       String?
   changedById     String
