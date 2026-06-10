@@ -27,6 +27,7 @@ import {
 import { VesselAssignmentService } from './vessel-assignment.service';
 import { CreateVesselAssignmentDto } from './dto/create-vessel-assignment.dto';
 import { UpdateVesselAssignmentDto } from './dto/update-vessel-assignment.dto';
+import { BulkReassignDto } from './dto/bulk-reassign.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
@@ -171,5 +172,44 @@ export class VesselAssignmentController {
       throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
     }
     return this.vesselAssignmentService.delete(req.user, id, companyId);
+  }
+
+  @Post('bulk-reassign')
+  @Roles(
+    ROLES.SUPER_ADMIN,
+    ROLES.SYSTEM_ADMINISTRATOR,
+    ROLES.HSSEQ_MANAGER_DPA,
+    ROLES.HSSEQ,
+  )
+  @ApiOperation({ summary: 'Bulk reassign a role across all vessels in a fleet' })
+  @ApiBody({ type: BulkReassignDto })
+  @ApiResponse({ status: 200, description: 'Successfully reassigned roles' })
+  bulkReassign(@Request() req: any, @Body() dto: BulkReassignDto) {
+    const companyId = extractCompanyId(req);
+    const roleName = req.user?.role?.name || req.user?.role;
+    if (!companyId && roleName !== ROLES.SUPER_ADMIN) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.vesselAssignmentService.bulkReassign(req.user, companyId, dto);
+  }
+
+  @Get(':vesselId/history')
+  @ApiOperation({ summary: 'Get assignment history for a specific vessel' })
+  @ApiParam({ name: 'vesselId', type: String, description: 'Vessel ID' })
+  @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
+  @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
+  @ApiResponse({ status: 200, description: 'History retrieved successfully' })
+  getHistory(
+    @Param('vesselId', new ParseUUIDPipe()) vesselId: string,
+    @Request() req: any,
+    @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
+    @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
+  ) {
+    const companyId = extractCompanyId(req);
+    const roleName = req.user?.role?.name || req.user?.role;
+    if (!companyId && roleName !== ROLES.SUPER_ADMIN) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.vesselAssignmentService.getHistory(req.user, vesselId, companyId, page, limit);
   }
 }

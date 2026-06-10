@@ -1,6 +1,7 @@
 import { HttpException, HttpStatus, Injectable } from '@nestjs/common';
 import { CreateVesselAssignmentDto } from './dto/create-vessel-assignment.dto';
 import { UpdateVesselAssignmentDto } from './dto/update-vessel-assignment.dto';
+import { BulkReassignDto } from './dto/bulk-reassign.dto';
 import { PrismaService } from '../prisma/prisma.service';
 import { errorResponse, response } from '../utils/common';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
@@ -14,11 +15,12 @@ import {
   vesselAssignmentUpdatedSuccessfully,
   vesselAssignmentDeletedSuccessfully,
   vesselAssignmentFoundSuccessfully,
+  fleetNotFound,
 } from '../utils/constant';
 
 @Injectable()
 export class VesselAssignmentService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService) { }
 
   // ----------------------------------------------
   // CREATE ASSIGNMENT
@@ -115,7 +117,10 @@ export class VesselAssignmentService {
         }
 
         if (fleetId) {
-          where.fleetId = fleetId;
+          where.vessel = {
+            ...where.vessel,
+            fleetId,
+          };
         }
 
         if (type) {
@@ -229,12 +234,16 @@ export class VesselAssignmentService {
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
+        const whereClause: any = {
+          id,
+          isDeleted: false,
+        };
+        if (companyId) {
+          whereClause.companyId = companyId;
+        }
+
         const assignment = await tx.vesselAssignment.findFirst({
-          where: {
-            id,
-            companyId,
-            isDeleted: false,
-          },
+          where: whereClause,
         });
 
         if (!assignment) {
@@ -245,6 +254,42 @@ export class VesselAssignmentService {
 
         if (updateDto.effectiveFrom) {
           dataPayload.effectiveFrom = new Date(updateDto.effectiveFrom);
+        }
+
+        // Track and log role assignment history
+        const rolesToTrack = [
+          { roleName: 'techSupId', field: 'techSupId' },
+          { roleName: 'marineSupId', field: 'marineSupId' },
+          { roleName: 'hseSupId', field: 'hseSupId' },
+          { roleName: 'vesselStaffId', field: 'vesselStaffId' },
+          { roleName: 'dpaId', field: 'dpaId' },
+        ];
+
+        const historyRecords = [];
+        const effectiveDate = updateDto.effectiveFrom ? new Date(updateDto.effectiveFrom) : new Date();
+
+        for (const role of rolesToTrack) {
+          const newVal = updateDto[role.field];
+          if (newVal !== undefined && newVal !== assignment[role.field]) {
+            historyRecords.push({
+              assignmentId: id,
+              vesselId: assignment.vesselId,
+              companyId: assignment.companyId,
+              roleName: role.roleName,
+              oldUserId: assignment[role.field] || null,
+              newUserId: newVal || null,
+              changedById: user.id,
+              effectiveFrom: effectiveDate,
+              reasonForChange: updateDto.reasonForChange || null,
+              notes: updateDto.notes || null,
+            });
+          }
+        }
+
+        if (historyRecords.length > 0) {
+          await tx.vesselAssignmentHistory.createMany({
+            data: historyRecords,
+          });
         }
 
         const updatedAssignment = await tx.vesselAssignment.update({
@@ -307,6 +352,206 @@ export class VesselAssignmentService {
           vesselAssignmentDeletedSuccessfully,
           softDeletedAssignment,
         );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ----------------------------------------------
+  // BULK REASSIGN ROLE
+  // ----------------------------------------------
+  async bulkReassign(user: RlsUserContext, companyId: string, dto: BulkReassignDto) {
+    try {
+      if (!companyId) {
+        throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
+      }
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        // Validate fleet belongs to company
+        const fleet = await tx.fleet.findFirst({
+          where: {
+            id: dto.fleetId,
+            companyId,
+            isDeleted: false,
+          },
+        });
+        if (!fleet) {
+          throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        const effectiveDate = dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date();
+        let affectedCount = 0;
+
+        if (dto.roleToReassign === 'fleetManagerId') {
+          // 1. Update the fleet manager on the fleet record itself
+          if (fleet.fleetManagerId === dto.replaceUserId) {
+            await tx.fleet.update({
+              where: { id: dto.fleetId },
+              data: { fleetManagerId: dto.withUserId || null },
+            });
+          }
+
+          // 2. Log history for all vessels in the fleet
+          const vessels = await tx.vessel.findMany({
+            where: {
+              fleetId: dto.fleetId,
+              companyId,
+              isDeleted: false,
+            },
+          });
+
+          if (vessels.length > 0) {
+            const historyRecords = [];
+            for (const vessel of vessels) {
+              const assignment = await tx.vesselAssignment.findFirst({
+                where: {
+                  vesselId: vessel.id,
+                  companyId,
+                  isDeleted: false,
+                },
+              });
+
+              historyRecords.push({
+                assignmentId: assignment ? assignment.id : null,
+                vesselId: vessel.id,
+                companyId,
+                roleName: 'fleetManagerId',
+                oldUserId: dto.replaceUserId,
+                newUserId: dto.withUserId || null,
+                changedById: user.id,
+                effectiveFrom: effectiveDate,
+                reasonForChange: dto.reasonForChange || null,
+                notes: dto.notes || null,
+              });
+            }
+
+            if (historyRecords.length > 0) {
+              await tx.vesselAssignmentHistory.createMany({
+                data: historyRecords,
+              });
+            }
+            affectedCount = vessels.length;
+          }
+
+          return {
+            success: true,
+            message: `Successfully reassigned Fleet Manager for the fleet and updated history for ${affectedCount} vessels.`,
+            affectedVesselCount: affectedCount,
+          };
+        } else {
+          // Vessel roles reassignment (techSupId, marineSupId, hseSupId, dpaId, vesselStaffId)
+          const roleField = dto.roleToReassign;
+
+          const assignments = await tx.vesselAssignment.findMany({
+            where: {
+              vessel: {
+                fleetId: dto.fleetId,
+              },
+              companyId,
+              [roleField]: dto.replaceUserId,
+              isDeleted: false,
+            },
+          });
+
+          if (assignments.length > 0) {
+            const historyRecords = [];
+
+            for (const assignment of assignments) {
+              await tx.vesselAssignment.update({
+                where: { id: assignment.id },
+                data: {
+                  [roleField]: dto.withUserId || null,
+                  effectiveFrom: effectiveDate,
+                  reasonForChange: dto.reasonForChange || null,
+                  notes: dto.notes || null,
+                },
+              });
+
+              historyRecords.push({
+                assignmentId: assignment.id,
+                vesselId: assignment.vesselId,
+                companyId,
+                roleName: roleField,
+                oldUserId: dto.replaceUserId,
+                newUserId: dto.withUserId || null,
+                changedById: user.id,
+                effectiveFrom: effectiveDate,
+                reasonForChange: dto.reasonForChange || null,
+                notes: dto.notes || null,
+              });
+            }
+
+            if (historyRecords.length > 0) {
+              await tx.vesselAssignmentHistory.createMany({
+                data: historyRecords,
+              });
+            }
+            affectedCount = assignments.length;
+          }
+
+          return {
+            success: true,
+            message: `Successfully reassigned role ${roleField} for ${affectedCount} vessels in the fleet.`,
+            affectedVesselCount: affectedCount,
+          };
+        }
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ----------------------------------------------
+  // GET ASSIGNMENT HISTORY
+  // ----------------------------------------------
+  async getHistory(user: RlsUserContext, vesselId: string, companyId: string, page = 1, limit = 10) {
+    try {
+      if (!vesselId) {
+        throw new HttpException(pleaseProvideValidId, HttpStatus.BAD_REQUEST);
+      }
+      if (!companyId) {
+        throw new HttpException(pleaseProvideValidCompanyId, HttpStatus.BAD_REQUEST);
+      }
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const where = {
+          vesselId,
+          companyId,
+        };
+
+        const [history, total] = await Promise.all([
+          tx.vesselAssignmentHistory.findMany({
+            skip: (page - 1) * limit,
+            take: limit,
+            where,
+            orderBy: {
+              createdAt: 'desc',
+            },
+            include: {
+              oldUser: { select: { id: true, name: true, email: true } },
+              newUser: { select: { id: true, name: true, email: true } },
+              changedBy: { select: { id: true, name: true, email: true } },
+            },
+          }),
+          tx.vesselAssignmentHistory.count({ where }),
+        ]);
+
+        return response(HttpStatus.OK, 'Assignment history retrieved successfully', {
+          history,
+          meta: {
+            total,
+            page,
+            limit,
+            totalPages: Math.ceil(total / limit),
+          },
+        });
       });
     } catch (error) {
       return errorResponse(

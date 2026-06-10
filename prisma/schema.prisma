@@ -19,17 +19,17 @@ model admin {
 }
 
 model company {
-  id                    String                @id @default(uuid())
+  id                    String                    @id @default(uuid())
   name                  String
-  email                 String                @unique
-  status                CompanyStatus         @default(ACTIVE)
-  createdAt             DateTime              @default(now())
-  updatedAt             DateTime              @updatedAt
+  email                 String                    @unique
+  status                CompanyStatus             @default(ACTIVE)
+  createdAt             DateTime                  @default(now())
+  updatedAt             DateTime                  @updatedAt
   address               String?
   logoUrl               String?
   color                 String?
   phoneNumber           String?
-  isDeleted             Boolean?              @default(false)
+  isDeleted             Boolean?                  @default(false)
   apiLogs               apiLog[]
   charterers            charterer[]
   defects               defect[]
@@ -42,7 +42,8 @@ model company {
   users                 user[]
   vessels               vessel[]
   inspectionTemplates   inspectionTemplate[]
-  vesselAssignments     vesselAssignment[]    @relation("CompanyAssignments")
+  vesselAssignments     vesselAssignment[]        @relation("CompanyAssignments")
+  assignmentHistories   vesselAssignmentHistory[] @relation("CompanyHistory")
 }
 
 model charterer {
@@ -56,16 +57,16 @@ model charterer {
 }
 
 model user {
-  id                   String                @id @default(uuid())
+  id                   String                    @id @default(uuid())
   name                 String
-  email                String                @unique
+  email                String                    @unique
   password             String?
   roleId               String
   companyId            String
-  status               UserStatus            @default(ACTIVE)
-  createdAt            DateTime              @default(now())
-  updatedAt            DateTime              @updatedAt
-  isDeleted            Boolean?              @default(false)
+  status               UserStatus                @default(ACTIVE)
+  createdAt            DateTime                  @default(now())
+  updatedAt            DateTime                  @updatedAt
+  isDeleted            Boolean?                  @default(false)
   otp                  String?
   otpExpiry            DateTime?
   fleetName            String?
@@ -73,31 +74,34 @@ model user {
   phoneNumber          String?
   fleetId              String?
   apiLogs              apiLog[]
-  assignedDefects      defect[]              @relation("AssignedToUser")
-  createdDefects       defect[]              @relation("CreatedByUser")
+  assignedDefects      defect[]                  @relation("AssignedToUser")
+  createdDefects       defect[]                  @relation("CreatedByUser")
   attachments          defectAttachment[]
   comments             defectComment[]
   history              defectStatusHistory[]
-  managedFleets        fleet[]               @relation("FleetManager")
+  managedFleets        fleet[]                   @relation("FleetManager")
   notifications        notification[]
-  company              company               @relation(fields: [companyId], references: [id])
-  fleet                fleet?                @relation("UserFleet", fields: [fleetId], references: [id])
-  role                 role                  @relation(fields: [roleId], references: [id])
-  vessels              vessel[]              @relation("VesselSuperintendent")
-  chiefEngineerVessels vessel[]              @relation("VesselChiefEngineer")
-  masterVessels        vessel[]              @relation("VesselMaster")
-  inspectionTemplates   inspectionTemplate[]
-  timezone             String?                @default("UTC")
-  language             String?                @default("en-GB")
+  company              company                   @relation(fields: [companyId], references: [id])
+  fleet                fleet?                    @relation("UserFleet", fields: [fleetId], references: [id])
+  role                 role                      @relation(fields: [roleId], references: [id])
+  vessels              vessel[]                  @relation("VesselSuperintendent")
+  chiefEngineerVessels vessel[]                  @relation("VesselChiefEngineer")
+  masterVessels        vessel[]                  @relation("VesselMaster")
+  inspectionTemplates  inspectionTemplate[]
+  timezone             String?                   @default("UTC")
+  language             String?                   @default("en-GB")
   profileImage         String?
   superintendentType   String?
-  notifPreferences     Json?                  @default("{}")
+  notifPreferences     Json?                     @default("{}")
   reminders            userReminder[]
-  techAssignments      vesselAssignment[]    @relation("TechSupAssignment")
-  marineAssignments    vesselAssignment[]    @relation("MarineSupAssignment")
-  hseAssignments       vesselAssignment[]    @relation("HseSupAssignment")
-  dpaAssignments       vesselAssignment[]    @relation("DpaAssignment")
-  staffAssignments     vesselAssignment[]    @relation("StaffAssignment")
+  techAssignments      vesselAssignment[]        @relation("TechSupAssignment")
+  marineAssignments    vesselAssignment[]        @relation("MarineSupAssignment")
+  hseAssignments       vesselAssignment[]        @relation("HseSupAssignment")
+  dpaAssignments       vesselAssignment[]        @relation("DpaAssignment")
+  staffAssignments     vesselAssignment[]        @relation("StaffAssignment")
+  historyOldUser       vesselAssignmentHistory[] @relation("HistoryOldUser")
+  historyNewUser       vesselAssignmentHistory[] @relation("HistoryNewUser")
+  historyChangedBy     vesselAssignmentHistory[] @relation("HistoryChangedBy")
 }
 
 model role {
@@ -109,7 +113,7 @@ model role {
 }
 
 model vessel {
-  id                          String             @id @default(uuid())
+  id                          String                    @id @default(uuid())
   companyId                   String
   vesselName                  String
   imoNumber                   BigInt
@@ -126,12 +130,12 @@ model vessel {
   lengthOverall               Float?
   breadthMoulded              Float?
   summerDraft                 Float?
-  status                      VesselStatus       @default(ACTIVE)
-  createdAt                   DateTime           @default(now())
-  updatedAt                   DateTime           @updatedAt
+  status                      VesselStatus              @default(ACTIVE)
+  createdAt                   DateTime                  @default(now())
+  updatedAt                   DateTime                  @updatedAt
   attachmentKey               String?
-  isDeleted                   Boolean?           @default(false)
-  isAssigned                  Boolean?           @default(false)
+  isDeleted                   Boolean?                  @default(false)
+  isAssigned                  Boolean?                  @default(false)
   depthMoulded                Float?
   lengthBetweenPerpendiculars Float?
   assignedToId                String?
@@ -142,12 +146,13 @@ model vessel {
   chiefEngineerId             String?
   masterId                    String?
   defects                     defect[]
-  assignedTo                  user?              @relation("VesselSuperintendent", fields: [assignedToId], references: [id])
-  chiefEngineer               user?              @relation("VesselChiefEngineer", fields: [chiefEngineerId], references: [id])
-  company                     company            @relation(fields: [companyId], references: [id])
-  fleet                       fleet?             @relation(fields: [fleetId], references: [id])
-  master                      user?              @relation("VesselMaster", fields: [masterId], references: [id])
-  assignments                 vesselAssignment[] @relation("VesselAssignments")
+  assignedTo                  user?                     @relation("VesselSuperintendent", fields: [assignedToId], references: [id])
+  chiefEngineer               user?                     @relation("VesselChiefEngineer", fields: [chiefEngineerId], references: [id])
+  company                     company                   @relation(fields: [companyId], references: [id])
+  fleet                       fleet?                    @relation(fields: [fleetId], references: [id])
+  master                      user?                     @relation("VesselMaster", fields: [masterId], references: [id])
+  assignments                 vesselAssignment[]        @relation("VesselAssignments")
+  assignmentHistories         vesselAssignmentHistory[] @relation("VesselHistory")
 }
 
 model defect {
@@ -261,18 +266,18 @@ model tag {
 }
 
 model fleet {
-  id             String      @id @default(uuid())
+  id             String             @id @default(uuid())
   name           String
   companyId      String
-  status         FleetStatus @default(ACTIVE)
-  isDeleted      Boolean?    @default(false)
-  createdAt      DateTime    @default(now())
-  updatedAt      DateTime    @updatedAt
+  status         FleetStatus        @default(ACTIVE)
+  isDeleted      Boolean?           @default(false)
+  createdAt      DateTime           @default(now())
+  updatedAt      DateTime           @updatedAt
   fleetManagerId String?
   defects        defect[]
-  company        company     @relation(fields: [companyId], references: [id])
-  fleetManager   user?       @relation("FleetManager", fields: [fleetManagerId], references: [id])
-  members        user[]      @relation("UserFleet")
+  company        company            @relation(fields: [companyId], references: [id])
+  fleetManager   user?              @relation("FleetManager", fields: [fleetManagerId], references: [id])
+  members        user[]             @relation("UserFleet")
   vessels        vessel[]
   assignments    vesselAssignment[] @relation("FleetAssignments")
 }
@@ -500,25 +505,25 @@ enum TemplateStatus {
 }
 
 enum QuestionResponseType {
-  OK_NOTOK     // Yes/No/NA/Observation
-  TEXT         // Text comment response
-  NUMBER       // Numerical value response
-  DATE         // Date picker response
-  CHECKLIST    // Multi-value list response
-  PHOTO        // Image evidence upload only
-  RATING       // Star rating (1-5)
-  MULTICHOICE  // Custom single/multi choice options
+  OK_NOTOK // Yes/No/NA/Observation
+  TEXT // Text comment response
+  NUMBER // Numerical value response
+  DATE // Date picker response
+  CHECKLIST // Multi-value list response
+  PHOTO // Image evidence upload only
+  RATING // Star rating (1-5)
+  MULTICHOICE // Custom single/multi choice options
 }
 
 // ── TEMPLATE MODELS ────────────────────────────────
 
 model inspectionTemplate {
-  id              String             @id @default(uuid())
+  id              String           @id @default(uuid())
   companyId       String
   name            String
   category        TemplateCategory
-  version         String             @default("1.0")
-  status          TemplateStatus     @default(DRAFT)
+  version         String           @default("1.0")
+  status          TemplateStatus   @default(DRAFT)
   description     String?
   applicableTypes String[]
   importedFrom    String?
@@ -527,54 +532,53 @@ model inspectionTemplate {
   archivedAt      DateTime?
   archivedBy      String?
   createdById     String?
-  isDeleted       Boolean?           @default(false)
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  isDeleted       Boolean?         @default(false)
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
   roleId          String?
 
-  groupId         String?            // Group identifier to link all versions of this template
+  groupId String? // Group identifier to link all versions of this template
 
-  company         company            @relation(fields: [companyId], references: [id])
-  createdBy       user?              @relation(fields: [createdById], references: [id])
-  role            role?              @relation(fields: [roleId], references: [id])
-  sections        templateSection[]
+  company   company           @relation(fields: [companyId], references: [id])
+  createdBy user?             @relation(fields: [createdById], references: [id])
+  role      role?             @relation(fields: [roleId], references: [id])
+  sections  templateSection[]
 
   @@index([groupId])
 }
 
 model templateSection {
-  id           String               @id @default(uuid())
-  templateId   String
-  code         String
-  title        String
-  sortOrder    Int                  @default(0)
-  isDeleted    Boolean?             @default(false)
-  createdAt    DateTime             @default(now())
-  updatedAt    DateTime             @updatedAt
-  
-  template     inspectionTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
-  subsections  templateSubsection[]
-  questions    templateQuestion[]
+  id         String   @id @default(uuid())
+  templateId String
+  code       String
+  title      String
+  sortOrder  Int      @default(0)
+  isDeleted  Boolean? @default(false)
+  createdAt  DateTime @default(now())
+  updatedAt  DateTime @updatedAt
+
+  template    inspectionTemplate   @relation(fields: [templateId], references: [id], onDelete: Cascade)
+  subsections templateSubsection[]
+  questions   templateQuestion[]
 
   @@unique([templateId, code])
 }
 
 model templateSubsection {
-  id         String            @id @default(uuid())
-  sectionId  String
-  code       String
-  title      String
-  sortOrder  Int               @default(0)
-  isDeleted  Boolean?          @default(false)
-  createdAt  DateTime          @default(now())
-  updatedAt  DateTime          @updatedAt
-  
-  section    templateSection   @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  questions  templateQuestion[]
+  id        String   @id @default(uuid())
+  sectionId String
+  code      String
+  title     String
+  sortOrder Int      @default(0)
+  isDeleted Boolean? @default(false)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  section   templateSection    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questions templateQuestion[]
 
   @@unique([sectionId, code])
 }
-
 
 model templateQuestion {
   id                     String               @id @default(uuid())
@@ -596,8 +600,8 @@ model templateQuestion {
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
 
-  section                templateSection      @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  subsection             templateSubsection?  @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
+  section    templateSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subsection templateSubsection? @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
 
   @@unique([sectionId, code])
 }
@@ -605,25 +609,25 @@ model templateQuestion {
 model userReminder {
   id           String   @id @default(uuid())
   userId       String
-  type         String   // e.g., "defect_overdue" | "inspection_due"
+  type         String // e.g., "defect_overdue" | "inspection_due"
   leadDays     Int      @default(7)
   channel      String   @default("BOTH") // e.g. IN_APP, EMAIL, BOTH
   isEnabled    Boolean  @default(true)
   isCustom     Boolean  @default(false)
   label        String?
-  scheduleExpr String?  // Custom cron notation (e.g. "0 8 * * 1")
+  scheduleExpr String? // Custom cron notation (e.g. "0 8 * * 1")
   createdAt    DateTime @default(now())
   updatedAt    DateTime @updatedAt
   companyId    String?
 
-  user         user     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user user @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, isEnabled])
 }
 
 // ── VESSEL ASSIGNMENTS ────────────────────────────────
 model vesselAssignment {
-  id              String             @id @default(uuid())
+  id              String    @id @default(uuid())
   vesselId        String
   type            String?
   companyId       String
@@ -634,21 +638,42 @@ model vesselAssignment {
   vesselStaffId   String?
   vesselStaffRank String?
   dpaId           String?
-  status          String             @default("ACTIVE")
-  responsibility  String             @default("INCOMPLETE")
+  status          String    @default("ACTIVE")
+  responsibility  String    @default("INCOMPLETE")
   effectiveFrom   DateTime?
   reasonForChange String?
   notes           String?
-  isDeleted       Boolean?           @default(false)
-  createdAt       DateTime           @default(now())
-  updatedAt       DateTime           @updatedAt
+  isDeleted       Boolean?  @default(false)
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
 
-  vessel          vessel             @relation("VesselAssignments", fields: [vesselId], references: [id], onDelete: Cascade)
-  company         company            @relation("CompanyAssignments", fields: [companyId], references: [id], onDelete: Cascade)
-  fleet           fleet?             @relation("FleetAssignments", fields: [fleetId], references: [id], onDelete: SetNull)
-  techSup         user?              @relation("TechSupAssignment", fields: [techSupId], references: [id], onDelete: SetNull)
-  marineSup       user?              @relation("MarineSupAssignment", fields: [marineSupId], references: [id], onDelete: SetNull)
-  hseSup          user?              @relation("HseSupAssignment", fields: [hseSupId], references: [id], onDelete: SetNull)
-  dpa             user?              @relation("DpaAssignment", fields: [dpaId], references: [id], onDelete: SetNull)
-  staff           user?              @relation("StaffAssignment", fields: [vesselStaffId], references: [id], onDelete: SetNull)
+  vessel    vessel  @relation("VesselAssignments", fields: [vesselId], references: [id], onDelete: Cascade)
+  company   company @relation("CompanyAssignments", fields: [companyId], references: [id], onDelete: Cascade)
+  fleet     fleet?  @relation("FleetAssignments", fields: [fleetId], references: [id], onDelete: SetNull)
+  techSup   user?   @relation("TechSupAssignment", fields: [techSupId], references: [id], onDelete: SetNull)
+  marineSup user?   @relation("MarineSupAssignment", fields: [marineSupId], references: [id], onDelete: SetNull)
+  hseSup    user?   @relation("HseSupAssignment", fields: [hseSupId], references: [id], onDelete: SetNull)
+  dpa       user?   @relation("DpaAssignment", fields: [dpaId], references: [id], onDelete: SetNull)
+  staff     user?   @relation("StaffAssignment", fields: [vesselStaffId], references: [id], onDelete: SetNull)
+}
+
+model vesselAssignmentHistory {
+  id              String   @id @default(uuid())
+  assignmentId    String? // Nullable if the assignment itself is deleted
+  vesselId        String
+  companyId       String
+  roleName        String // "techSupId" | "marineSupId" | "hseSupId" | "dpaId" | "vesselStaffId" | "fleetManagerId"
+  oldUserId       String?
+  newUserId       String?
+  changedById     String
+  effectiveFrom   DateTime @default(now())
+  reasonForChange String?
+  notes           String?
+  createdAt       DateTime @default(now())
+
+  vessel    vessel  @relation("VesselHistory", fields: [vesselId], references: [id], onDelete: Cascade)
+  company   company @relation("CompanyHistory", fields: [companyId], references: [id], onDelete: Cascade)
+  oldUser   user?   @relation("HistoryOldUser", fields: [oldUserId], references: [id], onDelete: SetNull)
+  newUser   user?   @relation("HistoryNewUser", fields: [newUserId], references: [id], onDelete: SetNull)
+  changedBy user    @relation("HistoryChangedBy", fields: [changedById], references: [id], onDelete: Cascade)
 }
