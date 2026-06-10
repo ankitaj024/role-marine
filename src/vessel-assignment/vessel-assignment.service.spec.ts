@@ -66,7 +66,7 @@ describe('VesselAssignmentService', () => {
     it('should bulk reassign fleet manager and log history', async () => {
       const dto: BulkReassignDto = {
         fleetId: 'fleet-uuid',
-        roleToReassign: 'fleetManagerId',
+        roleToReassign: 'Fleet Manager',
         replaceUserId: 'old-fm-uuid',
         withUserId: 'new-fm-uuid',
         effectiveFrom: '2026-06-09T00:00:00.000Z',
@@ -103,7 +103,7 @@ describe('VesselAssignmentService', () => {
             assignmentId: 'assign-1',
             vesselId: 'vessel-1',
             companyId: 'company-id-123',
-            roleName: 'fleetManagerId',
+            roleName: 'Fleet Manager',
             oldUserId: 'old-fm-uuid',
             newUserId: 'new-fm-uuid',
             changedById: 'user-id-123',
@@ -115,7 +115,7 @@ describe('VesselAssignmentService', () => {
             assignmentId: 'assign-2',
             vesselId: 'vessel-2',
             companyId: 'company-id-123',
-            roleName: 'fleetManagerId',
+            roleName: 'Fleet Manager',
             oldUserId: 'old-fm-uuid',
             newUserId: 'new-fm-uuid',
             changedById: 'user-id-123',
@@ -135,7 +135,7 @@ describe('VesselAssignmentService', () => {
     it('should bulk reassign technical superintendent role and log history', async () => {
       const dto: BulkReassignDto = {
         fleetId: 'fleet-uuid',
-        roleToReassign: 'techSupId',
+        roleToReassign: 'Technical Superintendent',
         replaceUserId: 'old-ts-uuid',
         withUserId: 'new-ts-uuid',
         effectiveFrom: '2026-06-09T00:00:00.000Z',
@@ -164,7 +164,7 @@ describe('VesselAssignmentService', () => {
             assignmentId: 'assign-1',
             vesselId: 'vessel-1',
             companyId: 'company-id-123',
-            roleName: 'techSupId',
+            roleName: 'Technical Superintendent',
             oldUserId: 'old-ts-uuid',
             newUserId: 'new-ts-uuid',
             changedById: 'user-id-123',
@@ -176,7 +176,7 @@ describe('VesselAssignmentService', () => {
       });
       expect(result).toEqual({
         success: true,
-        message: 'Successfully reassigned role techSupId for 1 vessels in the fleet.',
+        message: 'Successfully reassigned role Technical Superintendent for 1 vessels in the fleet.',
         affectedVesselCount: 1,
       });
     });
@@ -211,7 +211,7 @@ describe('VesselAssignmentService', () => {
             assignmentId: 'assign-uuid',
             vesselId: 'vessel-uuid',
             companyId: 'company-id-123',
-            roleName: 'techSupId',
+            roleName: 'Technical Superintendent',
             oldUserId: 'old-ts-uuid',
             newUserId: 'new-ts-uuid',
             changedById: 'user-id-123',
@@ -231,7 +231,7 @@ describe('VesselAssignmentService', () => {
           id: 'history-1',
           vesselId: 'vessel-uuid',
           companyId: 'company-id-123',
-          roleName: 'techSupId',
+          roleName: 'Technical Superintendent',
           oldUser: { id: 'old-id', name: 'Old User', email: 'old@mail.com' },
           newUser: { id: 'new-id', name: 'New User', email: 'new@mail.com' },
         },
