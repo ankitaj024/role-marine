@@ -106,6 +106,12 @@ export class PrismaService implements OnModuleInit, OnModuleDestroy {
   get userReminder() {
     return this._client.userReminder;
   }
+  get vesselAssignment() {
+    return this._client.vesselAssignment;
+  }
+  get vesselAssignmentHistory() {
+    return this._client.vesselAssignmentHistory;
+  }
 
   // ── PrismaClient utility methods ─────────────────────────────────────────
   $transaction(...args: any[]): Promise<any> {
