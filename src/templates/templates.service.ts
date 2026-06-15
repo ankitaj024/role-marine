@@ -178,7 +178,7 @@ export class TemplatesService {
             where.status = status;
           } else {
             // Default list for DPA shows Drafts and Published templates, excludes Archived
-            where.status = { in: [TemplateStatus.PUBLISHED, TemplateStatus.DRAFT, TemplateStatus.ARCHIVED] };
+            where.status = { in: [TemplateStatus.PUBLISHED, TemplateStatus.DRAFT};
           }
         }
 
