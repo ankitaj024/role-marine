@@ -79,7 +79,7 @@ export class VesselAssignmentController {
   @ApiQuery({ name: 'fleetId', required: false, type: String, description: 'Filter by Fleet ID' })
   @ApiQuery({ name: 'type', required: false, type: String, description: 'Filter by Vessel/Assignment Type' })
   @ApiQuery({ name: 'status', required: false, type: String, description: 'Filter by Status (ACTIVE, INACTIVE, ON_ASSIGNMENT)' })
-  @ApiQuery({ name: 'responsibility', required: false, type: String, description: 'Filter by Responsibility (COMPLETE, INCOMPLETE)' })
+  @ApiQuery({ name: 'responsibility', required: false, enum: ['COMPLETED', 'INCOMPLETE'], description: 'Filter by Responsibility status' })
   @ApiResponse({ status: 200, description: 'Assignments retrieved successfully' })
   findAll(
     @Request() req: any,

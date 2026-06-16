@@ -67,10 +67,17 @@ export class VesselAssignmentService {
           vesselStaffRank: createDto.vesselStaffRank,
           dpaId: createDto.dpaId,
           status: createDto.status || 'ACTIVE',
-          responsibility: createDto.responsibility || 'INCOMPLETE',
           reasonForChange: createDto.reasonForChange,
           notes: createDto.notes,
         };
+
+        const isComplete = !!(
+          dataPayload.techSupId &&
+          dataPayload.marineSupId &&
+          dataPayload.hseSupId &&
+          dataPayload.dpaId
+        );
+        dataPayload.responsibility = isComplete ? 'COMPLETED' : 'INCOMPLETE';
 
         if (createDto.effectiveFrom) {
           dataPayload.effectiveFrom = new Date(createDto.effectiveFrom);
@@ -270,6 +277,19 @@ export class VesselAssignmentService {
 
         const dataPayload: any = { ...updateDto };
 
+        const finalTechSup = dataPayload.techSupId !== undefined ? dataPayload.techSupId : assignment.techSupId;
+        const finalMarineSup = dataPayload.marineSupId !== undefined ? dataPayload.marineSupId : assignment.marineSupId;
+        const finalHseSup = dataPayload.hseSupId !== undefined ? dataPayload.hseSupId : assignment.hseSupId;
+        const finalDpa = dataPayload.dpaId !== undefined ? dataPayload.dpaId : assignment.dpaId;
+
+        const isComplete = !!(
+          finalTechSup &&
+          finalMarineSup &&
+          finalHseSup &&
+          finalDpa
+        );
+        dataPayload.responsibility = isComplete ? 'COMPLETED' : 'INCOMPLETE';
+
         if (updateDto.effectiveFrom) {
           dataPayload.effectiveFrom = new Date(updateDto.effectiveFrom);
         }
@@ -406,7 +426,7 @@ export class VesselAssignmentService {
 
         if (dto.roleToReassign === 'Fleet Manager') {
           // 1. Update the fleet manager on the fleet record itself
-          if (fleet.fleetManagerId === dto.replaceUserId) {
+          if (fleet.fleetManagerId === dto.replaceUserId || fleet.fleetManagerId === null) {
             await tx.fleet.update({
               where: { id: dto.fleetId },
               data: { fleetManagerId: dto.withUserId || null },
@@ -438,7 +458,7 @@ export class VesselAssignmentService {
                 vesselId: vessel.id,
                 companyId,
                 roleName: 'Fleet Manager',
-                oldUserId: dto.replaceUserId,
+                oldUserId: fleet.fleetManagerId,
                 newUserId: dto.withUserId || null,
                 changedById: user.id,
                 effectiveFrom: effectiveDate,
@@ -455,11 +475,14 @@ export class VesselAssignmentService {
             affectedCount = vessels.length;
           }
 
-          return {
-            success: true,
-            message: `Successfully reassigned Fleet Manager for the fleet and updated history for ${affectedCount} vessels.`,
-            affectedVesselCount: affectedCount,
-          };
+          return response(
+            HttpStatus.OK,
+            `Successfully reassigned Fleet Manager for the fleet and updated history for ${affectedCount} vessels.`,
+            {
+              success: true,
+              affectedVesselCount: affectedCount,
+            },
+          );
         } else {
           // Vessel roles reassignment (techSupId, marineSupId, hseSupId, dpaId, vesselStaffId)
           const roleField = ROLE_TO_FIELD_MAP[dto.roleToReassign] || dto.roleToReassign;
@@ -469,8 +492,11 @@ export class VesselAssignmentService {
                 fleetId: dto.fleetId,
               },
               companyId,
-              [roleField]: dto.replaceUserId,
               isDeleted: false,
+              OR: [
+                { [roleField]: dto.replaceUserId },
+                { [roleField]: null },
+              ],
             },
           });
 
@@ -478,10 +504,24 @@ export class VesselAssignmentService {
             const historyRecords = [];
 
             for (const assignment of assignments) {
+              const updatedTechSup = roleField === 'techSupId' ? (dto.withUserId || null) : assignment.techSupId;
+              const updatedMarineSup = roleField === 'marineSupId' ? (dto.withUserId || null) : assignment.marineSupId;
+              const updatedHseSup = roleField === 'hseSupId' ? (dto.withUserId || null) : assignment.hseSupId;
+              const updatedDpa = roleField === 'dpaId' ? (dto.withUserId || null) : assignment.dpaId;
+
+              const isComplete = !!(
+                updatedTechSup &&
+                updatedMarineSup &&
+                updatedHseSup &&
+                updatedDpa
+              );
+              const responsibility = isComplete ? 'COMPLETED' : 'INCOMPLETE';
+
               await tx.vesselAssignment.update({
                 where: { id: assignment.id },
                 data: {
                   [roleField]: dto.withUserId || null,
+                  responsibility,
                   effectiveFrom: effectiveDate,
                   reasonForChange: dto.reasonForChange || null,
                   notes: dto.notes || null,
@@ -493,7 +533,7 @@ export class VesselAssignmentService {
                 vesselId: assignment.vesselId,
                 companyId,
                 roleName: dto.roleToReassign,
-                oldUserId: dto.replaceUserId,
+                oldUserId: assignment[roleField],
                 newUserId: dto.withUserId || null,
                 changedById: user.id,
                 effectiveFrom: effectiveDate,
@@ -510,11 +550,14 @@ export class VesselAssignmentService {
             affectedCount = assignments.length;
           }
 
-          return {
-            success: true,
-            message: `Successfully reassigned role ${dto.roleToReassign} for ${affectedCount} vessels in the fleet.`,
-            affectedVesselCount: affectedCount,
-          };
+          return response(
+            HttpStatus.OK,
+            `Successfully reassigned role ${dto.roleToReassign} for ${affectedCount} vessels in the fleet.`,
+            {
+              success: true,
+              affectedVesselCount: affectedCount,
+            },
+          );
         }
       });
     } catch (error) {
