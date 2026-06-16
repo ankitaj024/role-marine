@@ -24,6 +24,7 @@ describe('VesselAssignmentService', () => {
       findMany: jest.fn(),
     },
     vesselAssignment: {
+      create: jest.fn(),
       findFirst: jest.fn(),
       findMany: jest.fn(),
       update: jest.fn(),
@@ -156,6 +157,7 @@ describe('VesselAssignmentService', () => {
         where: { id: 'assign-1' },
         data: {
           techSupId: 'new-ts-uuid',
+          responsibility: 'INCOMPLETE',
           effectiveFrom: new Date(dto.effectiveFrom),
           reasonForChange: 'Reassignment',
           notes: null,
@@ -282,6 +284,129 @@ describe('VesselAssignmentService', () => {
             totalPages: 1,
           },
         },
+      });
+    });
+  });
+
+  describe('create responsibility status calculation', () => {
+    it('should set responsibility to COMPLETED when all 4 superintendent/DPA fields are provided', async () => {
+      const createDto = {
+        vesselId: 'vessel-uuid',
+        companyId: 'company-uuid',
+        techSupId: 'ts-uuid',
+        marineSupId: 'ms-uuid',
+        hseSupId: 'hse-uuid',
+        dpaId: 'dpa-uuid',
+      };
+
+      mockTx.vesselAssignment.create.mockResolvedValue({
+        id: 'assign-uuid',
+        ...createDto,
+        responsibility: 'COMPLETED',
+      });
+
+      await service.create(createDto, mockUser);
+
+      expect(mockTx.vesselAssignment.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          responsibility: 'COMPLETED',
+        }),
+        include: expect.any(Object),
+      });
+    });
+
+    it('should set responsibility to INCOMPLETE when any of the 4 superintendent/DPA fields is missing', async () => {
+      const createDto = {
+        vesselId: 'vessel-uuid',
+        companyId: 'company-uuid',
+        techSupId: 'ts-uuid',
+        marineSupId: 'ms-uuid',
+        dpaId: 'dpa-uuid',
+      };
+
+      mockTx.vesselAssignment.create.mockResolvedValue({
+        id: 'assign-uuid',
+        ...createDto,
+        responsibility: 'INCOMPLETE',
+      });
+
+      await service.create(createDto, mockUser);
+
+      expect(mockTx.vesselAssignment.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          responsibility: 'INCOMPLETE',
+        }),
+        include: expect.any(Object),
+      });
+    });
+  });
+
+  describe('update responsibility status calculation', () => {
+    it('should set responsibility to COMPLETED when updating remaining fields', async () => {
+      const existingAssignment = {
+        id: 'assign-uuid',
+        vesselId: 'vessel-uuid',
+        companyId: 'company-id-123',
+        techSupId: 'ts-uuid',
+        marineSupId: 'ms-uuid',
+        hseSupId: null,
+        dpaId: 'dpa-uuid',
+      };
+
+      mockTx.vesselAssignment.findFirst.mockResolvedValue(existingAssignment);
+      mockTx.vesselAssignment.update.mockResolvedValue({
+        ...existingAssignment,
+        hseSupId: 'hse-uuid',
+        responsibility: 'COMPLETED',
+      });
+
+      const updateDto = {
+        hseSupId: 'hse-uuid',
+      };
+
+      await service.update(mockUser, 'assign-uuid', 'company-id-123', updateDto);
+
+      expect(mockTx.vesselAssignment.update).toHaveBeenCalledWith({
+        where: { id: 'assign-uuid' },
+        data: expect.objectContaining({
+          hseSupId: 'hse-uuid',
+          responsibility: 'COMPLETED',
+        }),
+        include: expect.any(Object),
+      });
+    });
+
+    it('should set responsibility to INCOMPLETE when updating a field to null', async () => {
+      const existingAssignment = {
+        id: 'assign-uuid',
+        vesselId: 'vessel-uuid',
+        companyId: 'company-id-123',
+        techSupId: 'ts-uuid',
+        marineSupId: 'ms-uuid',
+        hseSupId: 'hse-uuid',
+        dpaId: 'dpa-uuid',
+      };
+
+      mockTx.vesselAssignment.findFirst.mockResolvedValue(existingAssignment);
+      mockTx.vesselAssignment.update.mockResolvedValue({
+        ...existingAssignment,
+        techSupId: null,
+        responsibility: 'INCOMPLETE',
+      });
+
+      const updateDto = {
+        techSupId: null,
+      };
+
+      await service.update(mockUser, 'assign-uuid', 'company-id-123', updateDto);
+
+      expect(mockTx.vesselAssignment.update).toHaveBeenCalledWith({
+        where: { id: 'assign-uuid' },
+        data: expect.objectContaining({
+          techSupId: null,
+          responsibility: 'INCOMPLETE',
+        }),
+        include: expect.any(Object),
       });
     });
   });
