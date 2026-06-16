@@ -455,11 +455,14 @@ export class VesselAssignmentService {
             affectedCount = vessels.length;
           }
 
-          return {
-            success: true,
-            message: `Successfully reassigned Fleet Manager for the fleet and updated history for ${affectedCount} vessels.`,
-            affectedVesselCount: affectedCount,
-          };
+          return response(
+            HttpStatus.OK,
+            `Successfully reassigned Fleet Manager for the fleet and updated history for ${affectedCount} vessels.`,
+            {
+              success: true,
+              affectedVesselCount: affectedCount,
+            },
+          );
         } else {
           // Vessel roles reassignment (techSupId, marineSupId, hseSupId, dpaId, vesselStaffId)
           const roleField = ROLE_TO_FIELD_MAP[dto.roleToReassign] || dto.roleToReassign;
@@ -510,11 +513,14 @@ export class VesselAssignmentService {
             affectedCount = assignments.length;
           }
 
-          return {
-            success: true,
-            message: `Successfully reassigned role ${dto.roleToReassign} for ${affectedCount} vessels in the fleet.`,
-            affectedVesselCount: affectedCount,
-          };
+          return response(
+            HttpStatus.OK,
+            `Successfully reassigned role ${dto.roleToReassign} for ${affectedCount} vessels in the fleet.`,
+            {
+              success: true,
+              affectedVesselCount: affectedCount,
+            },
+          );
         }
       });
     } catch (error) {

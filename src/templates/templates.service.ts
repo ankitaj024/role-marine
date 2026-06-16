@@ -1418,10 +1418,14 @@ export class TemplatesService {
           throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
         }
 
-        const groupId = template.groupId || template.id;
-
         const history = await tx.inspectionTemplate.findMany({
-          where: { groupId, companyId, isDeleted: false },
+          where: {
+            companyId,
+            isDeleted: false,
+            ...(template.groupId
+              ? { groupId: template.groupId }
+              : { id: template.id }),
+          },
           include: {
             createdBy: { select: { id: true, name: true, email: true } },
             role: { select: { id: true, name: true } },
@@ -1432,10 +1436,33 @@ export class TemplatesService {
           ],
         });
 
+        const templateIds = history.map((t) => t.id);
+        const questionCounts = await tx.templateQuestion.groupBy({
+          by: ['templateId'],
+          where: {
+            templateId: { in: templateIds },
+            isActive: true,
+            isDeleted: false,
+          },
+          _count: { id: true },
+        });
+
+        const questionCountMap = new Map(
+          questionCounts.map((qc) => [qc.templateId, qc._count.id]),
+        );
+
+        const historyWithCounts = history.map((t) => {
+          const questions = questionCountMap.get(t.id) ?? 0;
+          return {
+            ...t,
+            _count: t._count ? { ...t._count, questions } : { sections: 0, questions },
+          };
+        });
+
         return response(
           HttpStatus.OK,
           templateVersionHistoryRetrievedSuccessfully,
-          history,
+          historyWithCounts,
         );
       });
     } catch (error) {

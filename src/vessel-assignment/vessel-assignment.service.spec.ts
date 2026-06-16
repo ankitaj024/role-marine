@@ -126,9 +126,12 @@ describe('VesselAssignmentService', () => {
         ],
       });
       expect(result).toEqual({
-        success: true,
+        status: HttpStatus.OK,
         message: 'Successfully reassigned Fleet Manager for the fleet and updated history for 2 vessels.',
-        affectedVesselCount: 2,
+        data: {
+          success: true,
+          affectedVesselCount: 2,
+        },
       });
     });
 
@@ -175,9 +178,12 @@ describe('VesselAssignmentService', () => {
         ],
       });
       expect(result).toEqual({
-        success: true,
+        status: HttpStatus.OK,
         message: 'Successfully reassigned role Technical Superintendent for 1 vessels in the fleet.',
-        affectedVesselCount: 1,
+        data: {
+          success: true,
+          affectedVesselCount: 1,
+        },
       });
     });
   });
