@@ -87,7 +87,18 @@ export class VesselAssignmentService {
           data: dataPayload,
           include: {
             vessel: true,
-            fleet: true,
+            fleet: {
+              include: {
+                fleetManager: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    profileImage: true,
+                  },
+                },
+              },
+            },
             techSup: { select: { id: true, name: true, email: true } },
             marineSup: { select: { id: true, name: true, email: true } },
             hseSup: { select: { id: true, name: true, email: true } },
@@ -168,7 +179,18 @@ export class VesselAssignmentService {
             orderBy: { createdAt: 'desc' },
             include: {
               vessel: true,
-              fleet: true,
+              fleet: {
+                include: {
+                  fleetManager: {
+                    select: {
+                      id: true,
+                      name: true,
+                      email: true,
+                      profileImage: true,
+                    },
+                  },
+                },
+              },
               company: true,
               techSup: { select: { id: true, name: true, email: true, profileImage: true } },
               marineSup: { select: { id: true, name: true, email: true, profileImage: true } },
@@ -216,7 +238,18 @@ export class VesselAssignmentService {
           },
           include: {
             vessel: true,
-            fleet: true,
+            fleet: {
+              include: {
+                fleetManager: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    profileImage: true,
+                  },
+                },
+              },
+            },
             company: true,
             techSup: { select: { id: true, name: true, email: true } },
             marineSup: { select: { id: true, name: true, email: true } },
@@ -335,7 +368,18 @@ export class VesselAssignmentService {
           data: dataPayload,
           include: {
             vessel: true,
-            fleet: true,
+            fleet: {
+              include: {
+                fleetManager: {
+                  select: {
+                    id: true,
+                    name: true,
+                    email: true,
+                    profileImage: true,
+                  },
+                },
+              },
+            },
             techSup: { select: { id: true, name: true, email: true } },
             marineSup: { select: { id: true, name: true, email: true } },
             hseSup: { select: { id: true, name: true, email: true } },
