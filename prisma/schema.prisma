@@ -517,6 +517,11 @@ enum QuestionResponseType {
 
 // ── TEMPLATE MODELS ────────────────────────────────
 
+enum InspectionType {
+  INTERNAL
+  EXTERNAL
+}
+
 model inspectionTemplate {
   id              String           @id @default(uuid())
   companyId       String
@@ -536,6 +541,7 @@ model inspectionTemplate {
   createdAt       DateTime         @default(now())
   updatedAt       DateTime         @updatedAt
   roleId          String?
+  inspectionType  InspectionType?
 
   groupId String? // Group identifier to link all versions of this template
 
