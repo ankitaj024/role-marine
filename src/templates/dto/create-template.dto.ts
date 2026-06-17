@@ -69,4 +69,13 @@ export class CreateTemplateDto {
   @IsUUID()
   @IsOptional()
   roleId?: string;
+
+  @ApiPropertyOptional({
+    enum: ['INTERNAL', 'EXTERNAL'],
+    example: 'INTERNAL',
+    description: 'Type of inspection',
+  })
+  @IsEnum(['INTERNAL', 'EXTERNAL'])
+  @IsOptional()
+  inspectionType?: 'INTERNAL' | 'EXTERNAL';
 }

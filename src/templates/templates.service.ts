@@ -118,6 +118,7 @@ export class TemplatesService {
             importedFrom: dto.importedFrom || null,
             createdById: user.userType === 'admin' ? null : user.id,
             roleId: dto.roleId || null,
+            inspectionType: (dto.inspectionType as any) || null,
             groupId,
           },
         });
@@ -470,6 +471,7 @@ export class TemplatesService {
             importedFrom: source.importedFrom,
             createdById: user.userType === 'admin' ? null : user.id,
             roleId: source.roleId,
+            inspectionType: source.inspectionType,
             groupId: newGroupId,
           },
         });
@@ -586,6 +588,7 @@ export class TemplatesService {
                 ? dto.importedFrom?.trim() || null
                 : undefined,
             roleId: dto.roleId !== undefined ? dto.roleId || null : undefined,
+            inspectionType: dto.inspectionType !== undefined ? (dto.inspectionType as any) || null : undefined,
           },
         });
 
