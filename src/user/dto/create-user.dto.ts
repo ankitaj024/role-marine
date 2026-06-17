@@ -84,6 +84,15 @@ export class CreateUserDto {
   vesselIds: string[];
 
   @ApiProperty({
+    example: 'uuid-vessel-id',
+    description: 'Vessel ID (for Vessel Staff assignment)',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  vesselId?: string;
+
+  @ApiProperty({
     example: false,
     description: 'User deleted status',
     required: false,

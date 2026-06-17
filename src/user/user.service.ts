@@ -88,7 +88,7 @@ export class UserService {
         parallelism: 1,
       });
 
-      const { vesselIds, ...userData } = createUserDto;
+      const { vesselIds, vesselId, ...userData } = createUserDto;
 
       // Create user
       const newUser = await this.prisma.user.create({
@@ -141,6 +141,34 @@ export class UserService {
         });
         (userWithoutPassword as any).vesselIds = createUserDto.vesselIds;
       }
+
+      // Assign to vessel assignment table if role is Vessel Staff
+      if (newUser.role?.name === 'Vessel Staff' && createUserDto.vesselId) {
+        const existingAssignment = await this.prisma.vesselAssignment.findFirst({
+          where: { 
+            vesselId: createUserDto.vesselId, 
+            companyId: createUserDto.companyId,
+            isDeleted: false 
+          }
+        });
+
+        if (existingAssignment) {
+          await this.prisma.vesselAssignment.update({
+            where: { id: existingAssignment.id },
+            data: { vesselStaffId: newUser.id }
+          });
+        } else {
+          await this.prisma.vesselAssignment.create({
+            data: {
+              vesselId: createUserDto.vesselId,
+              companyId: createUserDto.companyId,
+              vesselStaffId: newUser.id,
+              status: 'ACTIVE'
+            }
+          });
+        }
+      }
+
       return response(
         HttpStatus.CREATED,
         userCreatedSuccessfully,
