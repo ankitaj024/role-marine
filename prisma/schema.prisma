@@ -90,6 +90,7 @@ model user {
   inspectionTemplates  inspectionTemplate[]
   timezone             String?                   @default("UTC")
   language             String?                   @default("en-GB")
+  dateFormat           String?                   @default("DD-MM-YYYY")
   profileImage         String?
   superintendentType   String?
   notifPreferences     Json?                     @default("{}")

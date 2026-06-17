@@ -572,6 +572,7 @@ export class UserService {
         if (updateDto.phoneNumber !== undefined) updateData.phoneNumber = updateDto.phoneNumber;
         if (updateDto.timezone !== undefined) updateData.timezone = updateDto.timezone;
         if (updateDto.language !== undefined) updateData.language = updateDto.language;
+        if (updateDto.dateFormat !== undefined) updateData.dateFormat = updateDto.dateFormat;
         if (updateDto.profileImage !== undefined) updateData.profileImage = updateDto.profileImage;
 
         const updated = await tx.user.update({
@@ -657,6 +658,7 @@ export class UserService {
              company: user.company?.name,
              timezone: user.timezone,
              language: user.language,
+             dateFormat: user.dateFormat,
              createdAt: user.createdAt,
           },
           activity: {

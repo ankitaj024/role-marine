@@ -120,6 +120,15 @@ export class CreateUserDto {
   language?: string;
 
   @ApiProperty({
+    example: 'DD-MM-YYYY',
+    description: 'User date format preference',
+    required: false,
+  })
+  @IsOptional()
+  @IsString()
+  dateFormat?: string;
+
+  @ApiProperty({
     example: 'https://example.com/avatar.png',
     description: 'User avatar / profile image URL',
     required: false,
