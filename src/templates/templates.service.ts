@@ -64,7 +64,6 @@ import {
 } from '../utils/constant';
 import {
   TemplateStatus,
-  TemplateCategory,
   QuestionResponseType,
   DefectSeverity,
 } from '@prisma/client';
@@ -144,7 +143,7 @@ export class TemplatesService {
     search = '',
     page = 1,
     limit = 10,
-    category?: TemplateCategory,
+    category?: string,
     status?: TemplateStatus,
     roleId?: string,
   ) {

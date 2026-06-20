@@ -487,18 +487,6 @@ enum CommentType {
 
 // ── TEMPLATE ENUMS ─────────────────────────────────
 
-enum TemplateCategory {
-  TECHNICAL
-  MARINE
-  HSE
-  DP
-  VETTING
-  CLASS
-  INTERNAL
-  CLIENT
-  CUSTOM
-}
-
 enum TemplateStatus {
   DRAFT
   PUBLISHED
@@ -527,7 +515,7 @@ model inspectionTemplate {
   id              String           @id @default(uuid())
   companyId       String
   name            String
-  category        TemplateCategory
+  category        String?
   version         String           @default("1.0")
   status          TemplateStatus   @default(DRAFT)
   description     String?
