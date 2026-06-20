@@ -49,7 +49,7 @@ import { UpdateSectionDto } from './dto/update-section.dto';
 import { CreateSubsectionDto } from './dto/create-subsection.dto';
 import { UpdateSubsectionDto } from './dto/update-subsection.dto';
 import { PublishTemplateDto } from './dto/publish-template.dto';
-import { TemplateCategory, TemplateStatus } from '@prisma/client';
+import { TemplateStatus } from '@prisma/client';
 
 @ApiTags('Inspection Templates')
 @ApiBearerAuth('JWT-auth')
@@ -89,7 +89,7 @@ export class TemplatesController {
   @ApiQuery({ name: 'page', required: false, type: Number, example: 1 })
   @ApiQuery({ name: 'limit', required: false, type: Number, example: 10 })
   @ApiQuery({ name: 'search', required: false, type: String })
-  @ApiQuery({ name: 'category', required: false, enum: TemplateCategory })
+  @ApiQuery({ name: 'category', required: false, type: String })
   @ApiQuery({ name: 'status', required: false, enum: TemplateStatus })
   @ApiQuery({
     name: 'roleId',
@@ -112,7 +112,7 @@ export class TemplatesController {
     @Query('page', new DefaultValuePipe(1), ParseIntPipe) page: number,
     @Query('limit', new DefaultValuePipe(10), ParseIntPipe) limit: number,
     @Query('search', new DefaultValuePipe('')) search: string,
-    @Query('category') category?: TemplateCategory,
+    @Query('category') category?: string,
     @Query('status') status?: TemplateStatus,
     @Query('roleId') roleId?: string,
   ) {

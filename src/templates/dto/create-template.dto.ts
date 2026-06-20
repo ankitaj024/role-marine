@@ -7,7 +7,6 @@ import {
   IsArray,
   IsUUID,
 } from 'class-validator';
-import { TemplateCategory } from '@prisma/client';
 
 export class CreateTemplateDto {
   @ApiProperty({
@@ -18,14 +17,13 @@ export class CreateTemplateDto {
   @IsNotEmpty()
   name: string;
 
-  @ApiProperty({
-    enum: TemplateCategory,
+  @ApiPropertyOptional({
     example: 'TECHNICAL',
     description: 'Category of the template',
   })
-  @IsEnum(TemplateCategory)
-  @IsNotEmpty()
-  category: TemplateCategory;
+  @IsString()
+  @IsOptional()
+  category?: string;
 
   @ApiProperty({
     example: '1.0',
