@@ -141,22 +141,26 @@ export class VesselAssignmentService {
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
+        const isSuperAdmin = user.userType === 'admin' || user.role?.name === 'SUPER-ADMIN';
         const where: any = {
-          isDeleted: false,
           companyId,
         };
 
-        if (search) {
+        if (!isSuperAdmin) {
+          where.isDeleted = false;
           where.vessel = {
-            vesselName: { contains: search, mode: 'insensitive' },
+            isDeleted: false,
           };
         }
 
+        if (search) {
+          if (!where.vessel) where.vessel = {};
+          where.vessel.vesselName = { contains: search, mode: 'insensitive' };
+        }
+
         if (fleetId) {
-          where.vessel = {
-            ...where.vessel,
-            fleetId,
-          };
+          if (!where.vessel) where.vessel = {};
+          where.vessel.fleetId = fleetId;
         }
 
         if (type) {
@@ -230,12 +234,21 @@ export class VesselAssignmentService {
       }
 
       return await this.prisma.withRLS(user, async (tx) => {
-        const assignment = await tx.vesselAssignment.findFirst({
-          where: {
-            id,
-            companyId,
+        const isSuperAdmin = user.userType === 'admin' || user.role?.name === 'SUPER-ADMIN';
+        const whereClause: any = {
+          id,
+          companyId,
+        };
+
+        if (!isSuperAdmin) {
+          whereClause.isDeleted = false;
+          whereClause.vessel = {
             isDeleted: false,
-          },
+          };
+        }
+
+        const assignment = await tx.vesselAssignment.findFirst({
+          where: whereClause,
           include: {
             vessel: true,
             fleet: {
@@ -534,6 +547,7 @@ export class VesselAssignmentService {
             where: {
               vessel: {
                 fleetId: dto.fleetId,
+                isDeleted: false,
               },
               companyId,
               isDeleted: false,
