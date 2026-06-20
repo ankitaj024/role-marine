@@ -88,7 +88,7 @@ export class UserService {
         parallelism: 1,
       });
 
-      const { vesselIds, vesselId, ...userData } = createUserDto;
+      const { vesselIds, vesselId, vesselStaffRank, ...userData } = createUserDto;
 
       // Create user
       const newUser = await this.prisma.user.create({
@@ -155,7 +155,10 @@ export class UserService {
         if (existingAssignment) {
           await this.prisma.vesselAssignment.update({
             where: { id: existingAssignment.id },
-            data: { vesselStaffId: newUser.id }
+            data: { 
+              vesselStaffId: newUser.id,
+              vesselStaffRank: createUserDto.vesselStaffRank || null
+            }
           });
         } else {
           await this.prisma.vesselAssignment.create({
@@ -163,6 +166,7 @@ export class UserService {
               vesselId: createUserDto.vesselId,
               companyId: createUserDto.companyId,
               vesselStaffId: newUser.id,
+              vesselStaffRank: createUserDto.vesselStaffRank || null,
               status: 'ACTIVE'
             }
           });

@@ -93,6 +93,15 @@ export class CreateUserDto {
   vesselId?: string;
 
   @ApiProperty({
+    example: 'Chief Engineer',
+    description: 'Rank of the Vessel Staff member',
+    required: false,
+  })
+  @IsString()
+  @IsOptional()
+  vesselStaffRank?: string;
+
+  @ApiProperty({
     example: false,
     description: 'User deleted status',
     required: false,
