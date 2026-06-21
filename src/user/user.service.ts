@@ -470,6 +470,55 @@ export class UserService {
           },
         });
       }
+
+      // Handle updates to Vessel Staff assignments
+      if (updatedUser.role?.name === 'Vessel Staff') {
+        const vId = updateUserDto.vesselId;
+        const vRank = updateUserDto.vesselStaffRank;
+
+        if (vId !== undefined || vRank !== undefined) {
+          const currentAssignment = await this.prisma.vesselAssignment.findFirst({
+            where: { vesselStaffId: id, isDeleted: false }
+          });
+
+          const targetVesselId = vId !== undefined ? vId : (currentAssignment?.vesselId || null);
+
+          if (currentAssignment && currentAssignment.vesselId !== targetVesselId) {
+            await this.prisma.vesselAssignment.update({
+              where: { id: currentAssignment.id },
+              data: { vesselStaffId: null, vesselStaffRank: null }
+            });
+          }
+
+          if (targetVesselId) {
+            const targetAssignment = await this.prisma.vesselAssignment.findFirst({
+              where: { vesselId: targetVesselId, companyId: updatedUser.companyId, isDeleted: false }
+            });
+
+            const resolvedRank = vRank !== undefined ? vRank : (currentAssignment?.vesselStaffRank || null);
+
+            if (targetAssignment) {
+              await this.prisma.vesselAssignment.update({
+                where: { id: targetAssignment.id },
+                data: { 
+                  vesselStaffId: id, 
+                  vesselStaffRank: resolvedRank
+                }
+              });
+            } else {
+              await this.prisma.vesselAssignment.create({
+                data: {
+                  vesselId: targetVesselId,
+                  companyId: updatedUser.companyId,
+                  vesselStaffId: id,
+                  vesselStaffRank: resolvedRank,
+                  status: 'ACTIVE'
+                }
+              });
+            }
+          }
+        }
+      }
       const { password, ...userWithoutPassword } = updatedUser;
 
       return response(

@@ -12,10 +12,10 @@ import {
 import { QuestionResponseType, DefectSeverity } from '@prisma/client';
 
 export class CreateQuestionDto {
-  @ApiProperty({ example: 'ME-01-002', description: 'Unique question code' })
+  @ApiPropertyOptional({ example: 'ME-01-002', description: 'Unique question code (auto-generated if omitted)' })
   @IsString()
-  @IsNotEmpty()
-  code: string;
+  @IsOptional()
+  code?: string;
 
   @ApiProperty({
     example: 'section-uuid-here',

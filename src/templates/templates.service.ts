@@ -659,17 +659,31 @@ export class TemplatesService {
           }
         }
 
+        let finalCode = dto.code ? dto.code.trim().toUpperCase() : '';
+        if (!finalCode) {
+          const prefix = section.title
+            .replace(/[^a-zA-Z]/g, '')
+            .slice(0, 3)
+            .toUpperCase();
+          const questionCount = await tx.templateQuestion.count({
+            where: { sectionId: dto.sectionId },
+          });
+          const nextNumber = questionCount + 1;
+          const paddedNumber = String(nextNumber).padStart(3, '0');
+          finalCode = `${prefix}${paddedNumber}`;
+        }
+
         const existingQuestion = await tx.templateQuestion.findFirst({
           where: {
             sectionId: dto.sectionId,
-            code: dto.code.trim().toUpperCase(),
+            code: finalCode,
             isDeleted: false,
           },
         });
 
         if (existingQuestion) {
           throw new HttpException(
-            questionCodeAlreadyExists(dto.code),
+            questionCodeAlreadyExists(finalCode),
             HttpStatus.BAD_REQUEST,
           );
         }
@@ -679,7 +693,7 @@ export class TemplatesService {
             templateId,
             sectionId: dto.sectionId,
             subsectionId: dto.subsectionId || null,
-            code: dto.code.trim().toUpperCase(),
+            code: finalCode,
             text: dto.text.trim(),
             guidanceNote: dto.guidanceNote?.trim() || null,
             evidenceNote: dto.evidenceNote?.trim() || null,
