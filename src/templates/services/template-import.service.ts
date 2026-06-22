@@ -317,8 +317,12 @@ export class TemplateImportService {
 
         let qCode = row.questioncode?.toString().trim();
         if (!qCode || qCode.toLowerCase() === 'auto') {
-          const secCode = Array.from(sectionCodeToId.entries()).find(([code, id]) => id === sectionId)?.[0] || 'SEC';
-          qCode = `${secCode}-Q-${nextIdx}`;
+          const prefix = sectionName
+            .replace(/[^a-zA-Z]/g, '')
+            .substring(0, 3)
+            .toUpperCase() || 'Q';
+          const paddedNumber = String(nextIdx).padStart(3, '0');
+          qCode = `${prefix}${paddedNumber}`;
         } else {
           qCode = qCode.toUpperCase();
         }
