@@ -353,7 +353,7 @@ export class TemplatesController {
   }
 
   // ── 10. EXCEL XLSX SPREADSHEET IMPORT ─────────────────────────────
-  @Post(':id/import')
+  @Post('import')
   @Roles(ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @UseInterceptors(FileInterceptor('file'))
   @ApiConsumes('multipart/form-data')
@@ -370,9 +370,8 @@ export class TemplatesController {
     },
   })
   @ApiOperation({
-    summary: 'Import sections and questions from Excel (.xlsx) file',
+    summary: 'Import sections and questions from Excel (.xlsx) file and create template on the fly',
   })
-  @ApiParam({ name: 'id', type: String, description: 'Template UUID' })
   @ApiQuery({
     name: 'companyId',
     required: false,
@@ -380,11 +379,10 @@ export class TemplatesController {
     description: 'Optional Company ID (Super Admin only)',
   })
   @ApiResponse({
-    status: 200,
-    description: 'Spreadsheet imported successfully',
+    status: 201,
+    description: 'Spreadsheet imported successfully, template created',
   })
   async importXlsx(
-    @Param('id', new ParseUUIDPipe()) id: string,
     @UploadedFile() file: any,
     @Request() req: any,
   ) {
@@ -415,7 +413,6 @@ export class TemplatesController {
     return this.templateImportService.importFromXlsx(
       req.user,
       companyId,
-      id,
       file.buffer,
     );
   }
