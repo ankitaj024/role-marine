@@ -519,8 +519,11 @@ model inspectionTemplate {
   version         String           @default("1.0")
   status          TemplateStatus   @default(DRAFT)
   description     String?
-  applicableTypes String[]
-  importedFrom    String?
+  applicableTypes                 String[]
+  Applicable_vessel_types_harbour String[]
+  Applicable_vessel_types_OSV     String[]
+  Applicable_vessel_types_JUB     String[]
+  importedFrom                    String?
   publishedAt     DateTime?
   publishedBy     String?
   archivedAt      DateTime?
@@ -589,6 +592,7 @@ model templateQuestion {
   defaultSeverity        DefectSeverity       @default(HIGH)
   defaultDept            String?
   requiresEvidenceIfFail Boolean              @default(false)
+  applicableVesselTypes  String[]
   sortOrder              Int                  @default(0)
   isActive               Boolean              @default(true)
   isDeleted              Boolean?             @default(false)

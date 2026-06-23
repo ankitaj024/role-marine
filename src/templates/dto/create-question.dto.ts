@@ -8,6 +8,7 @@ import {
   IsInt,
   Min,
   IsUUID,
+  IsArray,
 } from 'class-validator';
 import { QuestionResponseType, DefectSeverity } from '@prisma/client';
 
@@ -98,6 +99,16 @@ export class CreateQuestionDto {
   @IsBoolean()
   @IsOptional()
   requiresEvidenceIfFail?: boolean;
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['ALL'],
+    description: 'Vessel types that this question is applicable to',
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  applicableVesselTypes?: string[];
 
   @ApiPropertyOptional({
     example: 0,
