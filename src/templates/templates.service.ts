@@ -114,6 +114,9 @@ export class TemplatesService {
             status: TemplateStatus.DRAFT,
             description: dto.description || null,
             applicableTypes: dto.applicableTypes || [],
+            Applicable_vessel_types_harbour: dto.Applicable_vessel_types_harbour || [],
+            Applicable_vessel_types_OSV: dto.Applicable_vessel_types_OSV || [],
+            Applicable_vessel_types_JUB: dto.Applicable_vessel_types_JUB || [],
             importedFrom: dto.importedFrom || null,
             createdById: user.userType === 'admin' ? null : user.id,
             roleId: dto.roleId || null,
@@ -467,6 +470,9 @@ export class TemplatesService {
             status: TemplateStatus.DRAFT,
             description: source.description,
             applicableTypes: source.applicableTypes,
+            Applicable_vessel_types_harbour: source.Applicable_vessel_types_harbour,
+            Applicable_vessel_types_OSV: source.Applicable_vessel_types_OSV,
+            Applicable_vessel_types_JUB: source.Applicable_vessel_types_JUB,
             importedFrom: source.importedFrom,
             createdById: user.userType === 'admin' ? null : user.id,
             roleId: source.roleId,
@@ -582,6 +588,9 @@ export class TemplatesService {
                 ? dto.description?.trim() || null
                 : undefined,
             applicableTypes: dto.applicableTypes || undefined,
+            Applicable_vessel_types_harbour: dto.Applicable_vessel_types_harbour || undefined,
+            Applicable_vessel_types_OSV: dto.Applicable_vessel_types_OSV || undefined,
+            Applicable_vessel_types_JUB: dto.Applicable_vessel_types_JUB || undefined,
             importedFrom:
               dto.importedFrom !== undefined
                 ? dto.importedFrom?.trim() || null
@@ -702,6 +711,7 @@ export class TemplatesService {
             defaultSeverity: dto.defaultSeverity || DefectSeverity.HIGH,
             defaultDept: dto.defaultDept?.trim() || null,
             requiresEvidenceIfFail: dto.requiresEvidenceIfFail ?? false,
+            applicableVesselTypes: dto.applicableVesselTypes || [],
             sortOrder: dto.sortOrder ?? 0,
             isActive: true,
           },
@@ -798,6 +808,7 @@ export class TemplatesService {
               dto.requiresEvidenceIfFail !== undefined
                 ? dto.requiresEvidenceIfFail
                 : undefined,
+            applicableVesselTypes: dto.applicableVesselTypes || undefined,
             sortOrder: dto.sortOrder !== undefined ? dto.sortOrder : undefined,
           },
         });

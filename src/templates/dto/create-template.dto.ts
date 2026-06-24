@@ -53,6 +53,36 @@ export class CreateTemplateDto {
   applicableTypes?: string[];
 
   @ApiPropertyOptional({
+    type: [String],
+    example: ['Tug', 'Barge'],
+    description: 'Applicable vessel types for Harbour',
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  Applicable_vessel_types_harbour?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['AHTS', 'PSV'],
+    description: 'Applicable vessel types for OSV',
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  Applicable_vessel_types_OSV?: string[];
+
+  @ApiPropertyOptional({
+    type: [String],
+    example: ['Self-Propelled', 'Non-Self-Propelled'],
+    description: 'Applicable vessel types for JUB',
+  })
+  @IsArray()
+  @IsString({ each: true })
+  @IsOptional()
+  Applicable_vessel_types_JUB?: string[];
+
+  @ApiPropertyOptional({
     example: 'system-xlsx',
     description: 'Source system imported from',
   })

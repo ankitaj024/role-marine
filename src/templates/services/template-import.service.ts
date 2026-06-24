@@ -123,6 +123,18 @@ export class TemplateImportService {
         ? mainMap['vesseltypes'].split(',').map(t => t.trim()).filter(Boolean)
         : [];
 
+      const Applicable_vessel_types_harbour = mainMap['applicablevesseltypesharbour']
+        ? mainMap['applicablevesseltypesharbour'].split(',').map(t => t.trim()).filter(Boolean)
+        : [];
+
+      const Applicable_vessel_types_OSV = mainMap['applicablevesseltypesosv']
+        ? mainMap['applicablevesseltypesosv'].split(',').map(t => t.trim()).filter(Boolean)
+        : [];
+
+      const Applicable_vessel_types_JUB = mainMap['applicablevesseltypesjub']
+        ? mainMap['applicablevesseltypesjub'].split(',').map(t => t.trim()).filter(Boolean)
+        : [];
+
       // Create new Template on the fly inside the transaction
       const groupId = randomUUID();
       const template = await tx.inspectionTemplate.create({
@@ -134,6 +146,9 @@ export class TemplateImportService {
           category: mainMap['inspectioncategory'] || null,
           version: mainMap['templateversionnumber'] || '1.0',
           applicableTypes,
+          Applicable_vessel_types_harbour,
+          Applicable_vessel_types_OSV,
+          Applicable_vessel_types_JUB,
           importedFrom: `xlsx-import-${new Date().toISOString().split('T')[0]}`,
           createdById: user.userType === 'admin' ? null : user.id,
           groupId,
@@ -363,6 +378,10 @@ export class TemplateImportService {
           where: { sectionId, code: qCode, isDeleted: false },
         });
 
+        const applicableVesselTypes = row.applicablevesseltypes
+          ? row.applicablevesseltypes.toString().split(',').map((t: string) => t.trim()).filter(Boolean)
+          : [];
+
         const questionData = {
           templateId,
           sectionId,
@@ -374,6 +393,7 @@ export class TemplateImportService {
           defaultSeverity,
           isMandatory,
           requiresEvidenceIfFail,
+          applicableVesselTypes,
           defaultDept: row.defaultresponsibledepartment?.toString().trim() || null,
           sortOrder: qSortOrder,
           isActive: true,
