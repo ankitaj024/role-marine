@@ -158,7 +158,7 @@ export class VesselAssignmentService {
           where.vessel.vesselName = { contains: search, mode: 'insensitive' };
         }
 
-        if (fleetId) {
+        if (fleetId && fleetId !== 'all' && fleetId !== 'undefined' && fleetId !== 'null') {
           if (!where.vessel) where.vessel = {};
           where.vessel.fleetId = fleetId;
         }
