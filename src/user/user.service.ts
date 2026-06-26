@@ -29,7 +29,7 @@ import { UserStatus } from '@prisma/client';
 import * as crypto from 'crypto';
 import { EmailService } from 'src/email/email.service';
 import { JwtService } from '@nestjs/jwt';
-import { ROLES } from '../utils/roles.constant';
+import { ROLES, isSuperintendentOrDpa } from '../utils/roles.constant';
 
 @Injectable()
 export class UserService {
@@ -121,11 +121,41 @@ export class UserService {
 
       // Assign vessels if provided
       if (createUserDto.vesselIds && createUserDto.vesselIds.length > 0) {
-        // Also update the User model's vesselIds array
-        await this.prisma.user.update({
-          where: { id: newUser.id },
-          data: { vesselIds: createUserDto.vesselIds },
-        });
+        const roleFieldMap: Record<string, string> = {
+          'Technical Superintendent': 'techSupId',
+          'Marine Superintendent': 'marineSupId',
+          'HSE Superintendent': 'hseSupId',
+          'DPA': 'dpaId',
+          'HSSEQ Manager / DPA': 'dpaId',
+          'vessel staff': 'vesselStaffId',
+          'Vessel Staff': 'vesselStaffId',
+        };
+        const roleField = roleFieldMap[newUser.role?.name];
+
+        for (const vId of createUserDto.vesselIds) {
+          const existingAssignment = await this.prisma.vesselAssignment.findFirst({
+            where: { vesselId: vId, companyId: createUserDto.companyId, isDeleted: false },
+          });
+
+          if (existingAssignment) {
+            await this.prisma.vesselAssignment.update({
+              where: { id: existingAssignment.id },
+              data: {
+                ...(roleField ? { [roleField]: newUser.id } : {}),
+                status: 'ACTIVE',
+              },
+            });
+          } else {
+            await this.prisma.vesselAssignment.create({
+              data: {
+                vesselId: vId,
+                companyId: createUserDto.companyId,
+                ...(roleField ? { [roleField]: newUser.id } : {}),
+                status: 'ACTIVE',
+              },
+            });
+          }
+        }
 
         await this.prisma.vessel.updateMany({
           where: {
@@ -234,29 +264,48 @@ export class UserService {
         this.prisma.user.count({ where }),
       ]);
 
-      // Collect all unique vessel IDs across fetched users to batch query names
-      const allVesselIds = Array.from(
-        new Set(users.flatMap((u) => u.vesselIds || [])),
-      );
+      const userIds = users.map((u) => u.id);
+      const allAssignments = await this.prisma.vesselAssignment.findMany({
+        where: {
+          OR: [
+            { techSupId: { in: userIds } },
+            { marineSupId: { in: userIds } },
+            { hseSupId: { in: userIds } },
+            { dpaId: { in: userIds } },
+            { vesselStaffId: { in: userIds } },
+          ],
+          isDeleted: false,
+          status: 'ACTIVE',
+        },
+        include: { vessel: { select: { id: true, vesselName: true } } },
+      });
 
-      const vessels =
-        allVesselIds.length > 0
-          ? await this.prisma.vessel.findMany({
-              where: { id: { in: allVesselIds } },
-              select: { id: true, vesselName: true },
-            })
-          : [];
+      const userVesselsMap = new Map<string, Array<{ id: string; name: string }>>();
+      for (const assignment of allAssignments) {
+        if (!assignment.vessel) continue;
+        const vesselInfo = { id: assignment.vessel.id, name: assignment.vessel.vesselName };
+        const uids = [
+          assignment.techSupId,
+          assignment.marineSupId,
+          assignment.hseSupId,
+          assignment.dpaId,
+          assignment.vesselStaffId,
+        ].filter(Boolean) as string[];
 
-      const vesselMap = new Map<string, string>(
-        vessels.map((v) => [v.id, v.vesselName]),
-      );
+        for (const uid of uids) {
+          if (!userVesselsMap.has(uid)) {
+            userVesselsMap.set(uid, []);
+          }
+          const list = userVesselsMap.get(uid)!;
+          if (!list.some(v => v.id === vesselInfo.id)) {
+            list.push(vesselInfo);
+          }
+        }
+      }
 
       // Remove passwords and enrich with fleet and vessel details
       const usersWithoutPasswords = users.map(({ password, ...user }) => {
-        const userVessels = (user.vesselIds || []).map((vid) => ({
-          id: vid,
-          name: vesselMap.get(vid) || 'Unknown',
-        }));
+        const userVessels = userVesselsMap.get(user.id) || [];
 
         return {
           ...user,
@@ -319,13 +368,28 @@ export class UserService {
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
       }
-
       let vesselDetails = [];
 
       const vesselWhereClauses: any[] = [];
 
-      if (user.vesselIds && user.vesselIds.length > 0) {
-        vesselWhereClauses.push({ id: { in: user.vesselIds } });
+      const assignments = await this.prisma.vesselAssignment.findMany({
+        where: {
+          OR: [
+            { techSupId: user.id },
+            { marineSupId: user.id },
+            { hseSupId: user.id },
+            { dpaId: user.id },
+            { vesselStaffId: user.id },
+          ],
+          isDeleted: false,
+          status: 'ACTIVE',
+        },
+        select: { vesselId: true },
+      });
+      const userVesselIds = assignments.map((a) => a.vesselId);
+
+      if (userVesselIds.length > 0) {
+        vesselWhereClauses.push({ id: { in: userVesselIds } });
       }
 
       if (user.role?.name === ROLES.FLEET_MANAGER) {
@@ -431,8 +495,7 @@ export class UserService {
       if (updateUserDto.password) updateData.password = updateUserDto.password;
       if (updateUserDto.roleId) updateData.roleId = updateUserDto.roleId;
       if (updateUserDto.status) updateData.status = updateUserDto.status;
-      if (updateUserDto.vesselIds)
-        updateData.vesselIds = updateUserDto.vesselIds;
+
       if (updateUserDto.phoneNumber)
         updateData.phoneNumber = updateUserDto.phoneNumber;
       if (updateUserDto.fleetId !== undefined)
@@ -454,21 +517,61 @@ export class UserService {
           role: true,
         },
       });
+      // Handle vessel assignment updates dynamically
+      if (updateUserDto.vesselIds) {
+        const roleFieldMap: Record<string, string> = {
+          'Technical Superintendent': 'techSupId',
+          'Marine Superintendent': 'marineSupId',
+          'HSE Superintendent': 'hseSupId',
+          'DPA': 'dpaId',
+          'HSSEQ Manager / DPA': 'dpaId',
+          'vessel staff': 'vesselStaffId',
+          'Vessel Staff': 'vesselStaffId',
+        };
+        const roleField = roleFieldMap[updatedUser.role?.name];
 
-      // Handle vessel assignment (Append/Overwrite ownership for provided IDs only)
-      if (updateUserDto.vesselIds && updateUserDto.vesselIds.length > 0) {
-        await this.prisma.vessel.updateMany({
-          where: {
-            id: {
-              in: updateUserDto.vesselIds,
+        if (roleField) {
+          // 1. Unassign user from any vessels they were previously assigned to (that are NOT in the new list)
+          await this.prisma.vesselAssignment.updateMany({
+            where: {
+              [roleField]: id,
+              companyId: updatedUser.companyId,
+              isDeleted: false,
+              NOT: {
+                vesselId: { in: updateUserDto.vesselIds },
+              },
             },
-            companyId: updatedUser.companyId,
-          },
-          data: {
-            assignedToId: id,
-            isAssigned: true,
-          },
-        });
+            data: {
+              [roleField]: null,
+            },
+          });
+
+          // 2. Assign the user to the new vessels
+          for (const vId of updateUserDto.vesselIds) {
+            const existingAssignment = await this.prisma.vesselAssignment.findFirst({
+              where: { vesselId: vId, companyId: updatedUser.companyId, isDeleted: false },
+            });
+
+            if (existingAssignment) {
+              await this.prisma.vesselAssignment.update({
+                where: { id: existingAssignment.id },
+                data: {
+                  [roleField]: id,
+                  status: 'ACTIVE',
+                },
+              });
+            } else {
+              await this.prisma.vesselAssignment.create({
+                data: {
+                  vesselId: vId,
+                  companyId: updatedUser.companyId,
+                  [roleField]: id,
+                  status: 'ACTIVE',
+                },
+              });
+            }
+          }
+        }
       }
 
       // Handle updates to Vessel Staff assignments
@@ -547,8 +650,8 @@ export class UserService {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
       }
 
-      // If user is a superintendent, unassign their vessels
-      if (user.role?.name === ROLES.SUPERINTENDENT) {
+      // Unassign user from vessels in vessel table
+      if (isSuperintendentOrDpa(user.role?.name)) {
         await this.prisma.vessel.updateMany({
           where: { assignedToId: id },
           data: {
@@ -556,10 +659,23 @@ export class UserService {
             isAssigned: false,
           },
         });
-        // Clear vesselIds array for the user
-        await this.prisma.user.update({
-          where: { id },
-          data: { vesselIds: [] },
+      }
+
+      // Unassign user from vesselAssignments dynamically
+      const roleFieldMap: Record<string, string> = {
+        'Technical Superintendent': 'techSupId',
+        'Marine Superintendent': 'marineSupId',
+        'HSE Superintendent': 'hseSupId',
+        'DPA': 'dpaId',
+        'HSSEQ Manager / DPA': 'dpaId',
+        'vessel staff': 'vesselStaffId',
+        'Vessel Staff': 'vesselStaffId',
+      };
+      const roleField = roleFieldMap[user.role?.name];
+      if (roleField) {
+        await this.prisma.vesselAssignment.updateMany({
+          where: { [roleField]: id, isDeleted: false },
+          data: { [roleField]: null },
         });
       }
 
@@ -745,13 +861,30 @@ export class UserService {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
         }
 
-        if (user.role?.name === ROLES.SUPERINTENDENT) {
+        if (isSuperintendentOrDpa(user.role?.name)) {
           await tx.vessel.updateMany({
             where: { assignedToId: id },
             data: {
               assignedToId: null,
               isAssigned: false,
             },
+          });
+        }
+
+        const roleFieldMap: Record<string, string> = {
+          'Technical Superintendent': 'techSupId',
+          'Marine Superintendent': 'marineSupId',
+          'HSE Superintendent': 'hseSupId',
+          'DPA': 'dpaId',
+          'HSSEQ Manager / DPA': 'dpaId',
+          'vessel staff': 'vesselStaffId',
+          'Vessel Staff': 'vesselStaffId',
+        };
+        const roleField = roleFieldMap[user.role?.name];
+        if (roleField) {
+          await tx.vesselAssignment.updateMany({
+            where: { [roleField]: id, isDeleted: false },
+            data: { [roleField]: null },
           });
         }
 

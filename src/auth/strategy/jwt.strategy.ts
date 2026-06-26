@@ -38,8 +38,43 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       if (!user || !user.role || user.role.name !== role) {
         throw new UnauthorizedException(invalidToken);
       }
+
+      // Dynamically resolve vessel IDs for RLS context
+      let vesselIds: string[] = [];
+      const roleName = user.role?.name;
+      if (roleName === ROLES.FLEET_MANAGER) {
+        const vessels = await this.prisma.vessel.findMany({
+          where: {
+            OR: [
+              ...(user.fleetId ? [{ fleetId: user.fleetId }] : []),
+              { fleet: { fleetManagerId: user.id } },
+            ],
+            isDeleted: false,
+          },
+          select: { id: true },
+        });
+        vesselIds = vessels.map((v) => v.id);
+      } else if (roleName !== ROLES.SUPER_ADMIN) {
+        const assignments = await this.prisma.vesselAssignment.findMany({
+          where: {
+            OR: [
+              { techSupId: user.id },
+              { marineSupId: user.id },
+              { hseSupId: user.id },
+              { dpaId: user.id },
+              { vesselStaffId: user.id },
+            ],
+            isDeleted: false,
+            status: 'ACTIVE',
+          },
+          select: { vesselId: true },
+        });
+        vesselIds = assignments.map((a) => a.vesselId);
+      }
+
       return {
         ...user,
+        vesselIds,
         userType: 'user',
         isImpersonation: !!isImpersonation,
       };

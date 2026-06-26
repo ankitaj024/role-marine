@@ -45,7 +45,7 @@ import { Readable } from 'stream';
 import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
-import { ROLES } from '../utils/roles.constant';
+import { ROLES, isSuperintendentOrDpa } from '../utils/roles.constant';
 
 @Injectable()
 export class DefectService {
@@ -1044,13 +1044,24 @@ export class DefectService {
         if (usr?.fleetId) {
           where.fleetId = usr.fleetId;
         }
-      } else if (roleName === ROLES.SUPERINTENDENT.toLowerCase() || roleName === ROLES.VESSEL_STAFF.toLowerCase()) {
-        const usr = await tx.user.findUnique({
-          where: { id: userId },
-          select: { vesselIds: true },
+      } else if (isSuperintendentOrDpa(roleName) || roleName === ROLES.VESSEL_STAFF.toLowerCase()) {
+        const assignments = await tx.vesselAssignment.findMany({
+          where: {
+            OR: [
+              { techSupId: userId },
+              { marineSupId: userId },
+              { hseSupId: userId },
+              { dpaId: userId },
+              { vesselStaffId: userId },
+            ],
+            isDeleted: false,
+            status: 'ACTIVE',
+          },
+          select: { vesselId: true },
         });
-        if (usr?.vesselIds && usr.vesselIds.length > 0) {
-          where.vesselId = { in: usr.vesselIds };
+        const userVesselIds = assignments.map((a) => a.vesselId);
+        if (userVesselIds.length > 0) {
+          where.vesselId = { in: userVesselIds };
         }
       }
     }

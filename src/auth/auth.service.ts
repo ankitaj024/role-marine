@@ -149,15 +149,31 @@ export class AuthService {
         throw new HttpException(companyInactive, HttpStatus.FORBIDDEN);
       }
 
+      // Fetch dynamically assigned vessel IDs for this user
+      const assignments = await this.prisma.vesselAssignment.findMany({
+        where: {
+          OR: [
+            { techSupId: user.id },
+            { marineSupId: user.id },
+            { hseSupId: user.id },
+            { dpaId: user.id },
+            { vesselStaffId: user.id },
+          ],
+          isDeleted: false,
+          status: 'ACTIVE',
+        },
+        select: { vesselId: true },
+      });
+      const userVesselIds = assignments.map((a) => a.vesselId);
+
       // Vessel staff: block login if all assigned vessels are inactive
       if (
         user.role?.name === 'vessel staff' &&
-        user.vesselIds &&
-        user.vesselIds.length > 0
+        userVesselIds.length > 0
       ) {
         const activeVesselCount = await this.prisma.vessel.count({
           where: {
-            id: { in: user.vesselIds },
+            id: { in: userVesselIds },
             status: 'ACTIVE',
             isDeleted: false,
           },
@@ -198,8 +214,8 @@ export class AuthService {
 
       const vesselWhereClauses: any[] = [];
 
-      if (user.vesselIds && user.vesselIds.length > 0) {
-        vesselWhereClauses.push({ id: { in: user.vesselIds } });
+      if (userVesselIds.length > 0) {
+        vesselWhereClauses.push({ id: { in: userVesselIds } });
       }
 
       if (user.role?.name === 'fleet manager' && user.fleetName) {

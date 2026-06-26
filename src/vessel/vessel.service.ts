@@ -31,7 +31,7 @@ import { plainToInstance } from 'class-transformer';
 import { validate } from 'class-validator';
 import { VesselStatsDto } from './dto/vessel-stats.dto';
 import { RlsUserContext } from '../common/interfaces/rls-user-context.interface';
-import { ROLES } from '../utils/roles.constant';
+import { ROLES, isSuperintendentOrDpa } from '../utils/roles.constant';
 
 @Injectable()
 export class VesselService {
@@ -54,14 +54,7 @@ export class VesselService {
           throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
-        if (createVesselDto.assignedToId) {
-          const assignedUser = await tx.user.findUnique({
-            where: { id: createVesselDto.assignedToId },
-          });
-          if (!assignedUser) {
-            throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
-          }
-        }
+        // Remove legacy assignedToId validation
 
         if (createVesselDto.masterId) {
           const master = await tx.user.findUnique({
@@ -110,9 +103,10 @@ export class VesselService {
           finalVesselCode = finalVesselCode.toUpperCase();
         }
 
+        const { assignedToId, ...createData } = createVesselDto;
         const newVessel = await tx.vessel.create({
           data: {
-            ...createVesselDto,
+            ...createData,
             vesselCode: finalVesselCode,
             status: VesselStatus.ACTIVE,
           },
@@ -504,11 +498,16 @@ export class VesselService {
             orderBy: { vesselName: sortByName },
             include: {
               fleet: true,
-              assignedTo: {
-                select: {
-                  id: true,
-                  name: true,
-                  role: true,
+              assignments: {
+                where: { isDeleted: false, status: 'ACTIVE' },
+                include: {
+                  techSup: {
+                    select: {
+                      id: true,
+                      name: true,
+                      role: { select: { id: true, name: true } },
+                    },
+                  },
                 },
               },
             },
@@ -516,8 +515,17 @@ export class VesselService {
           tx.vessel.count({ where }),
         ]);
 
+        const mappedVessels = vessels.map((v: any) => {
+          const activeTechSup = v.assignments?.[0]?.techSup || null;
+          const { assignments, ...rest } = v;
+          return {
+            ...rest,
+            assignedTo: activeTechSup,
+          };
+        });
+
         return response(HttpStatus.OK, vesselfoundSuccessfully, {
-          vessels,
+          vessels: mappedVessels,
           meta: {
             total,
             page,
@@ -563,8 +571,24 @@ export class VesselService {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
+        const assignments = await tx.vesselAssignment.findMany({
+          where: {
+            OR: [
+              { techSupId: userId },
+              { marineSupId: userId },
+              { hseSupId: userId },
+              { dpaId: userId },
+              { vesselStaffId: userId },
+            ],
+            isDeleted: false,
+            status: 'ACTIVE',
+          },
+          select: { vesselId: true },
+        });
+        const vesselIds = assignments.map((a) => a.vesselId);
+
         const where: any = {
-          assignedToId: userId,
+          id: { in: vesselIds },
           OR: [{ vesselName: { contains: search, mode: 'insensitive' } }],
           companyId,
         };
@@ -577,11 +601,16 @@ export class VesselService {
             orderBy: { vesselName: sortByName },
             include: {
               fleet: true,
-              assignedTo: {
-                select: {
-                  id: true,
-                  name: true,
-                  role: true,
+              assignments: {
+                where: { isDeleted: false, status: 'ACTIVE' },
+                include: {
+                  techSup: {
+                    select: {
+                      id: true,
+                      name: true,
+                      role: { select: { id: true, name: true } },
+                    },
+                  },
                 },
               },
             },
@@ -589,8 +618,17 @@ export class VesselService {
           tx.vessel.count({ where }),
         ]);
 
+        const mappedVessels = vessels.map((v: any) => {
+          const activeTechSup = v.assignments?.[0]?.techSup || null;
+          const { assignments, ...rest } = v;
+          return {
+            ...rest,
+            assignedTo: activeTechSup,
+          };
+        });
+
         return response(HttpStatus.OK, vesselfoundSuccessfully, {
-          vessels,
+          vessels: mappedVessels,
           meta: {
             total,
             page,
@@ -623,11 +661,16 @@ export class VesselService {
           where,
           include: {
             fleet: true,
-            assignedTo: {
-              select: {
-                id: true,
-                name: true,
-                role: true,
+            assignments: {
+              where: { isDeleted: false, status: 'ACTIVE' },
+              include: {
+                techSup: {
+                  select: {
+                    id: true,
+                    name: true,
+                    role: { select: { id: true, name: true } },
+                  },
+                },
               },
             },
           },
@@ -635,7 +678,15 @@ export class VesselService {
         if (!vessel) {
           throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
         }
-        return response(HttpStatus.OK, vesselfoundSuccessfully, vessel);
+
+        const activeTechSup = (vessel as any).assignments?.[0]?.techSup || null;
+        const { assignments, ...rest } = vessel as any;
+        const mappedVessel = {
+          ...rest,
+          assignedTo: activeTechSup,
+        };
+
+        return response(HttpStatus.OK, vesselfoundSuccessfully, mappedVessel);
       });
     } catch (error) {
       return errorResponse(
@@ -662,14 +713,24 @@ export class VesselService {
           if (usr?.fleetId) {
             vesselWhereClause.fleetId = usr.fleetId;
           }
-        } else if (roleName === ROLES.SUPERINTENDENT || roleName === ROLES.VESSEL_STAFF) {
-          // Superintendent / vessel staff: get vessels from their vesselIds
-          const usr = await tx.user.findUnique({
-            where: { id: userId },
-            select: { vesselIds: true },
+        } else if (isSuperintendentOrDpa(roleName) || roleName === ROLES.VESSEL_STAFF) {
+          const assignments = await tx.vesselAssignment.findMany({
+            where: {
+              OR: [
+                { techSupId: userId },
+                { marineSupId: userId },
+                { hseSupId: userId },
+                { dpaId: userId },
+                { vesselStaffId: userId },
+              ],
+              isDeleted: false,
+              status: 'ACTIVE',
+            },
+            select: { vesselId: true },
           });
-          if (usr?.vesselIds && usr.vesselIds.length > 0) {
-            vesselWhereClause.id = { in: usr.vesselIds };
+          const userVesselIds = assignments.map((a) => a.vesselId);
+          if (userVesselIds.length > 0) {
+            vesselWhereClause.id = { in: userVesselIds };
           }
         } else {
           // Other roles: vessel ID is required
@@ -824,14 +885,7 @@ export class VesselService {
           throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
         }
 
-        if (updateVesselDto.assignedToId) {
-          const assignedUser = await tx.user.findUnique({
-            where: { id: updateVesselDto.assignedToId },
-          });
-          if (!assignedUser) {
-            throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
-          }
-        }
+        // Remove legacy assignedToId validation
 
         if (updateVesselDto.masterId) {
           const master = await tx.user.findUnique({
@@ -860,7 +914,7 @@ export class VesselService {
           }
         }
 
-        const { companyId: _companyId, ...rest } = updateVesselDto;
+        const { companyId: _companyId, assignedToId, ...rest } = updateVesselDto;
         const vesselUpdateData: any = { ...rest };
 
         if (updateVesselDto.vesselCode) {

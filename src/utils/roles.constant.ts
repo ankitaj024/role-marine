@@ -10,3 +10,18 @@ export const ROLES = {
 } as const;
 
 export type Role = (typeof ROLES)[keyof typeof ROLES];
+
+export const SUPERINTENDENT_ROLES = [
+  'Technical Superintendent',
+  'Marine Superintendent',
+  'HSE Superintendent',
+  'DPA',
+  'HSSEQ Manager / DPA',
+];
+
+export function isSuperintendentOrDpa(roleName?: string): boolean {
+  if (!roleName) return false;
+  const normalized = roleName.toLowerCase().trim();
+  return SUPERINTENDENT_ROLES.some((r) => r.toLowerCase() === normalized);
+}
+
