@@ -159,8 +159,7 @@ export class VesselAssignmentService {
         }
 
         if (fleetId && fleetId !== 'all' && fleetId !== 'undefined' && fleetId !== 'null') {
-          if (!where.vessel) where.vessel = {};
-          where.vessel.fleetId = fleetId;
+          where.fleetId = fleetId;
         }
 
         if (type) {
