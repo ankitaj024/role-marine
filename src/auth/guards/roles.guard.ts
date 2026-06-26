@@ -7,7 +7,7 @@ import {
 import { Reflector } from '@nestjs/core';
 import { ROLES_KEY, SKIP_ROLE_CHECK_KEY } from '../decorator/roles.decorator';
 
-import { ROLES } from '../../utils/roles.constant';
+import { ROLES, isSuperintendentOrDpa } from '../../utils/roles.constant';
 import { userRoleMissing, accessDeniedForRole } from '../../utils/constant';
 
 @Injectable()
@@ -42,9 +42,12 @@ export class RolesGuard implements CanActivate {
     if (userRole === ROLES.SUPER_ADMIN) return true;
 
     // Check if user role matches any of the required roles (case-insensitive)
-    const hasRequiredRole = requiredRoles.some(
-      (requiredRole) => requiredRole === userRole,
-    );
+    const hasRequiredRole = requiredRoles.some((requiredRole) => {
+      if (requiredRole === ROLES.SUPERINTENDENT) {
+        return isSuperintendentOrDpa(userRole);
+      }
+      return requiredRole === userRole;
+    });
 
     if (!hasRequiredRole) {
       throw new ForbiddenException(accessDeniedForRole);
