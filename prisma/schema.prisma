@@ -572,10 +572,24 @@ model templateSubsection {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  section   templateSection    @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  questions templateQuestion[]
+  section        templateSection         @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  questions      templateQuestion[]
+  subSubsections templateSubSubsection[]
 
   @@unique([sectionId, code])
+}
+
+model templateSubSubsection {
+  id           String   @id @default(uuid())
+  subsectionId String
+  title        String
+  sortOrder    Int      @default(0)
+  isDeleted    Boolean? @default(false)
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  subsection templateSubsection @relation(fields: [subsectionId], references: [id], onDelete: Cascade)
+  questions  templateQuestion[]
 }
 
 model templateQuestion {
@@ -583,6 +597,7 @@ model templateQuestion {
   templateId             String
   sectionId              String
   subsectionId           String?
+  subSubsectionId        String?
   code                   String
   text                   String
   guidanceNote           String?
@@ -599,8 +614,9 @@ model templateQuestion {
   createdAt              DateTime             @default(now())
   updatedAt              DateTime             @updatedAt
 
-  section    templateSection     @relation(fields: [sectionId], references: [id], onDelete: Cascade)
-  subsection templateSubsection? @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
+  section       templateSection        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
+  subsection    templateSubsection?    @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
+  subSubsection templateSubSubsection? @relation(fields: [subSubsectionId], references: [id], onDelete: SetNull)
 
   @@unique([sectionId, code])
 }

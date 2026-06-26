@@ -885,6 +885,18 @@ export class VesselService {
           data: vesselUpdateData,
         });
 
+        if (updateVesselDto.fleetId !== undefined) {
+          await tx.vesselAssignment.updateMany({
+            where: {
+              vesselId: id,
+              isDeleted: false,
+            },
+            data: {
+              fleetId: updateVesselDto.fleetId,
+            },
+          });
+        }
+
         return response(
           HttpStatus.OK,
           vesselUpdatedSuccessfully,

@@ -30,7 +30,7 @@ export class TemplateImportService {
     }
     if (headerRowIndex >= rows.length) return [];
     
-    const headers = rows[headerRowIndex].map(h => h?.toString().trim().toLowerCase().replace(/[\s_]+/g, ''));
+    const headers = rows[headerRowIndex].map(h => h?.toString().trim().toLowerCase().replace(/[\s_-]+/g, ''));
     
     const result: any[] = [];
     for (let i = headerRowIndex + 1; i < rows.length; i++) {
@@ -81,7 +81,7 @@ export class TemplateImportService {
         );
       }
 
-      const requiredSheets = ['MAIN_DATA', 'SECTIONS', 'QUESTIONS'];
+      const requiredSheets = ['MAIN_DATA', 'QUESTIONS'];
       for (const sheet of requiredSheets) {
         if (!workbook.SheetNames.includes(sheet)) {
           throw new HttpException(
@@ -158,13 +158,10 @@ export class TemplateImportService {
 
       const templateId = template.id;
 
-      // 2. Parse SECTIONS sheet
-      const sectionsSheet = workbook.Sheets['SECTIONS'];
-      const sectionRows = this.parseSheetToNormalizedObjects(sectionsSheet);
-
       const sectionCodeToId = new Map<string, string>();
       const sectionTitleToId = new Map<string, string>();
       const sectionIdToSubsections = new Map<string, Map<string, string>>();
+      const subsectionIdToSubSubsections = new Map<string, Map<string, string>>();
 
       let sectionsCreated = 0;
 
@@ -172,99 +169,19 @@ export class TemplateImportService {
         return (title || '').toString().trim().toLowerCase();
       };
 
-      for (let i = 0; i < sectionRows.length; i++) {
-        const row = sectionRows[i];
-        const sectionCode = row.sectioncode?.toString().trim().toUpperCase();
-        const sectionTitle = row.sectiontitle?.toString().trim();
-
-        if (!sectionCode) {
-          warnings.push(`SECTIONS row ${i + 2}: Missing section code — skipped`);
-          continue;
-        }
-
-        let sectionId: string;
-        if (sectionCodeToId.has(sectionCode)) {
-          sectionId = sectionCodeToId.get(sectionCode)!;
-        } else {
-          const existingSection = await tx.templateSection.findFirst({
-            where: { templateId, code: sectionCode, isDeleted: false },
-          });
-
-          const sortOrder = isNaN(parseInt(row.sortorder, 10)) ? 0 : parseInt(row.sortorder, 10);
-          if (existingSection) {
-            const updated = await tx.templateSection.update({
-              where: { id: existingSection.id },
-              data: { title: sectionTitle || existingSection.title, sortOrder },
-            });
-            sectionId = updated.id;
-          } else {
-            const created = await tx.templateSection.create({
-              data: {
-                templateId,
-                code: sectionCode,
-                title: sectionTitle || sectionCode,
-                sortOrder,
-              },
-            });
-            sectionId = created.id;
-            sectionsCreated++;
-          }
-          sectionCodeToId.set(sectionCode, sectionId);
-          sectionTitleToId.set(normalizeTitle(sectionTitle || sectionCode), sectionId);
-        }
-
-        const subCode = row.subsectioncode?.toString().trim().toUpperCase();
-        const subTitle = row.subsectiontitle?.toString().trim() || subCode;
-
-        if (subCode) {
-          if (!sectionIdToSubsections.has(sectionId)) {
-            sectionIdToSubsections.set(sectionId, new Map());
-          }
-          const subMap = sectionIdToSubsections.get(sectionId)!;
-
-          const existingSub = await tx.templateSubsection.findFirst({
-            where: { sectionId, code: subCode, isDeleted: false },
-          });
-
-          const subSortOrder = isNaN(parseInt(row.sortorder, 10)) ? 0 : parseInt(row.sortorder, 10);
-          let subId: string;
-          if (existingSub) {
-            const updatedSub = await tx.templateSubsection.update({
-              where: { id: existingSub.id },
-              data: { title: subTitle || existingSub.title, sortOrder: subSortOrder },
-            });
-            subId = updatedSub.id;
-          } else {
-            const createdSub = await tx.templateSubsection.create({
-              data: {
-                sectionId,
-                code: subCode,
-                title: subTitle || subCode,
-                sortOrder: subSortOrder,
-              },
-            });
-            subId = createdSub.id;
-          }
-          subMap.set(normalizeTitle(subTitle || subCode), subId);
-        }
-      }
-
-      // 3. Parse QUESTIONS sheet
+      // 2. Parse QUESTIONS sheet
       const questionsSheet = workbook.Sheets['QUESTIONS'];
       const questionRows = this.parseSheetToNormalizedObjects(questionsSheet);
       let questionsCreated = 0;
 
-      const sectionQuestionIndex = new Map<string, number>();
-
+      // Pass 1: Resolve and create all Sections, Subsections, and Sub-subsections first
       for (let i = 0; i < questionRows.length; i++) {
         const row = questionRows[i];
         const sectionName = row.sectionname?.toString().trim();
         const subsectionName = row.subsectionname?.toString().trim();
+        const subSubsectionName = (row.subsubsectionname || row['sub-subsectionname'])?.toString().trim();
 
-        if (!sectionName) {
-          warnings.push(`QUESTIONS row ${i + 2}: Missing section name — skipped`);
-          continue;
-        }
+        if (!sectionName) continue;
 
         const normSectionName = normalizeTitle(sectionName);
         let sectionId: string;
@@ -272,10 +189,10 @@ export class TemplateImportService {
         if (sectionTitleToId.has(normSectionName)) {
           sectionId = sectionTitleToId.get(normSectionName)!;
         } else {
-          // Dynamic section creation
-          const cleanName = sectionName.replace(/[^a-zA-Z0-9]/g, '').toUpperCase();
+          const cleanName = sectionName.replace(/[^a-zA-Z]/g, '').toUpperCase();
           const prefix = cleanName.substring(0, 3) || 'SEC';
-          const sectionCode = `${prefix}-DYN-${sectionCodeToId.size + 1}`;
+          const paddedNumber = String(sectionCodeToId.size + 1).padStart(3, '0');
+          const sectionCode = `${prefix}${paddedNumber}`;
           
           const createdSection = await tx.templateSection.create({
             data: {
@@ -289,7 +206,6 @@ export class TemplateImportService {
           sectionCodeToId.set(sectionCode, sectionId);
           sectionTitleToId.set(normSectionName, sectionId);
           sectionsCreated++;
-          warnings.push(`QUESTIONS row ${i + 2}: Section '${sectionName}' not found in SECTIONS sheet. Dynamically created section with code '${sectionCode}'.`);
         }
 
         if (!sectionIdToSubsections.has(sectionId)) {
@@ -303,9 +219,9 @@ export class TemplateImportService {
           if (subMap.has(normSubName)) {
             subsectionId = subMap.get(normSubName)!;
           } else {
-            // Dynamic subsection creation
             const secCode = Array.from(sectionCodeToId.entries()).find(([code, id]) => id === sectionId)?.[0] || 'SEC';
-            const subCode = `${secCode}-SUB-${subMap.size + 1}`;
+            const paddedSubNumber = String(subMap.size + 1).padStart(3, '0');
+            const subCode = `${secCode}-SUB${paddedSubNumber}`;
             
             const createdSub = await tx.templateSubsection.create({
               data: {
@@ -317,15 +233,56 @@ export class TemplateImportService {
             });
             subsectionId = createdSub.id;
             subMap.set(normSubName, subsectionId);
-            warnings.push(`QUESTIONS row ${i + 2}: Subsection '${subsectionName}' not found under section '${sectionName}' in SECTIONS sheet. Dynamically created subsection with code '${subCode}'.`);
           }
         }
 
+        if (subsectionId && subSubsectionName) {
+          if (!subsectionIdToSubSubsections.has(subsectionId)) {
+            subsectionIdToSubSubsections.set(subsectionId, new Map());
+          }
+          const subSubMap = subsectionIdToSubSubsections.get(subsectionId)!;
+          const normSubSubName = normalizeTitle(subSubsectionName);
+
+          if (!subSubMap.has(normSubSubName)) {
+            const createdSubSub = await tx.templateSubSubsection.create({
+              data: {
+                subsectionId,
+                title: subSubsectionName,
+                sortOrder: subSubMap.size,
+              },
+            });
+            subSubMap.set(normSubSubName, createdSubSub.id);
+          }
+        }
+      }
+
+      // Pass 2: Map questions and bulk insert
+      const sectionQuestionIndex = new Map<string, number>();
+      const preparedQuestions: any[] = [];
+      const seenQuestionKeys = new Set<string>(); // To prevent duplicate code insertion constraints
+
+      for (let i = 0; i < questionRows.length; i++) {
+        const row = questionRows[i];
+        const sectionName = row.sectionname?.toString().trim();
+        const subsectionName = row.subsectionname?.toString().trim();
+        const subSubsectionName = (row.subsubsectionname || row['sub-subsectionname'])?.toString().trim();
+
+        if (!sectionName) {
+          warnings.push(`QUESTIONS row ${i + 2}: Missing section name — skipped`);
+          continue;
+        }
+
+        const normSectionName = normalizeTitle(sectionName);
+        const sectionId = sectionTitleToId.get(normSectionName)!;
+
+        const subMap = sectionIdToSubsections.get(sectionId);
+        const subsectionId = (subsectionName && subMap) ? subMap.get(normalizeTitle(subsectionName)) || null : null;
+
+        const subSubMap = subsectionId ? subsectionIdToSubSubsections.get(subsectionId) : null;
+        const subSubsectionId = (subsectionId && subSubMap && subSubsectionName) ? subSubMap.get(normalizeTitle(subSubsectionName)) || null : null;
+
         if (!sectionQuestionIndex.has(sectionId)) {
-          const count = await tx.templateQuestion.count({
-            where: { sectionId, isDeleted: false },
-          });
-          sectionQuestionIndex.set(sectionId, count + 1);
+          sectionQuestionIndex.set(sectionId, 1);
         }
         const nextIdx = sectionQuestionIndex.get(sectionId)!;
         sectionQuestionIndex.set(sectionId, nextIdx + 1);
@@ -372,20 +329,25 @@ export class TemplateImportService {
           continue;
         }
 
-        const qSortOrder = isNaN(parseInt(row.sortorder, 10)) ? questionsCreated : parseInt(row.sortorder, 10);
+        const qSortOrder = isNaN(parseInt(row.sortorder, 10)) ? preparedQuestions.length : parseInt(row.sortorder, 10);
 
-        const existingQuestion = await tx.templateQuestion.findFirst({
-          where: { sectionId, code: qCode, isDeleted: false },
-        });
+        const questionKey = `${sectionId}:${qCode}`;
+        if (seenQuestionKeys.has(questionKey)) {
+          warnings.push(`QUESTIONS row ${i + 2} (${qCode}): Duplicate question code in same section — skipped`);
+          continue;
+        }
+        seenQuestionKeys.add(questionKey);
 
         const applicableVesselTypes = row.applicablevesseltypes
           ? row.applicablevesseltypes.toString().split(',').map((t: string) => t.trim()).filter(Boolean)
           : [];
 
-        const questionData = {
+        preparedQuestions.push({
+          id: randomUUID(),
           templateId,
           sectionId,
           subsectionId,
+          subSubsectionId,
           code: qCode,
           text: qText,
           guidanceNote: row.guidancenote?.toString().trim() || null,
@@ -397,19 +359,14 @@ export class TemplateImportService {
           defaultDept: row.defaultresponsibledepartment?.toString().trim() || null,
           sortOrder: qSortOrder,
           isActive: true,
-        };
+        });
+      }
 
-        if (existingQuestion) {
-          await tx.templateQuestion.update({
-            where: { id: existingQuestion.id },
-            data: questionData,
-          });
-        } else {
-          await tx.templateQuestion.create({
-            data: questionData,
-          });
-          questionsCreated++;
-        }
+      if (preparedQuestions.length > 0) {
+        await tx.templateQuestion.createMany({
+          data: preparedQuestions,
+        });
+        questionsCreated = preparedQuestions.length;
       }
 
       this.logger.log(
