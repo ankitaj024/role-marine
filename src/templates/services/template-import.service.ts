@@ -287,17 +287,12 @@ export class TemplateImportService {
         const nextIdx = sectionQuestionIndex.get(sectionId)!;
         sectionQuestionIndex.set(sectionId, nextIdx + 1);
 
-        let qCode = row.questioncode?.toString().trim();
-        if (!qCode || qCode.toLowerCase() === 'auto') {
-          const prefix = sectionName
-            .replace(/[^a-zA-Z]/g, '')
-            .substring(0, 3)
-            .toUpperCase() || 'Q';
-          const paddedNumber = String(nextIdx).padStart(3, '0');
-          qCode = `${prefix}${paddedNumber}`;
-        } else {
-          qCode = qCode.toUpperCase();
-        }
+        const prefix = sectionName
+          .replace(/[^a-zA-Z]/g, '')
+          .substring(0, 3)
+          .toUpperCase() || 'Q';
+        const paddedNumber = String(nextIdx).padStart(3, '0');
+        const qCode = `${prefix}${paddedNumber}`;
 
         const rtRaw = (row.responsetype?.toString().trim().toUpperCase() || 'OK_NOTOK').replace(/[-\s]/g, '_');
         const validResponseTypes = Object.values(QuestionResponseType) as string[];

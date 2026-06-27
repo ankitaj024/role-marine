@@ -134,6 +134,7 @@ export class VesselAssignmentService {
     type?: string,
     status?: string,
     responsibility?: string,
+    sortOrder: 'asc' | 'desc' = 'asc',
   ) {
     try {
       if (!companyId) {
@@ -179,7 +180,11 @@ export class VesselAssignmentService {
             skip: (page - 1) * limit,
             take: limit,
             where,
-            orderBy: { createdAt: 'desc' },
+            orderBy: {
+              vessel: {
+                vesselName: sortOrder === 'desc' ? 'desc' : 'asc',
+              },
+            },
             include: {
               vessel: true,
               fleet: {
