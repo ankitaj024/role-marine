@@ -8,6 +8,8 @@ import { CreateSectionDto } from './dto/create-section.dto';
 import { UpdateSectionDto } from './dto/update-section.dto';
 import { CreateSubsectionDto } from './dto/create-subsection.dto';
 import { UpdateSubsectionDto } from './dto/update-subsection.dto';
+import { CreateSubSubsectionDto } from './dto/create-sub-subsection.dto';
+import { UpdateSubSubsectionDto } from './dto/update-sub-subsection.dto';
 import { PublishTemplateDto } from './dto/publish-template.dto';
 import { randomUUID } from 'crypto';
 import { ROLES } from '../utils/roles.constant';
@@ -23,6 +25,7 @@ import {
   questionNotFound,
   sectionNotFound,
   subsectionNotFound,
+  subSubsectionNotFound,
   sourceTemplateNotFound,
   insufficientPermissionsToManageTemplates,
   companyIdRequiredToCreateTemplate,
@@ -52,6 +55,9 @@ import {
   subsectionCreatedSuccessfully,
   subsectionUpdatedSuccessfully,
   subsectionDeletedSuccessfully,
+  subSubsectionCreatedSuccessfully,
+  subSubsectionUpdatedSuccessfully,
+  subSubsectionDeletedSuccessfully,
   returnedExistingDraftVersion,
   draftVersionCreatedSuccessfully,
   templateVersionHistoryRetrievedSuccessfully,
@@ -256,10 +262,20 @@ export class TemplatesService {
               include: {
                 subsections: {
                   where: { isDeleted: false },
+                  include: {
+                    subSubsections: {
+                      where: { isDeleted: false },
+                      orderBy: { sortOrder: 'asc' },
+                    },
+                  },
                   orderBy: { sortOrder: 'asc' },
                 },
                 questions: {
                   where: { isActive: true, isDeleted: false },
+                  include: {
+                    subsection: true,
+                    subSubsection: true,
+                  },
                   orderBy: { sortOrder: 'asc' },
                 },
               },
@@ -442,6 +458,11 @@ export class TemplatesService {
               include: {
                 subsections: {
                   where: { isDeleted: false },
+                  include: {
+                    subSubsections: {
+                      where: { isDeleted: false },
+                    },
+                  },
                 },
                 questions: {
                   where: { isActive: true, isDeleted: false },
@@ -494,6 +515,7 @@ export class TemplatesService {
 
           // Track cloned subsections mapping to map questions correctly
           const subsectionMap = new Map<string, string>(); // oldId -> newId
+          const subSubsectionMap = new Map<string, string>(); // oldId -> newId
 
           for (const sub of section.subsections) {
             const createdSub = await tx.templateSubsection.create({
@@ -505,6 +527,20 @@ export class TemplatesService {
               },
             });
             subsectionMap.set(sub.id, createdSub.id);
+
+            // Copy subSubsections
+            if (sub.subSubsections) {
+              for (const subsub of sub.subSubsections) {
+                const createdSubSub = await tx.templateSubSubsection.create({
+                  data: {
+                    subsectionId: createdSub.id,
+                    title: subsub.title,
+                    sortOrder: subsub.sortOrder,
+                  },
+                });
+                subSubsectionMap.set(subsub.id, createdSubSub.id);
+              }
+            }
           }
 
           // Clone questions in this section
@@ -513,11 +549,16 @@ export class TemplatesService {
               ? subsectionMap.get(q.subsectionId)
               : null;
 
+            const targetSubSubId = q.subSubsectionId
+              ? subSubsectionMap.get(q.subSubsectionId)
+              : null;
+
             await tx.templateQuestion.create({
               data: {
                 templateId: clone.id,
                 sectionId: createdSection.id,
                 subsectionId: targetSubId || null,
+                subSubsectionId: targetSubSubId || null,
                 code: q.code,
                 text: q.text,
                 guidanceNote: q.guidanceNote,
@@ -668,6 +709,36 @@ export class TemplatesService {
           }
         }
 
+        if (dto.subSubsectionId) {
+          const subsub = await tx.templateSubSubsection.findFirst({
+            where: {
+              id: dto.subSubsectionId,
+              isDeleted: false,
+            },
+            include: {
+              subsection: true,
+            },
+          });
+          if (!subsub) {
+            throw new HttpException(
+              subSubsectionNotFound,
+              HttpStatus.NOT_FOUND,
+            );
+          }
+          if (subsub.subsection.sectionId !== dto.sectionId) {
+            throw new HttpException(
+              'Sub-subsection does not belong to the specified section',
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+          if (dto.subsectionId && subsub.subsectionId !== dto.subsectionId) {
+            throw new HttpException(
+              'Sub-subsection does not belong to the specified subsection',
+              HttpStatus.BAD_REQUEST,
+            );
+          }
+        }
+
         let finalCode = dto.code ? dto.code.trim().toUpperCase() : '';
         if (!finalCode) {
           const prefix = section.title
@@ -702,6 +773,7 @@ export class TemplatesService {
             templateId,
             sectionId: dto.sectionId,
             subsectionId: dto.subsectionId || null,
+            subSubsectionId: dto.subSubsectionId || null,
             code: finalCode,
             text: dto.text.trim(),
             guidanceNote: dto.guidanceNote?.trim() || null,
@@ -766,27 +838,114 @@ export class TemplatesService {
           throw new HttpException(questionNotFound, HttpStatus.NOT_FOUND);
         }
 
-        if (dto.code) {
+        let targetSectionId = question.sectionId;
+        let finalCode = dto.code ? dto.code.trim().toUpperCase() : undefined;
+
+        if (dto.sectionId && dto.sectionId !== question.sectionId) {
+          const newSection = await tx.templateSection.findFirst({
+            where: { id: dto.sectionId, templateId, isDeleted: false },
+          });
+          if (!newSection) {
+            throw new HttpException(
+              sectionNotFoundInTemplate,
+              HttpStatus.NOT_FOUND,
+            );
+          }
+          targetSectionId = dto.sectionId;
+
+          if (!dto.code) {
+            const prefix = newSection.title
+              .replace(/[^a-zA-Z]/g, '')
+              .slice(0, 3)
+              .toUpperCase() || 'Q';
+            const questionCount = await tx.templateQuestion.count({
+              where: { sectionId: dto.sectionId },
+            });
+            const nextNumber = questionCount + 1;
+            const paddedNumber = String(nextNumber).padStart(3, '0');
+            finalCode = `${prefix}${paddedNumber}`;
+          }
+        }
+
+        if (finalCode) {
           const duplicate = await tx.templateQuestion.findFirst({
             where: {
-              sectionId: question.sectionId,
-              code: dto.code.trim().toUpperCase(),
+              sectionId: targetSectionId,
+              code: finalCode,
               id: { not: qid },
               isDeleted: false,
             },
           });
           if (duplicate) {
             throw new HttpException(
-              questionCodeAlreadyUsed(dto.code),
+              questionCodeAlreadyUsed(finalCode),
               HttpStatus.BAD_REQUEST,
             );
           }
         }
 
+        if (dto.subsectionId !== undefined) {
+          if (dto.subsectionId !== null) {
+            const sub = await tx.templateSubsection.findFirst({
+              where: {
+                id: dto.subsectionId,
+                sectionId: targetSectionId,
+                isDeleted: false,
+              },
+            });
+            if (!sub) {
+              throw new HttpException(
+                subsectionNotFoundInSection,
+                HttpStatus.NOT_FOUND,
+              );
+            }
+          }
+        } else if (dto.sectionId && dto.sectionId !== question.sectionId) {
+          dto.subsectionId = null;
+        }
+
+        if (dto.subSubsectionId !== undefined) {
+          if (dto.subSubsectionId !== null) {
+            const subsub = await tx.templateSubSubsection.findFirst({
+              where: {
+                id: dto.subSubsectionId,
+                isDeleted: false,
+              },
+              include: {
+                subsection: true,
+              },
+            });
+            if (!subsub) {
+              throw new HttpException(
+                subSubsectionNotFound,
+                HttpStatus.NOT_FOUND,
+              );
+            }
+            if (subsub.subsection.sectionId !== targetSectionId) {
+              throw new HttpException(
+                'Sub-subsection does not belong to the specified section',
+                HttpStatus.BAD_REQUEST,
+              );
+            }
+            const currentSubId = dto.subsectionId !== undefined ? dto.subsectionId : question.subsectionId;
+            if (currentSubId && subsub.subsectionId !== currentSubId) {
+              throw new HttpException(
+                'Sub-subsection does not belong to the specified subsection',
+                HttpStatus.BAD_REQUEST,
+              );
+            }
+          }
+        } else if (dto.sectionId && dto.sectionId !== question.sectionId) {
+          dto.subSubsectionId = null;
+        }
+
         const updated = await tx.templateQuestion.update({
           where: { id: qid },
           data: {
-            code: dto.code ? dto.code.trim().toUpperCase() : undefined,
+            sectionId: dto.sectionId && dto.sectionId !== question.sectionId ? dto.sectionId : undefined,
+            code: finalCode,
+            subsectionId: dto.subsectionId !== undefined ? dto.subsectionId : undefined,
+            subSubsectionId: dto.subSubsectionId !== undefined ? dto.subSubsectionId : undefined,
             text: dto.text ? dto.text.trim() : undefined,
             guidanceNote:
               dto.guidanceNote !== undefined
@@ -1063,6 +1222,12 @@ export class TemplatesService {
           data: { isDeleted: true },
         });
 
+        // Cascade soft delete sub-subsections
+        await tx.templateSubSubsection.updateMany({
+          where: { subsection: { sectionId }, isDeleted: false },
+          data: { isDeleted: true },
+        });
+
         // Cascade soft delete questions
         await tx.templateQuestion.updateMany({
           where: { sectionId, isDeleted: false },
@@ -1267,6 +1432,12 @@ export class TemplatesService {
           data: { isDeleted: true },
         });
 
+        // Cascade soft delete sub-subsections
+        await tx.templateSubSubsection.updateMany({
+          where: { subsectionId, isDeleted: false },
+          data: { isDeleted: true },
+        });
+
         // Cascade soft delete questions of this subsection
         await tx.templateQuestion.updateMany({
           where: { subsectionId, isDeleted: false },
@@ -1274,6 +1445,199 @@ export class TemplatesService {
         });
 
         return response(HttpStatus.OK, subsectionDeletedSuccessfully, null);
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  // ── SUB-SUBSECTION CRUD METHODS ───────────────────────────────────
+  async addSubSubsection(
+    user: RlsUserContext,
+    templateId: string,
+    dto: CreateSubSubsectionDto,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            cannotModifyArchivedTemplate,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        // Verify parent subsection exists and belongs to a section in this template
+        const subsection = await tx.templateSubsection.findFirst({
+          where: {
+            id: dto.subsectionId,
+            isDeleted: false,
+            section: { templateId },
+          },
+        });
+
+        if (!subsection) {
+          throw new HttpException(
+            'Parent subsection not found in template',
+            HttpStatus.NOT_FOUND,
+          );
+        }
+
+        const subSubsection = await tx.templateSubSubsection.create({
+          data: {
+            subsectionId: dto.subsectionId,
+            title: dto.title.trim(),
+            sortOrder: dto.sortOrder ?? 0,
+          },
+        });
+
+        return response(
+          HttpStatus.CREATED,
+          subSubsectionCreatedSuccessfully,
+          subSubsection,
+        );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async updateSubSubsection(
+    user: RlsUserContext,
+    templateId: string,
+    subsubId: string,
+    dto: UpdateSubSubsectionDto,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            cannotModifyArchivedTemplate,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const subSubsection = await tx.templateSubSubsection.findFirst({
+          where: {
+            id: subsubId,
+            isDeleted: false,
+            subsection: { section: { templateId } },
+          },
+        });
+
+        if (!subSubsection) {
+          throw new HttpException(
+            subSubsectionNotFound,
+            HttpStatus.NOT_FOUND,
+          );
+        }
+
+        const updated = await tx.templateSubSubsection.update({
+          where: { id: subsubId },
+          data: {
+            title: dto.title ? dto.title.trim() : undefined,
+            sortOrder: dto.sortOrder !== undefined ? dto.sortOrder : undefined,
+          },
+        });
+
+        return response(
+          HttpStatus.OK,
+          subSubsectionUpdatedSuccessfully,
+          updated,
+        );
+      });
+    } catch (error) {
+      return errorResponse(
+        error.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        error.message || internalServerError,
+      );
+    }
+  }
+
+  async deleteSubSubsection(
+    user: RlsUserContext,
+    templateId: string,
+    subsubId: string,
+    companyId: string,
+  ) {
+    try {
+      this.checkManagerPermissions(user);
+
+      return await this.prisma.withRLS(user, async (tx) => {
+        const template = await tx.inspectionTemplate.findFirst({
+          where: { id: templateId, companyId, isDeleted: false },
+        });
+
+        if (!template) {
+          throw new HttpException(templateNotFound, HttpStatus.NOT_FOUND);
+        }
+
+        if (template.status === TemplateStatus.ARCHIVED) {
+          throw new HttpException(
+            cannotModifyArchivedTemplate,
+            HttpStatus.BAD_REQUEST,
+          );
+        }
+
+        const subSubsection = await tx.templateSubSubsection.findFirst({
+          where: {
+            id: subsubId,
+            isDeleted: false,
+            subsection: { section: { templateId } },
+          },
+        });
+
+        if (!subSubsection) {
+          throw new HttpException(
+            subSubsectionNotFound,
+            HttpStatus.NOT_FOUND,
+          );
+        }
+
+        // Soft delete sub-subsection
+        await tx.templateSubSubsection.update({
+          where: { id: subsubId },
+          data: { isDeleted: true },
+        });
+
+        // Cascade soft delete questions of this sub-subsection
+        await tx.templateQuestion.updateMany({
+          where: { subSubsectionId: subsubId, isDeleted: false },
+          data: { isDeleted: true, isActive: false },
+        });
+
+        return response(
+          HttpStatus.OK,
+          subSubsectionDeletedSuccessfully,
+          null,
+        );
       });
     } catch (error) {
       return errorResponse(
@@ -1352,7 +1716,14 @@ export class TemplatesService {
         const sections = await tx.templateSection.findMany({
           where: { templateId: source.id, isDeleted: false },
           include: {
-            subsections: { where: { isDeleted: false } },
+            subsections: {
+              where: { isDeleted: false },
+              include: {
+                subSubsections: {
+                  where: { isDeleted: false },
+                },
+              },
+            },
             questions: { where: { isActive: true, isDeleted: false } },
           },
         });
@@ -1368,6 +1739,8 @@ export class TemplatesService {
           });
 
           const subsectionMap = new Map<string, string>();
+          const subSubsectionMap = new Map<string, string>();
+
           for (const sub of section.subsections) {
             const createdSub = await tx.templateSubsection.create({
               data: {
@@ -1378,15 +1751,30 @@ export class TemplatesService {
               },
             });
             subsectionMap.set(sub.id, createdSub.id);
+
+            if (sub.subSubsections) {
+              for (const subsub of sub.subSubsections) {
+                const createdSubSub = await tx.templateSubSubsection.create({
+                  data: {
+                    subsectionId: createdSub.id,
+                    title: subsub.title,
+                    sortOrder: subsub.sortOrder,
+                  },
+                });
+                subSubsectionMap.set(subsub.id, createdSubSub.id);
+              }
+            }
           }
 
           for (const q of section.questions) {
             const targetSubId = q.subsectionId ? subsectionMap.get(q.subsectionId) : null;
+            const targetSubSubId = q.subSubsectionId ? subSubsectionMap.get(q.subSubsectionId) : null;
             await tx.templateQuestion.create({
               data: {
                 templateId: draft.id,
                 sectionId: createdSection.id,
                 subsectionId: targetSubId || null,
+                subSubsectionId: targetSubSubId || null,
                 code: q.code,
                 text: q.text,
                 guidanceNote: q.guidanceNote,

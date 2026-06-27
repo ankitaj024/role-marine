@@ -80,6 +80,7 @@ export class VesselAssignmentController {
   @ApiQuery({ name: 'type', required: false, type: String, description: 'Filter by Vessel/Assignment Type' })
   @ApiQuery({ name: 'status', required: false, type: String, description: 'Filter by Status (ACTIVE, INACTIVE, ON_ASSIGNMENT)' })
   @ApiQuery({ name: 'responsibility', required: false, enum: ['COMPLETED', 'INCOMPLETE'], description: 'Filter by Responsibility status' })
+  @ApiQuery({ name: 'sortOrder', required: false, enum: ['asc', 'desc'], description: 'Sort by vessel name (default: asc)' })
   @ApiResponse({ status: 200, description: 'Assignments retrieved successfully' })
   findAll(
     @Request() req: any,
@@ -90,6 +91,7 @@ export class VesselAssignmentController {
     @Query('type') type?: string,
     @Query('status') status?: string,
     @Query('responsibility') responsibility?: string,
+    @Query('sortOrder') sortOrder: 'asc' | 'desc' = 'asc',
   ) {
     const companyId = extractCompanyId(req);
     const roleName = req.user?.role?.name || req.user?.role;
@@ -106,6 +108,7 @@ export class VesselAssignmentController {
       type,
       status,
       responsibility,
+      sortOrder,
     );
   }
 

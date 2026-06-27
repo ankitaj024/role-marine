@@ -34,6 +34,14 @@ export class CreateQuestionDto {
   @IsOptional()
   subsectionId?: string;
 
+  @ApiPropertyOptional({
+    example: 'sub-subsection-uuid-here',
+    description: 'Target Sub-subsection ID',
+  })
+  @IsUUID()
+  @IsOptional()
+  subSubsectionId?: string;
+
   @ApiProperty({
     example: 'Are all main engine parameter alarms functional?',
     description: 'Question text',
