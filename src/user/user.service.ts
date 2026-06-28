@@ -393,11 +393,30 @@ export class UserService {
       }
 
       if (user.role?.name === ROLES.FLEET_MANAGER) {
-        if (user.fleetId) {
-          vesselWhereClauses.push({ fleetId: user.fleetId });
-        } else if (user.fleetName) {
-          // fallback: legacy string-based lookup
-          vesselWhereClauses.push({ fleet: { name: user.fleetName } });
+        const managedFleets = await this.prisma.fleet.findMany({
+          where: {
+            OR: [
+              { fleetManagerId: user.id },
+              ...(user.fleetId ? [{ id: user.fleetId }] : []),
+              ...(user.fleetName ? [{ name: user.fleetName }] : []),
+            ],
+            isDeleted: false,
+          },
+          select: { id: true },
+        });
+        const fleetIds = managedFleets.map((f) => f.id);
+
+        const fleetAssignments = await this.prisma.vesselAssignment.findMany({
+          where: {
+            fleetId: { in: fleetIds },
+            isDeleted: false,
+            status: 'ACTIVE',
+          },
+          select: { vesselId: true },
+        });
+        const fleetVesselIds = fleetAssignments.map((a) => a.vesselId);
+        if (fleetVesselIds.length > 0) {
+          vesselWhereClauses.push({ id: { in: fleetVesselIds } });
         }
       }
 

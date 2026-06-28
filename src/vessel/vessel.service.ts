@@ -566,26 +566,63 @@ export class VesselService {
 
         const assignedUser = await tx.user.findUnique({
           where: { id: userId },
+          include: { role: true },
         });
         if (!assignedUser) {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
-        const assignments = await tx.vesselAssignment.findMany({
-          where: {
-            OR: [
-              { techSupId: userId },
-              { marineSupId: userId },
-              { hseSupId: userId },
-              { dpaId: userId },
-              { vesselStaffId: userId },
-            ],
-            isDeleted: false,
-            status: 'ACTIVE',
-          },
-          select: { vesselId: true },
-        });
-        const vesselIds = assignments.map((a) => a.vesselId);
+        let vesselIds: string[] = [];
+        const roleName = assignedUser.role?.name;
+
+        if (roleName === ROLES.FLEET_MANAGER) {
+          const managedFleets = await tx.fleet.findMany({
+            where: {
+              OR: [
+                { fleetManagerId: assignedUser.id },
+                ...(assignedUser.fleetId ? [{ id: assignedUser.fleetId }] : []),
+              ],
+              isDeleted: false,
+            },
+            select: { id: true },
+          });
+          const fleetIds = managedFleets.map((f) => f.id);
+
+          const assignments = await tx.vesselAssignment.findMany({
+            where: {
+              fleetId: { in: fleetIds },
+              isDeleted: false,
+              status: 'ACTIVE',
+            },
+            select: { vesselId: true },
+          });
+          vesselIds = assignments.map((a) => a.vesselId);
+        } else if (
+          isSuperintendentOrDpa(roleName) ||
+          roleName === ROLES.VESSEL_STAFF
+        ) {
+          const assignments = await tx.vesselAssignment.findMany({
+            where: {
+              OR: [
+                { techSupId: userId },
+                { marineSupId: userId },
+                { hseSupId: userId },
+                { dpaId: userId },
+                { vesselStaffId: userId },
+              ],
+              isDeleted: false,
+              status: 'ACTIVE',
+            },
+            select: { vesselId: true },
+          });
+          vesselIds = assignments.map((a) => a.vesselId);
+        } else {
+          const vessels = await tx.vessel.findMany({
+            where: { companyId, isDeleted: false },
+            select: { id: true },
+          });
+          vesselIds = vessels.map((v) => v.id);
+        }
 
         const where: any = {
           id: { in: vesselIds },
