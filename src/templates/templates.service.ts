@@ -853,7 +853,7 @@ export class TemplatesService {
           }
           targetSectionId = dto.sectionId;
 
-          if (!dto.code) {
+          if (!dto.code || dto.code.trim().toUpperCase() === question.code) {
             const prefix = newSection.title
               .replace(/[^a-zA-Z]/g, '')
               .slice(0, 3)

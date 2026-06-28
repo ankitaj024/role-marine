@@ -22,7 +22,10 @@ import * as PgBoss from 'pg-boss';
           throw new Error('DATABASE_URL is not defined');
         }
 
-        const boss = new PgBoss(databaseUrl);
+        const boss = new PgBoss({
+          connectionString: databaseUrl,
+          ssl: { rejectUnauthorized: false },
+        });
 
         boss.on('error', (error) =>
           logger.error(`[PG-BOSS ERROR] ${error.message}`, error.stack),
