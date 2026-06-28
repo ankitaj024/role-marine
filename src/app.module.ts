@@ -32,6 +32,7 @@ import { PgBossModule } from './pg-boss/pg-boss.module';
 import { JobsModule } from './jobs/jobs.module';
 import { ReminderModule } from './reminder/reminder.module';
 import { VesselAssignmentModule } from './vessel-assignment/vessel-assignment.module';
+import { InspectionsModule } from './inspections/inspections.module';
 
 @Module({
   imports: [
@@ -80,6 +81,7 @@ import { VesselAssignmentModule } from './vessel-assignment/vessel-assignment.mo
     JobsModule,
     ReminderModule,
     VesselAssignmentModule,
+    InspectionsModule,
   ],
   controllers: [AppController],
   providers: [

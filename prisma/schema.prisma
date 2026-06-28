@@ -44,6 +44,7 @@ model company {
   inspectionTemplates   inspectionTemplate[]
   vesselAssignments     vesselAssignment[]        @relation("CompanyAssignments")
   assignmentHistories   vesselAssignmentHistory[] @relation("CompanyHistory")
+  inspections           inspection[]
 }
 
 model charterer {
@@ -103,6 +104,10 @@ model user {
   historyOldUser       vesselAssignmentHistory[] @relation("HistoryOldUser")
   historyNewUser       vesselAssignmentHistory[] @relation("HistoryNewUser")
   historyChangedBy     vesselAssignmentHistory[] @relation("HistoryChangedBy")
+  createdInspections   inspection[]              @relation("InspectionCreatedBy")
+  conductedInspections inspection[]              @relation("InspectionInspector")
+  closedInspections    inspection[]              @relation("InspectionClosedBy")
+  checklistAnswers     checklistAnswer[]         @relation("ChecklistAnsweredBy")
 }
 
 model role {
@@ -154,6 +159,7 @@ model vessel {
   master                      user?                     @relation("VesselMaster", fields: [masterId], references: [id])
   assignments                 vesselAssignment[]        @relation("VesselAssignments")
   assignmentHistories         vesselAssignmentHistory[] @relation("VesselHistory")
+  inspections                 inspection[]
 }
 
 model defect {
@@ -214,6 +220,8 @@ model defect {
   attachments               defectAttachment[]
   comments                  defectComment[]
   history                   defectStatusHistory[]
+  inspectionId              String?
+  inspection                inspection?               @relation(fields: [inspectionId], references: [id])
 }
 
 model defectComment {
@@ -537,10 +545,11 @@ model inspectionTemplate {
 
   groupId String? // Group identifier to link all versions of this template
 
-  company   company           @relation(fields: [companyId], references: [id])
-  createdBy user?             @relation(fields: [createdById], references: [id])
-  role      role?             @relation(fields: [roleId], references: [id])
-  sections  templateSection[]
+  company     company           @relation(fields: [companyId], references: [id])
+  createdBy   user?             @relation(fields: [createdById], references: [id])
+  role        role?             @relation(fields: [roleId], references: [id])
+  sections    templateSection[]
+  inspections inspection[]
 
   @@index([groupId])
 }
@@ -617,6 +626,7 @@ model templateQuestion {
   section       templateSection        @relation(fields: [sectionId], references: [id], onDelete: Cascade)
   subsection    templateSubsection?    @relation(fields: [subsectionId], references: [id], onDelete: SetNull)
   subSubsection templateSubSubsection? @relation(fields: [subSubsectionId], references: [id], onDelete: SetNull)
+  answers       checklistAnswer[]
 
   @@unique([sectionId, code])
 }
@@ -691,4 +701,80 @@ model vesselAssignmentHistory {
   oldUser   user?   @relation("HistoryOldUser", fields: [oldUserId], references: [id], onDelete: SetNull)
   newUser   user?   @relation("HistoryNewUser", fields: [newUserId], references: [id], onDelete: SetNull)
   changedBy user    @relation("HistoryChangedBy", fields: [changedById], references: [id], onDelete: Cascade)
+}
+
+enum InspectionStatus {
+  DRAFT
+  IN_PROGRESS
+  CLOSED
+}
+
+enum ChecklistAnswerValue {
+  OK
+  NOT_OK
+  OBSERVATION
+  NA
+}
+
+model inspection {
+  id                String            @id @default(uuid())
+  companyId         String
+  number            String            @db.VarChar(50)
+  vesselId          String
+  templateId        String?
+  type              InspectionType
+  status            InspectionStatus  @default(DRAFT)
+  inspectorId       String            // References user
+  inspectorName     String?           @db.VarChar(200)
+  inspectorCompany  String?           @db.VarChar(200)
+  port              String            @db.VarChar(200)
+  inspectionDate    DateTime          @db.Date
+  startTime         String?           @db.VarChar(10)
+  endTime           String?           @db.VarChar(10)
+  attendees         String[]
+  summary           String?           @db.Text
+  isExternal        Boolean           @default(false)
+  externalRef       String?           @db.VarChar(200)
+  pdfGeneratedAt    DateTime?
+  pdfUrl            String?           @db.VarChar(500)
+  closedAt          DateTime?
+  closedById        String?
+  createdById       String
+  isDeleted         Boolean           @default(false)
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  company           company             @relation(fields: [companyId], references: [id])
+  vessel            vessel              @relation(fields: [vesselId], references: [id])
+  template          inspectionTemplate? @relation(fields: [templateId], references: [id])
+  inspector         user                @relation("InspectionInspector", fields: [inspectorId], references: [id])
+  closedBy          user?               @relation("InspectionClosedBy", fields: [closedById], references: [id])
+  createdBy         user                @relation("InspectionCreatedBy", fields: [createdById], references: [id])
+  answers           checklistAnswer[]
+  defects           defect[]
+
+  @@unique([companyId, number])
+  @@index([companyId, vesselId])
+  @@index([companyId, status])
+  @@index([companyId, inspectionDate])
+}
+
+model checklistAnswer {
+  id           String                @id @default(uuid())
+  inspectionId String
+  questionId   String
+  answer       ChecklistAnswerValue?
+  note         String?               @db.Text
+  defectRef    String?               @db.VarChar(50)  // Defect number linked if NOT_OK
+  answeredAt   DateTime?
+  answeredBy   String?
+  createdAt    DateTime              @default(now())
+  updatedAt    DateTime              @updatedAt
+
+  inspection     inspection            @relation(fields: [inspectionId], references: [id], onDelete: Cascade)
+  question       templateQuestion      @relation(fields: [questionId], references: [id])
+  answeredByUser user?                 @relation("ChecklistAnsweredBy", fields: [answeredBy], references: [id])
+
+  @@unique([inspectionId, questionId])
+  @@index([inspectionId])
 }
