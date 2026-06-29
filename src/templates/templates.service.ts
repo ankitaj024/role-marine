@@ -744,11 +744,22 @@ export class TemplatesService {
           const prefix = section.title
             .replace(/[^a-zA-Z]/g, '')
             .slice(0, 3)
-            .toUpperCase();
-          const questionCount = await tx.templateQuestion.count({
+            .toUpperCase() || 'Q';
+          const existingQuestions = await tx.templateQuestion.findMany({
             where: { sectionId: dto.sectionId },
+            select: { code: true },
           });
-          const nextNumber = questionCount + 1;
+          let maxNumber = 0;
+          for (const q of existingQuestions) {
+            if (q.code.startsWith(prefix)) {
+              const numStr = q.code.slice(prefix.length);
+              const num = parseInt(numStr, 10);
+              if (!isNaN(num) && num > maxNumber) {
+                maxNumber = num;
+              }
+            }
+          }
+          const nextNumber = maxNumber + 1;
           const paddedNumber = String(nextNumber).padStart(3, '0');
           finalCode = `${prefix}${paddedNumber}`;
         }
@@ -853,15 +864,26 @@ export class TemplatesService {
           }
           targetSectionId = dto.sectionId;
 
-          if (!dto.code || dto.code.trim().toUpperCase() === question.code) {
+          if (!dto.code) {
             const prefix = newSection.title
               .replace(/[^a-zA-Z]/g, '')
               .slice(0, 3)
               .toUpperCase() || 'Q';
-            const questionCount = await tx.templateQuestion.count({
+            const existingQuestions = await tx.templateQuestion.findMany({
               where: { sectionId: dto.sectionId },
+              select: { code: true },
             });
-            const nextNumber = questionCount + 1;
+            let maxNumber = 0;
+            for (const q of existingQuestions) {
+              if (q.code.startsWith(prefix)) {
+                const numStr = q.code.slice(prefix.length);
+                const num = parseInt(numStr, 10);
+                if (!isNaN(num) && num > maxNumber) {
+                  maxNumber = num;
+                }
+              }
+            }
+            const nextNumber = maxNumber + 1;
             const paddedNumber = String(nextNumber).padStart(3, '0');
             finalCode = `${prefix}${paddedNumber}`;
           }
