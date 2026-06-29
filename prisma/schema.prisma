@@ -101,6 +101,11 @@ model user {
   hseAssignments       vesselAssignment[]        @relation("HseSupAssignment")
   dpaAssignments       vesselAssignment[]        @relation("DpaAssignment")
   staffAssignments     vesselAssignment[]        @relation("StaffAssignment")
+  masterAssignments         vesselAssignment[]        @relation("MasterAssignment")
+  chiefEngineerAssignments  vesselAssignment[]        @relation("ChiefEngineerAssignment")
+  secondEngineerAssignments vesselAssignment[]        @relation("SecondEngineerAssignment")
+  chiefOfficerAssignments   vesselAssignment[]        @relation("ChiefOfficerAssignment")
+  etoAssignments            vesselAssignment[]        @relation("EtoAssignment")
   historyOldUser       vesselAssignmentHistory[] @relation("HistoryOldUser")
   historyNewUser       vesselAssignmentHistory[] @relation("HistoryNewUser")
   historyChangedBy     vesselAssignmentHistory[] @relation("HistoryChangedBy")
@@ -663,6 +668,11 @@ model vesselAssignment {
   vesselStaffId   String?
   vesselStaffRank String?
   dpaId           String?
+  masterId        String?
+  chiefEngineerId String?
+  secondEngineerId String?
+  chiefOfficerId  String?
+  etoId           String?
   status          String    @default("ACTIVE")
   responsibility  String    @default("INCOMPLETE")
   effectiveFrom   DateTime?
@@ -680,6 +690,11 @@ model vesselAssignment {
   hseSup    user?   @relation("HseSupAssignment", fields: [hseSupId], references: [id], onDelete: SetNull)
   dpa       user?   @relation("DpaAssignment", fields: [dpaId], references: [id], onDelete: SetNull)
   staff     user?   @relation("StaffAssignment", fields: [vesselStaffId], references: [id], onDelete: SetNull)
+  master    user?   @relation("MasterAssignment", fields: [masterId], references: [id], onDelete: SetNull)
+  chiefEngineer user? @relation("ChiefEngineerAssignment", fields: [chiefEngineerId], references: [id], onDelete: SetNull)
+  secondEngineer user? @relation("SecondEngineerAssignment", fields: [secondEngineerId], references: [id], onDelete: SetNull)
+  chiefOfficer user?  @relation("ChiefOfficerAssignment", fields: [chiefOfficerId], references: [id], onDelete: SetNull)
+  eto       user?   @relation("EtoAssignment", fields: [etoId], references: [id], onDelete: SetNull)
 }
 
 model vesselAssignmentHistory {

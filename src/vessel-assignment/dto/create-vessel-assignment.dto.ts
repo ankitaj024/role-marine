@@ -47,6 +47,31 @@ export class CreateVesselAssignmentDto {
   @IsOptional()
   vesselStaffRank?: string;
 
+  @ApiProperty({ example: 'uuid-user-id', description: 'Master User ID', required: false })
+  @IsUUID()
+  @IsOptional()
+  masterId?: string;
+
+  @ApiProperty({ example: 'uuid-user-id', description: 'Chief Engineer User ID', required: false })
+  @IsUUID()
+  @IsOptional()
+  chiefEngineerId?: string;
+
+  @ApiProperty({ example: 'uuid-user-id', description: '2nd Engineer User ID', required: false })
+  @IsUUID()
+  @IsOptional()
+  secondEngineerId?: string;
+
+  @ApiProperty({ example: 'uuid-user-id', description: 'Chief Officer User ID', required: false })
+  @IsUUID()
+  @IsOptional()
+  chiefOfficerId?: string;
+
+  @ApiProperty({ example: 'uuid-user-id', description: 'ETO User ID', required: false })
+  @IsUUID()
+  @IsOptional()
+  etoId?: string;
+
   @ApiProperty({ example: 'uuid-user-id', description: 'DPA User ID', required: false })
   @IsUUID()
   @IsOptional()

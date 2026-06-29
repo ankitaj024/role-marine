@@ -174,6 +174,16 @@ export class UserService {
 
       // Assign to vessel assignment table if role is Vessel Staff
       if (newUser.role?.name === 'Vessel Staff' && createUserDto.vesselId) {
+        const rankToFieldMap: Record<string, string> = {
+          'Master': 'masterId',
+          'Chief Engineer': 'chiefEngineerId',
+          '2nd Engineer': 'secondEngineerId',
+          'Second Engineer': 'secondEngineerId',
+          'Chief Officer': 'chiefOfficerId',
+          'ETO': 'etoId',
+        };
+        const rankField = rankToFieldMap[createUserDto.vesselStaffRank || ''] || null;
+
         const existingAssignment = await this.prisma.vesselAssignment.findFirst({
           where: { 
             vesselId: createUserDto.vesselId, 
@@ -182,22 +192,26 @@ export class UserService {
           }
         });
 
+        const assignmentData: any = {
+          vesselStaffId: newUser.id,
+          vesselStaffRank: createUserDto.vesselStaffRank || null,
+        };
+        if (rankField) {
+          assignmentData[rankField] = newUser.id;
+        }
+
         if (existingAssignment) {
           await this.prisma.vesselAssignment.update({
             where: { id: existingAssignment.id },
-            data: { 
-              vesselStaffId: newUser.id,
-              vesselStaffRank: createUserDto.vesselStaffRank || null
-            }
+            data: assignmentData
           });
         } else {
           await this.prisma.vesselAssignment.create({
             data: {
               vesselId: createUserDto.vesselId,
               companyId: createUserDto.companyId,
-              vesselStaffId: newUser.id,
-              vesselStaffRank: createUserDto.vesselStaffRank || null,
-              status: 'ACTIVE'
+              status: 'ACTIVE',
+              ...assignmentData
             }
           });
         }
@@ -605,10 +619,24 @@ export class UserService {
 
           const targetVesselId = vId !== undefined ? vId : (currentAssignment?.vesselId || null);
 
+          const rankToFieldMap: Record<string, string> = {
+            'Master': 'masterId',
+            'Chief Engineer': 'chiefEngineerId',
+            '2nd Engineer': 'secondEngineerId',
+            'Second Engineer': 'secondEngineerId',
+            'Chief Officer': 'chiefOfficerId',
+            'ETO': 'etoId',
+          };
+
           if (currentAssignment && currentAssignment.vesselId !== targetVesselId) {
+            const prevRankField = rankToFieldMap[currentAssignment.vesselStaffRank || ''] || null;
             await this.prisma.vesselAssignment.update({
               where: { id: currentAssignment.id },
-              data: { vesselStaffId: null, vesselStaffRank: null }
+              data: { 
+                vesselStaffId: null, 
+                vesselStaffRank: null,
+                ...(prevRankField ? { [prevRankField]: null } : {}),
+              }
             });
           }
 
@@ -618,23 +646,28 @@ export class UserService {
             });
 
             const resolvedRank = vRank !== undefined ? vRank : (currentAssignment?.vesselStaffRank || null);
+            const rankField = rankToFieldMap[resolvedRank || ''] || null;
+
+            const assignmentData: any = {
+              vesselStaffId: id,
+              vesselStaffRank: resolvedRank,
+            };
+            if (rankField) {
+              assignmentData[rankField] = id;
+            }
 
             if (targetAssignment) {
               await this.prisma.vesselAssignment.update({
                 where: { id: targetAssignment.id },
-                data: { 
-                  vesselStaffId: id, 
-                  vesselStaffRank: resolvedRank
-                }
+                data: assignmentData
               });
             } else {
               await this.prisma.vesselAssignment.create({
                 data: {
                   vesselId: targetVesselId,
                   companyId: updatedUser.companyId,
-                  vesselStaffId: id,
-                  vesselStaffRank: resolvedRank,
-                  status: 'ACTIVE'
+                  status: 'ACTIVE',
+                  ...assignmentData
                 }
               });
             }
@@ -692,10 +725,37 @@ export class UserService {
       };
       const roleField = roleFieldMap[user.role?.name];
       if (roleField) {
-        await this.prisma.vesselAssignment.updateMany({
-          where: { [roleField]: id, isDeleted: false },
-          data: { [roleField]: null },
-        });
+        if (roleField === 'vesselStaffId') {
+          await this.prisma.vesselAssignment.updateMany({
+            where: { vesselStaffId: id, isDeleted: false },
+            data: { vesselStaffId: null, vesselStaffRank: null }
+          });
+          await this.prisma.vesselAssignment.updateMany({
+            where: { masterId: id, isDeleted: false },
+            data: { masterId: null }
+          });
+          await this.prisma.vesselAssignment.updateMany({
+            where: { chiefEngineerId: id, isDeleted: false },
+            data: { chiefEngineerId: null }
+          });
+          await this.prisma.vesselAssignment.updateMany({
+            where: { secondEngineerId: id, isDeleted: false },
+            data: { secondEngineerId: null }
+          });
+          await this.prisma.vesselAssignment.updateMany({
+            where: { chiefOfficerId: id, isDeleted: false },
+            data: { chiefOfficerId: null }
+          });
+          await this.prisma.vesselAssignment.updateMany({
+            where: { etoId: id, isDeleted: false },
+            data: { etoId: null }
+          });
+        } else {
+          await this.prisma.vesselAssignment.updateMany({
+            where: { [roleField]: id, isDeleted: false },
+            data: { [roleField]: null },
+          });
+        }
       }
 
       let deletedUser;
