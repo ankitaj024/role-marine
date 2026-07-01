@@ -33,3 +33,12 @@ export const cleanDefectNumber = (defectNumber: string): string => {
   return defectNumber;
 };
 
+export const getSectionPrefix = (index: number): string => {
+  let letter = '';
+  let temp = index;
+  while (temp >= 0) {
+    letter = String.fromCharCode((temp % 26) + 65) + letter;
+    temp = Math.floor(temp / 26) - 1;
+  }
+  return letter;
+};

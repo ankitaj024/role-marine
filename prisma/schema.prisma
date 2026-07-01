@@ -781,6 +781,7 @@ model checklistAnswer {
   answer       ChecklistAnswerValue?
   note         String?               @db.Text
   defectRef    String?               @db.VarChar(50)  // Defect number linked if NOT_OK
+  imageUrl     String?
   answeredAt   DateTime?
   answeredBy   String?
   createdAt    DateTime              @default(now())

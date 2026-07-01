@@ -572,8 +572,16 @@ export class VesselService {
           throw new HttpException(userNotFoundWithId, HttpStatus.NOT_FOUND);
         }
 
-        let vesselIds: string[] = [];
         const roleName = assignedUser.role?.name;
+        const where: any = {
+          companyId,
+          isDeleted: false,
+          status: 'ACTIVE',
+          vessel: {
+            isDeleted: false,
+            vesselName: { contains: search, mode: 'insensitive' },
+          },
+        };
 
         if (roleName === ROLES.FLEET_MANAGER) {
           const managedFleets = await tx.fleet.findMany({
@@ -587,80 +595,104 @@ export class VesselService {
             select: { id: true },
           });
           const fleetIds = managedFleets.map((f) => f.id);
-
-          const assignments = await tx.vesselAssignment.findMany({
-            where: {
-              fleetId: { in: fleetIds },
-              isDeleted: false,
-              status: 'ACTIVE',
-            },
-            select: { vesselId: true },
-          });
-          vesselIds = assignments.map((a) => a.vesselId);
+          where.fleetId = { in: fleetIds };
         } else if (
           isSuperintendentOrDpa(roleName) ||
           roleName === ROLES.VESSEL_STAFF
         ) {
-          const assignments = await tx.vesselAssignment.findMany({
-            where: {
-              OR: [
-                { techSupId: userId },
-                { marineSupId: userId },
-                { hseSupId: userId },
-                { dpaId: userId },
-                { vesselStaffId: userId },
-              ],
-              isDeleted: false,
-              status: 'ACTIVE',
-            },
-            select: { vesselId: true },
-          });
-          vesselIds = assignments.map((a) => a.vesselId);
-        } else {
-          const vessels = await tx.vessel.findMany({
-            where: { companyId, isDeleted: false },
-            select: { id: true },
-          });
-          vesselIds = vessels.map((v) => v.id);
+          where.OR = [
+            { techSupId: userId },
+            { marineSupId: userId },
+            { hseSupId: userId },
+            { dpaId: userId },
+            { vesselStaffId: userId },
+            { masterId: userId },
+            { chiefEngineerId: userId },
+            { secondEngineerId: userId },
+            { chiefOfficerId: userId },
+            { etoId: userId },
+          ];
         }
 
-        const where: any = {
-          id: { in: vesselIds },
-          OR: [{ vesselName: { contains: search, mode: 'insensitive' } }],
-          companyId,
-        };
-
-        const [vessels, total] = await Promise.all([
-          tx.vessel.findMany({
+        const [assignments, total] = await Promise.all([
+          tx.vesselAssignment.findMany({
             skip: (page - 1) * limit,
             take: limit,
             where,
-            orderBy: { vesselName: sortByName },
+            orderBy: {
+              vessel: {
+                vesselName: sortByName,
+              },
+            },
             include: {
-              fleet: true,
-              assignments: {
-                where: { isDeleted: false, status: 'ACTIVE' },
+              vessel: {
                 include: {
-                  techSup: {
-                    select: {
-                      id: true,
-                      name: true,
-                      role: { select: { id: true, name: true } },
-                    },
-                  },
+                  fleet: true,
+                },
+              },
+              fleet: true,
+              techSup: {
+                select: {
+                  id: true,
+                  name: true,
+                  role: { select: { id: true, name: true } },
+                },
+              },
+              master: {
+                select: {
+                  id: true,
+                  name: true,
+                  role: { select: { id: true, name: true } },
+                },
+              },
+              chiefEngineer: {
+                select: {
+                  id: true,
+                  name: true,
+                  role: { select: { id: true, name: true } },
+                },
+              },
+              secondEngineer: {
+                select: {
+                  id: true,
+                  name: true,
+                  role: { select: { id: true, name: true } },
+                },
+              },
+              chiefOfficer: {
+                select: {
+                  id: true,
+                  name: true,
+                  role: { select: { id: true, name: true } },
+                },
+              },
+              eto: {
+                select: {
+                  id: true,
+                  name: true,
+                  role: { select: { id: true, name: true } },
                 },
               },
             },
           }),
-          tx.vessel.count({ where }),
+          tx.vesselAssignment.count({ where }),
         ]);
 
-        const mappedVessels = vessels.map((v: any) => {
-          const activeTechSup = v.assignments?.[0]?.techSup || null;
-          const { assignments, ...rest } = v;
+        const mappedVessels = assignments.map((a: any) => {
+          const v = a.vessel;
           return {
-            ...rest,
-            assignedTo: activeTechSup,
+            ...v,
+            fleet: a.fleet || v?.fleet || null,
+            assignedTo: a.techSup || null,
+            master: a.master || null,
+            chiefEngineer: a.chiefEngineer || null,
+            secondEngineer: a.secondEngineer || null,
+            chiefOfficer: a.chiefOfficer || null,
+            eto: a.eto || null,
+            assignmentId: a.id,
+            responsibility: a.responsibility,
+            effectiveFrom: a.effectiveFrom,
+            notes: a.notes,
           };
         });
 
@@ -759,6 +791,11 @@ export class VesselService {
                 { hseSupId: userId },
                 { dpaId: userId },
                 { vesselStaffId: userId },
+                { masterId: userId },
+                { chiefEngineerId: userId },
+                { secondEngineerId: userId },
+                { chiefOfficerId: userId },
+                { etoId: userId },
               ],
               isDeleted: false,
               status: 'ACTIVE',

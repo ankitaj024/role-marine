@@ -21,4 +21,9 @@ export class SaveChecklistAnswerDto {
   @IsOptional()
   @IsString()
   defectRef?: string;
+
+  @ApiPropertyOptional({ description: 'Optional image/photo evidence URL' })
+  @IsOptional()
+  @IsString()
+  imageUrl?: string;
 }

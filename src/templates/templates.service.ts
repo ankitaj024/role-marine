@@ -17,7 +17,7 @@ import {
   RlsUserContext,
   getRoleName,
 } from '../common/interfaces/rls-user-context.interface';
-import { response, errorResponse } from '../utils/common';
+import { response, errorResponse, getSectionPrefix } from '../utils/common';
 import {
   internalServerError,
   pleaseProvideValidId,
@@ -741,10 +741,13 @@ export class TemplatesService {
 
         let finalCode = dto.code ? dto.code.trim().toUpperCase() : '';
         if (!finalCode) {
-          const prefix = section.title
-            .replace(/[^a-zA-Z]/g, '')
-            .slice(0, 3)
-            .toUpperCase() || 'Q';
+          const allSections = await tx.templateSection.findMany({
+            where: { templateId, isDeleted: false },
+            orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+            select: { id: true },
+          });
+          const sectionIndex = allSections.findIndex((s) => s.id === dto.sectionId);
+          const prefix = getSectionPrefix(sectionIndex !== -1 ? sectionIndex : 0);
           const existingQuestions = await tx.templateQuestion.findMany({
             where: { sectionId: dto.sectionId },
             select: { code: true },
@@ -865,10 +868,13 @@ export class TemplatesService {
           targetSectionId = dto.sectionId;
 
           if (!dto.code) {
-            const prefix = newSection.title
-              .replace(/[^a-zA-Z]/g, '')
-              .slice(0, 3)
-              .toUpperCase() || 'Q';
+            const allSections = await tx.templateSection.findMany({
+              where: { templateId, isDeleted: false },
+              orderBy: [{ sortOrder: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
+              select: { id: true },
+            });
+            const sectionIndex = allSections.findIndex((s) => s.id === dto.sectionId);
+            const prefix = getSectionPrefix(sectionIndex !== -1 ? sectionIndex : 0);
             const existingQuestions = await tx.templateQuestion.findMany({
               where: { sectionId: dto.sectionId },
               select: { code: true },

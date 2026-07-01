@@ -28,6 +28,7 @@ import { InspectionsService } from './inspections.service';
 import { CreateInspectionDto } from './dto/create-inspection.dto';
 import { UpdateInspectionDto } from './dto/update-inspection.dto';
 import { SaveChecklistAnswerDto } from './dto/save-answer.dto';
+import { CloseInspectionDto } from './dto/close-inspection.dto';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { RolesGuard } from '../auth/guards/roles.guard';
 import { Roles } from '../auth/decorator/roles.decorator';
@@ -160,10 +161,15 @@ export class InspectionsController {
   @Roles(ROLES.SUPERINTENDENT, ROLES.FLEET_MANAGER, ROLES.SUPER_ADMIN, ROLES.SYSTEM_ADMINISTRATOR, ROLES.HSSEQ_MANAGER_DPA)
   @ApiOperation({ summary: 'Close an inspection and finalize report' })
   @ApiParam({ name: 'id', type: String, description: 'Inspection ID' })
+  @ApiBody({ type: CloseInspectionDto })
   @ApiResponse({ status: 200, description: 'Inspection closed successfully' })
   @ApiResponse({ status: 400, description: 'Cannot close: open defects exist' })
-  close(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
-    return this.inspectionsService.close(req.user, id);
+  close(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Body() closeInspectionDto: CloseInspectionDto,
+    @Request() req: any,
+  ) {
+    return this.inspectionsService.close(req.user, id, closeInspectionDto);
   }
 
   @Delete(':id')

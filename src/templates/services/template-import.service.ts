@@ -13,6 +13,7 @@ import {
 } from '@prisma/client';
 import * as XLSX from 'xlsx';
 import { randomUUID } from 'crypto';
+import { getSectionPrefix } from '../../utils/common';
 
 @Injectable()
 export class TemplateImportService {
@@ -287,10 +288,9 @@ export class TemplateImportService {
         const nextIdx = sectionQuestionIndex.get(sectionId)!;
         sectionQuestionIndex.set(sectionId, nextIdx + 1);
 
-        const prefix = sectionName
-          .replace(/[^a-zA-Z]/g, '')
-          .substring(0, 3)
-          .toUpperCase() || 'Q';
+        const sectionKeys = Array.from(sectionTitleToId.keys());
+        const sectionIndex = sectionKeys.indexOf(normSectionName);
+        const prefix = getSectionPrefix(sectionIndex !== -1 ? sectionIndex : 0);
         const paddedNumber = String(nextIdx).padStart(3, '0');
         const qCode = `${prefix}${paddedNumber}`;
 

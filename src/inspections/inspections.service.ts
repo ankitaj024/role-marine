@@ -4,6 +4,7 @@ import { RlsUserContext } from '../common/interfaces/rls-user-context.interface'
 import { CreateInspectionDto } from './dto/create-inspection.dto';
 import { UpdateInspectionDto } from './dto/update-inspection.dto';
 import { SaveChecklistAnswerDto } from './dto/save-answer.dto';
+import { CloseInspectionDto } from './dto/close-inspection.dto';
 import { InspectionStatus, InspectionType, ChecklistAnswerValue } from '@prisma/client';
 import { ROLES, isSuperintendentOrDpa } from '../utils/roles.constant';
 import { response, errorResponse } from '../utils/common';
@@ -60,6 +61,11 @@ export class InspectionsService {
             { hseSupId: userId },
             { dpaId: userId },
             { vesselStaffId: userId },
+            { masterId: userId },
+            { chiefEngineerId: userId },
+            { secondEngineerId: userId },
+            { chiefOfficerId: userId },
+            { etoId: userId },
           ],
           isDeleted: false,
           status: 'ACTIVE',
@@ -416,6 +422,7 @@ export class InspectionsService {
             answer: dto.answer || null,
             note: dto.note || null,
             defectRef: dto.defectRef || null,
+            imageUrl: dto.imageUrl || null,
             answeredAt: new Date(),
             answeredBy: user.id,
           },
@@ -425,6 +432,7 @@ export class InspectionsService {
             answer: dto.answer || null,
             note: dto.note || null,
             defectRef: dto.defectRef || null,
+            imageUrl: dto.imageUrl || null,
             answeredAt: new Date(),
             answeredBy: user.id,
           },
@@ -515,7 +523,7 @@ export class InspectionsService {
   }
 
   // Close inspection (validating no open defects/findings exist)
-  async close(user: RlsUserContext, id: string) {
+  async close(user: RlsUserContext, id: string, dto?: CloseInspectionDto) {
     try {
       const result = await this.prisma.withRLS(user, async (tx) => {
         const roleName = user.role?.name || '';
@@ -559,6 +567,7 @@ export class InspectionsService {
             status: InspectionStatus.CLOSED,
             closedAt: new Date(),
             closedById: user.id,
+            summary: dto?.summary !== undefined ? dto.summary : undefined,
           },
           include: {
             vessel: { select: { id: true, vesselName: true, vesselType: true } },
