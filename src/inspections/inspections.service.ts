@@ -522,6 +522,96 @@ export class InspectionsService {
     }
   }
 
+  // Get overview stats for a company's inspections (with optional filters)
+  async getOverviewStats(
+    user: RlsUserContext,
+    companyId: string,
+    vesselId?: string,
+    fromDate?: string,
+    toDate?: string,
+  ) {
+    try {
+      const result = await this.prisma.withRLS(user, async (tx) => {
+        const roleName = user.role?.name || '';
+        const authorizedVesselIds = await this.getAuthorizedVesselIds(tx, user.id, companyId, roleName);
+
+        const where: any = {
+          companyId,
+          isDeleted: false,
+          vesselId: { in: authorizedVesselIds },
+        };
+
+        if (vesselId) {
+          if (!authorizedVesselIds.includes(vesselId)) {
+            throw new HttpException('Unauthorized to view this vessel inspections', HttpStatus.FORBIDDEN);
+          }
+          where.vesselId = vesselId;
+        }
+
+        if (fromDate) where.inspectionDate = { ...where.inspectionDate, gte: new Date(fromDate) };
+        if (toDate) where.inspectionDate = { ...where.inspectionDate, lte: new Date(toDate) };
+
+        const inspections = await tx.inspection.findMany({
+          where,
+          include: {
+            answers: {
+              select: {
+                answer: true,
+              },
+            },
+          },
+        });
+
+        const total = inspections.length;
+        const open = inspections.filter((i) => i.status === InspectionStatus.DRAFT).length;
+        const inProgress = inspections.filter((i) => i.status === InspectionStatus.IN_PROGRESS).length;
+        const submitted = inspections.filter((i) => i.status === InspectionStatus.CLOSED && !i.isExternal).length;
+        const closed = inspections.filter((i) => i.status === InspectionStatus.CLOSED && i.isExternal).length;
+        const external = inspections.filter((i) => i.isExternal).length;
+
+        let satisfactory = 0;
+        let poor = 0;
+
+        inspections.forEach((inspection) => {
+          const answers = inspection.answers || [];
+          const totalAnswers = answers.length;
+          if (totalAnswers > 0) {
+            const ok = answers.filter((a) => a.answer === ChecklistAnswerValue.OK).length;
+            const na = answers.filter((a) => a.answer === ChecklistAnswerValue.NA).length;
+            const pctOk = Math.round(((ok + na) / totalAnswers) * 100);
+            if (pctOk >= 70) {
+              satisfactory++;
+            } else {
+              poor++;
+            }
+          }
+        });
+
+        const totalRated = satisfactory + poor;
+        const satisfactoryRate = totalRated > 0 ? Math.round((satisfactory / totalRated) * 100) : 0;
+
+        return {
+          total,
+          open,
+          inProgress,
+          submitted,
+          closed,
+          external,
+          satisfactoryRate,
+          satisfactoryCount: satisfactory,
+          poorCount: poor,
+        };
+      });
+
+      return response(HttpStatus.OK, 'Inspection overview stats calculated successfully', result);
+    } catch (err) {
+      return errorResponse(
+        err.status || HttpStatus.INTERNAL_SERVER_ERROR,
+        err.message || 'Failed to calculate inspection overview stats',
+      );
+    }
+  }
+
   // Close inspection (validating no open defects/findings exist)
   async close(user: RlsUserContext, id: string, dto?: CloseInspectionDto) {
     try {

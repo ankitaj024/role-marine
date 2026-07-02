@@ -105,6 +105,33 @@ export class InspectionsController {
     );
   }
 
+  @Get('overview/stats')
+  @ApiOperation({ summary: 'Get overview statistics for inspections (total, status breakdowns, satisfactory rate)' })
+  @ApiQuery({ name: 'companyId', required: false, type: String, description: 'Optional Company ID (Super Admin only)' })
+  @ApiQuery({ name: 'vesselId', required: false, type: String, description: 'Optional Vessel ID filter' })
+  @ApiQuery({ name: 'fromDate', required: false, type: String, description: 'Filter inspections on or after (YYYY-MM-DD)' })
+  @ApiQuery({ name: 'toDate', required: false, type: String, description: 'Filter inspections on or before (YYYY-MM-DD)' })
+  @ApiResponse({ status: 200, description: 'Overview statistics calculated successfully' })
+  async getOverviewStats(
+    @Request() req: any,
+    @Query('companyId') companyIdQuery?: string,
+    @Query('vesselId') vesselId?: string,
+    @Query('fromDate') fromDate?: string,
+    @Query('toDate') toDate?: string,
+  ) {
+    const companyId = extractCompanyId(req);
+    if (!companyId) {
+      throw new HttpException(companyIdRequired, HttpStatus.BAD_REQUEST);
+    }
+    return this.inspectionsService.getOverviewStats(
+      req.user,
+      companyId,
+      vesselId,
+      fromDate,
+      toDate,
+    );
+  }
+
   @Get(':id')
   @ApiOperation({ summary: 'Get inspection detail by ID' })
   @ApiParam({ name: 'id', type: String, description: 'Inspection ID' })
