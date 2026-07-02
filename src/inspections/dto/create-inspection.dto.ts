@@ -10,6 +10,7 @@ import {
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { InspectionType } from '@prisma/client';
 
+
 export class CreateInspectionDto {
   @ApiProperty({ description: 'Vessel ID' })
   @IsUUID()
