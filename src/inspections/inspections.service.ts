@@ -410,6 +410,13 @@ export class InspectionsService {
           throw new HttpException('Cannot update answers for a closed inspection', HttpStatus.BAD_REQUEST);
         }
 
+        if (inspection.status === InspectionStatus.DRAFT) {
+          await tx.inspection.update({
+            where: { id: inspectionId },
+            data: { status: InspectionStatus.IN_PROGRESS },
+          });
+        }
+
         // Upsert checklistAnswer
         return tx.checklistAnswer.upsert({
           where: {
@@ -495,21 +502,32 @@ export class InspectionsService {
           select: { answer: true },
         });
 
-        const total = answers.length;
+        let totalQuestions = answers.length;
+        if (inspection.templateId) {
+          const templateQuestions = await tx.templateQuestion.count({
+            where: {
+              templateId: inspection.templateId,
+              isDeleted: false,
+              isActive: true,
+            },
+          });
+          totalQuestions = templateQuestions;
+        }
+
         const ok = answers.filter((a) => a.answer === ChecklistAnswerValue.OK).length;
         const notOk = answers.filter((a) => a.answer === ChecklistAnswerValue.NOT_OK).length;
         const obs = answers.filter((a) => a.answer === ChecklistAnswerValue.OBSERVATION).length;
         const na = answers.filter((a) => a.answer === ChecklistAnswerValue.NA).length;
-        const unanswered = total - ok - notOk - obs - na;
+        const unanswered = totalQuestions - ok - notOk - obs - na;
 
         return {
-          total,
+          total: totalQuestions,
           ok,
           notOk,
           obs,
           na,
-          unanswered,
-          pctOk: total > 0 ? Math.round(((ok + na) / total) * 100) : 0,
+          unanswered: unanswered > 0 ? unanswered : 0,
+          pctOk: totalQuestions > 0 ? Math.round(((ok + na) / totalQuestions) * 100) : 0,
         };
       });
 
