@@ -676,6 +676,7 @@ export class InspectionsService {
             closedAt: new Date(),
             closedById: user.id,
             summary: dto?.summary !== undefined ? dto.summary : undefined,
+            condition: dto?.condition !== undefined ? dto.condition : undefined,
           },
           include: {
             vessel: { select: { id: true, vesselName: true, vesselType: true } },

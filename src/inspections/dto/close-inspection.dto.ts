@@ -6,4 +6,9 @@ export class CloseInspectionDto {
   @IsOptional()
   @IsString()
   summary?: string;
+
+  @ApiPropertyOptional({ description: 'Condition notes for conditional closure. Empty/null means unconditional.' })
+  @IsOptional()
+  @IsString()
+  condition?: string;
 }

@@ -750,6 +750,7 @@ model inspection {
   summary           String?           @db.Text
   isExternal        Boolean           @default(false)
   externalRef       String?           @db.VarChar(200)
+  condition         String?           @db.Text
   pdfGeneratedAt    DateTime?
   pdfUrl            String?           @db.VarChar(500)
   closedAt          DateTime?
