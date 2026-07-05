@@ -8,6 +8,7 @@ import { CloseInspectionDto } from './dto/close-inspection.dto';
 import { InspectionStatus, InspectionType, ChecklistAnswerValue } from '@prisma/client';
 import { ROLES, isSuperintendentOrDpa } from '../utils/roles.constant';
 import { response, errorResponse } from '../utils/common';
+import { generateInspectionPDF } from './pdf-generator';
 
 @Injectable()
 export class InspectionsService {
@@ -734,6 +735,139 @@ export class InspectionsService {
       return errorResponse(
         err.status || HttpStatus.INTERNAL_SERVER_ERROR,
         err.message || 'Failed to delete inspection',
+      );
+    }
+  }
+
+  async downloadReport(user: RlsUserContext, id: string) {
+    try {
+      const result = await this.prisma.withRLS(user, async (tx) => {
+        const roleName = user.role?.name || '';
+        const authorizedVesselIds = await this.getAuthorizedVesselIds(tx, user.id, user.companyId, roleName);
+
+        const inspection = await tx.inspection.findFirst({
+          where: { id, companyId: user.companyId, isDeleted: false },
+          include: {
+            vessel: true,
+            inspector: { select: { id: true, name: true, email: true } },
+            createdBy: { select: { id: true, name: true, email: true } },
+            closedBy: { select: { id: true, name: true, email: true } },
+            company: true,
+            defects: {
+              where: { isDeleted: false },
+              include: {
+                assignedTo: { select: { id: true, name: true } },
+              },
+            },
+            answers: {
+              include: {
+                question: {
+                  include: {
+                    section: true,
+                  },
+                },
+              },
+            },
+            template: true,
+          },
+        });
+
+        if (!inspection) {
+          throw new HttpException('Inspection not found', HttpStatus.NOT_FOUND);
+        }
+
+        if (!authorizedVesselIds.includes(inspection.vesselId)) {
+          throw new HttpException('Access denied to this inspection', HttpStatus.FORBIDDEN);
+        }
+
+        // Calculate stats
+        const totalFindings = inspection.defects.length;
+        const openDefects = inspection.defects.filter((d: any) => d.status === 'OPEN').length;
+        const closedDefects = inspection.defects.filter((d: any) => d.status === 'CLOSED').length;
+        const criticalOpen = inspection.defects.filter(
+          (d: any) => d.status === 'OPEN' && (d.severity === 'HIGH' || d.severity === 'CRITICAL'),
+        ).length;
+        
+        const now = new Date();
+        const overdue = inspection.defects.filter(
+          (d: any) => d.status === 'OPEN' && d.targetCloseDate && new Date(d.targetCloseDate) < now,
+        ).length;
+
+        // Map findings details
+        const findings = inspection.defects.map((d: any) => {
+          // Find if there's a checklist answer with this defect
+          const linkedAnswer = inspection.answers.find((a: any) => a.defectRef === d.defectNumber);
+          const sectionTitle = linkedAnswer?.question?.section?.title || 'General';
+
+          return {
+            number: d.defectNumber,
+            severity: d.severity,
+            section: sectionTitle,
+            title: d.title,
+            status: d.status,
+            category: d.defectCategory || d.equipmentCategory || 'HSE',
+            targetDate: d.targetCloseDate,
+            assignedTo: d.assignedTo?.name || 'Unassigned',
+            description: d.descriptionOfDefect || d.title,
+          };
+        });
+
+        const templateName = inspection.template?.name || 'N/A';
+
+        const dbUser = await tx.user.findFirst({
+          where: { id: user.id },
+          select: { name: true },
+        });
+        const generatedBy = dbUser?.name || 'System User';
+
+        // Map checklist answers
+        const mappedAnswers = inspection.answers.map((a: any) => ({
+          code: a.question.code,
+          text: a.question.text,
+          answer: a.answer || 'Unanswered',
+          note: a.note || undefined,
+        }));
+
+        const pdfInput = {
+          number: inspection.number,
+          vesselName: inspection.vessel.vesselName,
+          vesselType: inspection.vessel.vesselType || undefined,
+          inspectionType: inspection.type,
+          inspectionDate: inspection.inspectionDate,
+          port: inspection.port,
+          generatedBy,
+          generatedAt: new Date(),
+          inspectorName: inspection.inspectorName || inspection.inspector?.name || undefined,
+          inspectorCompany: inspection.inspectorCompany || undefined,
+          companyName: inspection.company.name,
+          status: inspection.status,
+          templateName,
+          summary: inspection.summary || undefined,
+          condition: inspection.condition || undefined,
+          stats: {
+            totalFindings,
+            openDefects,
+            closedDefects,
+            criticalOpen,
+            overdue,
+          },
+          findings,
+          isExternal: inspection.isExternal,
+          answers: mappedAnswers,
+        };
+
+        const buffer = await generateInspectionPDF(pdfInput);
+        return {
+          buffer,
+          filename: `Inspection-Report-${inspection.number}.pdf`,
+        };
+      });
+
+      return result;
+    } catch (err) {
+      throw new HttpException(
+        err.message || 'Failed to generate inspection report PDF',
+        err.status || HttpStatus.INTERNAL_SERVER_ERROR,
       );
     }
   }

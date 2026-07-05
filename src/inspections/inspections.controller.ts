@@ -14,7 +14,9 @@ import {
   DefaultValuePipe,
   HttpException,
   HttpStatus,
+  Res,
 } from '@nestjs/common';
+import { Response } from 'express';
 import {
   ApiTags,
   ApiOperation,
@@ -139,6 +141,25 @@ export class InspectionsController {
   @ApiResponse({ status: 404, description: 'Inspection not found' })
   findOne(@Param('id', new ParseUUIDPipe()) id: string, @Request() req: any) {
     return this.inspectionsService.findOne(req.user, id);
+  }
+
+  @Get(':id/report')
+  @ApiOperation({ summary: 'Download inspection report PDF' })
+  @ApiParam({ name: 'id', type: String, description: 'Inspection ID' })
+  @ApiResponse({ status: 200, description: 'Inspection report PDF generated and downloaded' })
+  @ApiResponse({ status: 404, description: 'Inspection not found' })
+  async downloadReport(
+    @Param('id', new ParseUUIDPipe()) id: string,
+    @Request() req: any,
+    @Res() res: Response,
+  ) {
+    const { buffer, filename } = await this.inspectionsService.downloadReport(req.user, id);
+    res.set({
+      'Content-Type': 'application/pdf',
+      'Content-Disposition': `attachment; filename="${filename}"`,
+      'Content-Length': buffer.length,
+    });
+    res.end(buffer);
   }
 
   @Patch(':id')
