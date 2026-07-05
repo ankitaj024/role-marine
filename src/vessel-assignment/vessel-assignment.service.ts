@@ -493,54 +493,55 @@ export class VesselAssignmentService {
         let affectedCount = 0;
 
         if (dto.roleToReassign === 'Fleet Manager') {
-          // 1. Update the fleet manager on the fleet record itself
-          if (fleet.fleetManagerId === dto.replaceUserId || fleet.fleetManagerId === null) {
+          // Only update and log if the manager is actually changing
+          if (fleet.fleetManagerId !== dto.withUserId) {
+            // 1. Update the fleet manager on the fleet record itself
             await tx.fleet.update({
               where: { id: dto.fleetId },
               data: { fleetManagerId: dto.withUserId || null },
             });
-          }
 
-          // 2. Log history for all vessels in the fleet
-          const vessels = await tx.vessel.findMany({
-            where: {
-              fleetId: dto.fleetId,
-              companyId,
-              isDeleted: false,
-            },
-          });
+            // 2. Log history for all vessels in the fleet
+            const vessels = await tx.vessel.findMany({
+              where: {
+                fleetId: dto.fleetId,
+                companyId,
+                isDeleted: false,
+              },
+            });
 
-          if (vessels.length > 0) {
-            const historyRecords = [];
-            for (const vessel of vessels) {
-              const assignment = await tx.vesselAssignment.findFirst({
-                where: {
+            if (vessels.length > 0) {
+              const historyRecords = [];
+              for (const vessel of vessels) {
+                const assignment = await tx.vesselAssignment.findFirst({
+                  where: {
+                    vesselId: vessel.id,
+                    companyId,
+                    isDeleted: false,
+                  },
+                });
+
+                historyRecords.push({
+                  assignmentId: assignment ? assignment.id : null,
                   vesselId: vessel.id,
                   companyId,
-                  isDeleted: false,
-                },
-              });
+                  roleName: 'Fleet Manager',
+                  oldUserId: fleet.fleetManagerId,
+                  newUserId: dto.withUserId || null,
+                  changedById: user.id,
+                  effectiveFrom: effectiveDate,
+                  reasonForChange: dto.reasonForChange || null,
+                  notes: dto.notes || null,
+                });
+              }
 
-              historyRecords.push({
-                assignmentId: assignment ? assignment.id : null,
-                vesselId: vessel.id,
-                companyId,
-                roleName: 'Fleet Manager',
-                oldUserId: fleet.fleetManagerId,
-                newUserId: dto.withUserId || null,
-                changedById: user.id,
-                effectiveFrom: effectiveDate,
-                reasonForChange: dto.reasonForChange || null,
-                notes: dto.notes || null,
-              });
+              if (historyRecords.length > 0) {
+                await tx.vesselAssignmentHistory.createMany({
+                  data: historyRecords,
+                });
+              }
+              affectedCount = vessels.length;
             }
-
-            if (historyRecords.length > 0) {
-              await tx.vesselAssignmentHistory.createMany({
-                data: historyRecords,
-              });
-            }
-            affectedCount = vessels.length;
           }
 
           return response(

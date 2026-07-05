@@ -84,6 +84,16 @@ export class FleetsService {
             take: limit,
             skip: (page - 1) * limit,
             orderBy: { createdAt: 'desc' },
+            include: {
+              fleetManager: {
+                select: {
+                  id: true,
+                  name: true,
+                  email: true,
+                  profileImage: true,
+                },
+              },
+            },
           }),
           tx.fleet.count({ where }),
         ]);
@@ -111,7 +121,19 @@ export class FleetsService {
       return await this.prisma.withRLS(user, async (tx) => {
         const where: any = { id, companyId };
 
-        const fleet = await tx.fleet.findFirst({ where });
+        const fleet = await tx.fleet.findFirst({
+          where,
+          include: {
+            fleetManager: {
+              select: {
+                id: true,
+                name: true,
+                email: true,
+                profileImage: true,
+              },
+            },
+          },
+        });
 
         if (!fleet || fleet.isDeleted) {
           throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
