@@ -651,6 +651,24 @@ export class VesselAssignmentService {
                 },
               });
 
+              // Also update the vessel record if the role is stored on the vessel model directly
+              if (dto.roleToReassign === 'Technical Superintendent') {
+                await tx.vessel.update({
+                  where: { id: assignment.vesselId },
+                  data: { assignedToId: dto.withUserId || null },
+                });
+              } else if (dto.roleToReassign === 'Chief Engineer') {
+                await tx.vessel.update({
+                  where: { id: assignment.vesselId },
+                  data: { chiefEngineerId: dto.withUserId || null },
+                });
+              } else if (dto.roleToReassign === 'Master') {
+                await tx.vessel.update({
+                  where: { id: assignment.vesselId },
+                  data: { masterId: dto.withUserId || null },
+                });
+              }
+
               historyRecords.push({
                 assignmentId: assignment.id,
                 vesselId: assignment.vesselId,

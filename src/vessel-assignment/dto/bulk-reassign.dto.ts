@@ -20,12 +20,12 @@ export class BulkReassignDto {
 
   @ApiProperty({
     example: 'Technical Superintendent',
-    description: 'Role name to reassign (Technical Superintendent, Marine Superintendent, HSE Superintendent, DPA, Vessel Staff, Fleet Manager)',
-    enum: ['Technical Superintendent', 'Marine Superintendent', 'HSE Superintendent', 'DPA', 'Vessel Staff', 'Fleet Manager'],
+    description: 'Role name to reassign',
+    enum: ['Technical Superintendent', 'Marine Superintendent', 'HSE Superintendent', 'DPA', 'Vessel Staff', 'Fleet Manager', 'Master', 'Chief Engineer', '2nd Engineer', 'Second Engineer', 'Chief Officer', 'ETO'],
   })
   @IsString()
   @IsNotEmpty()
-  @IsIn(['Technical Superintendent', 'Marine Superintendent', 'HSE Superintendent', 'DPA', 'Vessel Staff', 'Fleet Manager'])
+  @IsIn(['Technical Superintendent', 'Marine Superintendent', 'HSE Superintendent', 'DPA', 'Vessel Staff', 'Fleet Manager', 'Master', 'Chief Engineer', '2nd Engineer', 'Second Engineer', 'Chief Officer', 'ETO'])
   roleToReassign: string;
 
   @ApiProperty({ example: 'uuid-replace-user-id', description: 'User ID to replace' })
