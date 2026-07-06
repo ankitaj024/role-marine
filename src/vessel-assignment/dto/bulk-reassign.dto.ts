@@ -1,11 +1,22 @@
-import { IsNotEmpty, IsOptional, IsString, IsUUID, IsDateString, IsIn } from 'class-validator';
+import { IsNotEmpty, IsOptional, IsString, IsUUID, IsDateString, IsIn, IsArray } from 'class-validator';
 import { ApiProperty } from '@nestjs/swagger';
 
 export class BulkReassignDto {
-  @ApiProperty({ example: 'uuid-fleet-id', description: 'Fleet ID' })
+  @ApiProperty({ example: 'uuid-fleet-id', description: 'Fleet ID', required: false })
   @IsUUID()
-  @IsNotEmpty()
-  fleetId: string;
+  @IsOptional()
+  fleetId?: string;
+
+  @ApiProperty({ example: 'uuid-vessel-id', description: 'Vessel ID', required: false })
+  @IsUUID()
+  @IsOptional()
+  vesselId?: string;
+
+  @ApiProperty({ example: ['uuid-vessel-id'], description: 'Vessel IDs', required: false, type: [String] })
+  @IsArray()
+  @IsUUID(undefined, { each: true })
+  @IsOptional()
+  vesselIds?: string[];
 
   @ApiProperty({
     example: 'Technical Superintendent',
