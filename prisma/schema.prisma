@@ -106,6 +106,7 @@ model user {
   secondEngineerAssignments vesselAssignment[]        @relation("SecondEngineerAssignment")
   chiefOfficerAssignments   vesselAssignment[]        @relation("ChiefOfficerAssignment")
   etoAssignments            vesselAssignment[]        @relation("EtoAssignment")
+  fleetManagerAssignments   vesselAssignment[]        @relation("FleetManagerAssignment")
   historyOldUser       vesselAssignmentHistory[] @relation("HistoryOldUser")
   historyNewUser       vesselAssignmentHistory[] @relation("HistoryNewUser")
   historyChangedBy     vesselAssignmentHistory[] @relation("HistoryChangedBy")
@@ -673,6 +674,7 @@ model vesselAssignment {
   secondEngineerId String?
   chiefOfficerId  String?
   etoId           String?
+  fleetManagerId  String?
   status          String    @default("ACTIVE")
   responsibility  String    @default("INCOMPLETE")
   effectiveFrom   DateTime?
@@ -695,6 +697,7 @@ model vesselAssignment {
   secondEngineer user? @relation("SecondEngineerAssignment", fields: [secondEngineerId], references: [id], onDelete: SetNull)
   chiefOfficer user?  @relation("ChiefOfficerAssignment", fields: [chiefOfficerId], references: [id], onDelete: SetNull)
   eto       user?   @relation("EtoAssignment", fields: [etoId], references: [id], onDelete: SetNull)
+  fleetManager user?   @relation("FleetManagerAssignment", fields: [fleetManagerId], references: [id], onDelete: SetNull)
 }
 
 model vesselAssignmentHistory {

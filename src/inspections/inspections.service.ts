@@ -30,21 +30,9 @@ export class InspectionsService {
     }
 
     if (roleName === ROLES.FLEET_MANAGER) {
-      const managedFleets = await tx.fleet.findMany({
-        where: {
-          OR: [
-            { fleetManagerId: userId },
-            { companyId }, // Fallback to check company's fleet if needed, but fleetManagerId is the source of truth
-          ],
-          isDeleted: false,
-        },
-        select: { id: true },
-      });
-      const fleetIds = managedFleets.map((f) => f.id);
-
       const assignments = await tx.vesselAssignment.findMany({
         where: {
-          fleetId: { in: fleetIds },
+          fleetManagerId: userId,
           isDeleted: false,
           status: 'ACTIVE',
         },

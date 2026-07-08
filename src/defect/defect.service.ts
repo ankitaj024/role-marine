@@ -1037,13 +1037,16 @@ export class DefectService {
     // Role-based filtering logic
     if (userId && roleName) {
       if (roleName === ROLES.FLEET_MANAGER.toLowerCase()) {
-        const usr = await tx.user.findUnique({
-          where: { id: userId },
-          select: { fleetId: true },
+        const assignments = await tx.vesselAssignment.findMany({
+          where: {
+            fleetManagerId: userId,
+            isDeleted: false,
+            status: 'ACTIVE',
+          },
+          select: { vesselId: true },
         });
-        if (usr?.fleetId) {
-          where.fleetId = usr.fleetId;
-        }
+        const vesselIds = assignments.map((a) => a.vesselId);
+        where.vesselId = { in: vesselIds };
       } else if (isSuperintendentOrDpa(roleName) || roleName === ROLES.VESSEL_STAFF.toLowerCase()) {
         const assignments = await tx.vesselAssignment.findMany({
           where: {

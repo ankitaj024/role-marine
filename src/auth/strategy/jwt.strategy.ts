@@ -43,21 +43,9 @@ export class JwtStrategy extends PassportStrategy(Strategy) {
       let vesselIds: string[] = [];
       const roleName = user.role?.name;
       if (roleName === ROLES.FLEET_MANAGER) {
-        const managedFleets = await this.prisma.fleet.findMany({
-          where: {
-            OR: [
-              { fleetManagerId: user.id },
-              ...(user.fleetId ? [{ id: user.fleetId }] : []),
-            ],
-            isDeleted: false,
-          },
-          select: { id: true },
-        });
-        const fleetIds = managedFleets.map((f) => f.id);
-
         const assignments = await this.prisma.vesselAssignment.findMany({
           where: {
-            fleetId: { in: fleetIds },
+            fleetManagerId: user.id,
             isDeleted: false,
             status: 'ACTIVE',
           },

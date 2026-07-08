@@ -72,6 +72,11 @@ export class CreateVesselAssignmentDto {
   @IsOptional()
   etoId?: string;
 
+  @ApiProperty({ example: 'uuid-user-id', description: 'Fleet Manager User ID', required: false })
+  @IsUUID()
+  @IsOptional()
+  fleetManagerId?: string;
+
   @ApiProperty({ example: 'uuid-user-id', description: 'DPA User ID', required: false })
   @IsUUID()
   @IsOptional()

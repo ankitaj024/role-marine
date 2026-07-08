@@ -112,12 +112,26 @@ export class VesselService {
           },
         });
 
+        let fleetManagerId = null;
+        if (newVessel.fleetId) {
+          const fmUser = await tx.user.findFirst({
+            where: {
+              fleetId: newVessel.fleetId,
+              role: { name: 'fleet manager' },
+              isDeleted: false,
+            },
+            select: { id: true },
+          });
+          fleetManagerId = fmUser?.id || null;
+        }
+
         await tx.vesselAssignment.create({
           data: {
             vesselId: newVessel.id,
             type: newVessel.vesselType,
             companyId: newVessel.companyId,
             fleetId: newVessel.fleetId,
+            fleetManagerId,
             status: 'ACTIVE',
             responsibility: 'INCOMPLETE',
           },
@@ -219,12 +233,26 @@ export class VesselService {
               } as any,
             });
 
+            let fleetManagerId = null;
+            if (newVessel.fleetId) {
+              const fmUser = await tx.user.findFirst({
+                where: {
+                  fleetId: newVessel.fleetId,
+                  role: { name: 'fleet manager' },
+                  isDeleted: false,
+                },
+                select: { id: true },
+              });
+              fleetManagerId = fmUser?.id || null;
+            }
+
             await tx.vesselAssignment.create({
               data: {
                 vesselId: newVessel.id,
                 type: newVessel.vesselType,
                 companyId: newVessel.companyId,
                 fleetId: newVessel.fleetId,
+                fleetManagerId,
                 status: 'ACTIVE',
                 responsibility: 'INCOMPLETE',
               },
@@ -584,18 +612,7 @@ export class VesselService {
         };
 
         if (roleName === ROLES.FLEET_MANAGER) {
-          const managedFleets = await tx.fleet.findMany({
-            where: {
-              OR: [
-                { fleetManagerId: assignedUser.id },
-                ...(assignedUser.fleetId ? [{ id: assignedUser.fleetId }] : []),
-              ],
-              isDeleted: false,
-            },
-            select: { id: true },
-          });
-          const fleetIds = managedFleets.map((f) => f.id);
-          where.fleetId = { in: fleetIds };
+          where.fleetManagerId = userId;
         } else if (
           isSuperintendentOrDpa(roleName) ||
           roleName === ROLES.VESSEL_STAFF
@@ -774,14 +791,16 @@ export class VesselService {
         let vesselWhereClause: any = { companyId, isDeleted: false };
 
         if (roleName === ROLES.FLEET_MANAGER) {
-          // Fleet manager: get all vessels in their fleet
-          const usr = await tx.user.findUnique({
-            where: { id: userId },
-            select: { fleetId: true },
+          const assignments = await tx.vesselAssignment.findMany({
+            where: {
+              fleetManagerId: userId,
+              isDeleted: false,
+              status: 'ACTIVE',
+            },
+            select: { vesselId: true },
           });
-          if (usr?.fleetId) {
-            vesselWhereClause.fleetId = usr.fleetId;
-          }
+          const vesselIds = assignments.map((a) => a.vesselId);
+          vesselWhereClause.id = { in: vesselIds };
         } else if (isSuperintendentOrDpa(roleName) || roleName === ROLES.VESSEL_STAFF) {
           const assignments = await tx.vesselAssignment.findMany({
             where: {
@@ -1014,6 +1033,19 @@ export class VesselService {
         });
 
         if (updateVesselDto.fleetId !== undefined) {
+          let fleetManagerId = null;
+          if (updateVesselDto.fleetId) {
+            const fmUser = await tx.user.findFirst({
+              where: {
+                fleetId: updateVesselDto.fleetId,
+                role: { name: 'fleet manager' },
+                isDeleted: false,
+              },
+              select: { id: true },
+            });
+            fleetManagerId = fmUser?.id || null;
+          }
+
           await tx.vesselAssignment.updateMany({
             where: {
               vesselId: id,
@@ -1021,6 +1053,7 @@ export class VesselService {
             },
             data: {
               fleetId: updateVesselDto.fleetId,
+              fleetManagerId,
             },
           });
         }

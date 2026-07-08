@@ -223,8 +223,19 @@ export class AuthService {
         vesselWhereClauses.push({ id: { in: userVesselIds } });
       }
 
-      if (user.role?.name === 'fleet manager' && user.fleetName) {
-        vesselWhereClauses.push({ fleet: { name: user.fleetName } });
+      if (user.role?.name === 'fleet manager') {
+        const assignments = await this.prisma.vesselAssignment.findMany({
+          where: {
+            fleetManagerId: user.id,
+            isDeleted: false,
+            status: 'ACTIVE',
+          },
+          select: { vesselId: true },
+        });
+        const fleetVesselIds = assignments.map((a) => a.vesselId);
+        if (fleetVesselIds.length > 0) {
+          vesselWhereClauses.push({ id: { in: fleetVesselIds } });
+        }
       }
 
       if (vesselWhereClauses.length > 0) {

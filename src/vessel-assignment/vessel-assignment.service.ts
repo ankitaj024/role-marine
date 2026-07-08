@@ -71,6 +71,7 @@ const ASSIGNMENT_INCLUDE_BASIC = {
   secondEngineer: { select: { id: true, name: true, email: true, profileImage: true } },
   chiefOfficer: { select: { id: true, name: true, email: true, profileImage: true } },
   eto: { select: { id: true, name: true, email: true, profileImage: true } },
+  fleetManager: { select: { id: true, name: true, email: true, profileImage: true } },
 };
 
 const ASSIGNMENT_INCLUDE_WITH_COMPANY = {
@@ -80,6 +81,9 @@ const ASSIGNMENT_INCLUDE_WITH_COMPANY = {
 
 export function enrichAssignmentResponse(assignment: any) {
   if (!assignment) return assignment;
+  if (assignment.fleet) {
+    assignment.fleet.fleetManager = assignment.fleetManager || assignment.fleet.fleetManager || null;
+  }
   if (assignment.master) {
     assignment.master.rank = 'Master';
     assignment.master.vesselStaffRank = 'Master';
@@ -138,6 +142,7 @@ export class VesselAssignmentService {
           chiefOfficerId: createDto.chiefOfficerId,
           etoId: createDto.etoId,
           dpaId: createDto.dpaId,
+          fleetManagerId: createDto.fleetManagerId,
           status: createDto.status || 'ACTIVE',
           reasonForChange: createDto.reasonForChange,
           notes: createDto.notes,
@@ -375,6 +380,7 @@ export class VesselAssignmentService {
           { roleName: '2nd Engineer', field: 'secondEngineerId' },
           { roleName: 'Chief Officer', field: 'chiefOfficerId' },
           { roleName: 'ETO', field: 'etoId' },
+          { roleName: 'Fleet Manager', field: 'fleetManagerId' },
         ];
 
         const historyRecords = [];
@@ -529,62 +535,81 @@ export class VesselAssignmentService {
 
         if (dto.roleToReassign === 'Fleet Manager') {
           for (const fId of targetFleetIds) {
-            const fleet = await tx.fleet.findFirst({
+            // Update the fleet manager on the fleet record itself for compatibility/schema integrity
+            await tx.fleet.update({
+              where: { id: fId },
+              data: { fleetManagerId: dto.withUserId || null },
+            });
+
+            // Log history and update vesselAssignment for all vessels in the fleet
+            const vessels = await tx.vessel.findMany({
               where: {
-                id: fId,
+                fleetId: fId,
                 companyId,
                 isDeleted: false,
               },
             });
-            if (!fleet) continue;
 
-            if (fleet.fleetManagerId !== dto.withUserId) {
-              // 1. Update the fleet manager on the fleet record itself
-              await tx.fleet.update({
-                where: { id: fId },
-                data: { fleetManagerId: dto.withUserId || null },
-              });
+            if (vessels.length > 0) {
+              const historyRecords = [];
+              for (const vessel of vessels) {
+                let assignment = await tx.vesselAssignment.findFirst({
+                  where: {
+                    vesselId: vessel.id,
+                    companyId,
+                    isDeleted: false,
+                  },
+                });
 
-              // 2. Log history for all vessels in the fleet
-              const vessels = await tx.vessel.findMany({
-                where: {
-                  fleetId: fId,
-                  companyId,
-                  isDeleted: false,
-                },
-              });
+                const oldManagerId = assignment?.fleetManagerId || null;
 
-              if (vessels.length > 0) {
-                const historyRecords = [];
-                for (const vessel of vessels) {
-                  const assignment = await tx.vesselAssignment.findFirst({
-                    where: {
-                      vesselId: vessel.id,
-                      companyId,
-                      isDeleted: false,
-                    },
-                  });
+                if (oldManagerId !== dto.withUserId) {
+                  if (assignment) {
+                    await tx.vesselAssignment.update({
+                      where: { id: assignment.id },
+                      data: {
+                        fleetManagerId: dto.withUserId || null,
+                        effectiveFrom: effectiveDate,
+                        reasonForChange: dto.reasonForChange || null,
+                        notes: dto.notes || null,
+                      },
+                    });
+                  } else {
+                    assignment = await tx.vesselAssignment.create({
+                      data: {
+                        vesselId: vessel.id,
+                        companyId,
+                        fleetId: fId,
+                        fleetManagerId: dto.withUserId || null,
+                        status: 'ACTIVE',
+                        responsibility: 'INCOMPLETE',
+                        effectiveFrom: effectiveDate,
+                        reasonForChange: dto.reasonForChange || null,
+                        notes: dto.notes || null,
+                      },
+                    });
+                  }
 
                   historyRecords.push({
-                    assignmentId: assignment ? assignment.id : null,
+                    assignmentId: assignment.id,
                     vesselId: vessel.id,
                     companyId,
                     roleName: 'Fleet Manager',
-                    oldUserId: fleet.fleetManagerId,
+                    oldUserId: oldManagerId,
                     newUserId: dto.withUserId || null,
                     changedById: user.id,
                     effectiveFrom: effectiveDate,
                     reasonForChange: dto.reasonForChange || null,
                     notes: dto.notes || null,
                   });
+                  affectedCount++;
                 }
+              }
 
-                if (historyRecords.length > 0) {
-                  await tx.vesselAssignmentHistory.createMany({
-                    data: historyRecords,
-                  });
-                }
-                affectedCount += vessels.length;
+              if (historyRecords.length > 0) {
+                await tx.vesselAssignmentHistory.createMany({
+                  data: historyRecords,
+                });
               }
             }
           }
