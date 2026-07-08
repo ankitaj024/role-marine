@@ -105,6 +105,7 @@ export class FleetsService {
     search = '',
     page = 1,
     limit = 10,
+    sortOrder: 'asc' | 'desc' = 'asc',
   ) {
     try {
       return await this.prisma.withRLS(user, async (tx) => {
@@ -119,7 +120,7 @@ export class FleetsService {
             where,
             take: limit,
             skip: (page - 1) * limit,
-            orderBy: { createdAt: 'desc' },
+            orderBy: { name: sortOrder },
             include: {
               fleetManager: {
                 select: {
