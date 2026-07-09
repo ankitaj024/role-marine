@@ -487,17 +487,25 @@ export class UserService {
             vesselName: true,
             imoNumber: true,
             reportStatDate: true,
-            fleet: true,
+            assignments: {
+              where: { isDeleted: false, status: 'ACTIVE' },
+              select: {
+                fleet: true,
+              },
+            },
           },
         });
 
-        vesselDetails = vessels.map((v) => ({
-          id: v.id,
-          name: v.vesselName,
-          imoNumber: v.imoNumber,
-          reportStatDate: v.reportStatDate,
-          fleet: v.fleet,
-        }));
+        vesselDetails = vessels.map((v) => {
+          const activeAssignment = (v as any).assignments?.[0] || null;
+          return {
+            id: v.id,
+            name: v.vesselName,
+            imoNumber: v.imoNumber,
+            reportStatDate: v.reportStatDate,
+            fleet: activeAssignment?.fleet || null,
+          };
+        });
       }
 
       const { password, vesselIds, ...rest } = user;

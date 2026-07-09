@@ -121,22 +121,25 @@ export class FleetsService {
             take: limit,
             skip: (page - 1) * limit,
             orderBy: { name: sortOrder },
-            include: {
-              fleetManager: {
-                select: {
-                  id: true,
-                  name: true,
-                  email: true,
-                  profileImage: true,
-                },
-              },
-            },
           }),
           tx.fleet.count({ where }),
         ]);
 
+        const fleetsWithManagers = await Promise.all(
+          fleets.map(async (fleet) => {
+            const assignment = await tx.vesselAssignment.findFirst({
+              where: { fleetId: fleet.id, isDeleted: false, status: 'ACTIVE', fleetManagerId: { not: null } },
+              include: { fleetManager: { select: { id: true, name: true, email: true, profileImage: true } } },
+            });
+            return {
+              ...fleet,
+              fleetManager: assignment?.fleetManager || null,
+            };
+          })
+        );
+
         return response(HttpStatus.OK, fleetFoundSuccessfully, {
-          fleets,
+          fleets: fleetsWithManagers,
           total,
           page,
           limit,
@@ -160,23 +163,23 @@ export class FleetsService {
 
         const fleet = await tx.fleet.findFirst({
           where,
-          include: {
-            fleetManager: {
-              select: {
-                id: true,
-                name: true,
-                email: true,
-                profileImage: true,
-              },
-            },
-          },
         });
 
         if (!fleet || fleet.isDeleted) {
           throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
         }
 
-        return response(HttpStatus.OK, fleetFoundSuccessfully, fleet);
+        const assignment = await tx.vesselAssignment.findFirst({
+          where: { fleetId: fleet.id, isDeleted: false, status: 'ACTIVE', fleetManagerId: { not: null } },
+          include: { fleetManager: { select: { id: true, name: true, email: true, profileImage: true } } },
+        });
+
+        const enrichedFleet = {
+          ...fleet,
+          fleetManager: assignment?.fleetManager || null,
+        };
+
+        return response(HttpStatus.OK, fleetFoundSuccessfully, enrichedFleet);
       });
     } catch (error) {
       return errorResponse(

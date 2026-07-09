@@ -132,6 +132,9 @@ export class VesselService {
             companyId: newVessel.companyId,
             fleetId: newVessel.fleetId,
             fleetManagerId,
+            techSupId: createVesselDto.assignedToId || null,
+            masterId: createVesselDto.masterId || null,
+            chiefEngineerId: createVesselDto.chiefEngineerId || null,
             status: 'ACTIVE',
             responsibility: 'INCOMPLETE',
           },
@@ -253,6 +256,9 @@ export class VesselService {
                 companyId: newVessel.companyId,
                 fleetId: newVessel.fleetId,
                 fleetManagerId,
+                techSupId: dto.assignedToId || null,
+                masterId: dto.masterId || null,
+                chiefEngineerId: dto.chiefEngineerId || null,
                 status: 'ACTIVE',
                 responsibility: 'INCOMPLETE',
               },
@@ -525,17 +531,21 @@ export class VesselService {
             where,
             orderBy: { vesselName: sortByName },
             include: {
-              fleet: true,
               assignments: {
                 where: { isDeleted: false, status: 'ACTIVE' },
                 include: {
-                  techSup: {
-                    select: {
-                      id: true,
-                      name: true,
-                      role: { select: { id: true, name: true } },
-                    },
-                  },
+                  fleet: true,
+                  techSup: { select: { id: true, name: true, email: true, profileImage: true } },
+                  marineSup: { select: { id: true, name: true, email: true, profileImage: true } },
+                  hseSup: { select: { id: true, name: true, email: true, profileImage: true } },
+                  dpa: { select: { id: true, name: true, email: true, profileImage: true } },
+                  staff: { select: { id: true, name: true, email: true, profileImage: true } },
+                  master: { select: { id: true, name: true, email: true, profileImage: true } },
+                  chiefEngineer: { select: { id: true, name: true, email: true, profileImage: true } },
+                  secondEngineer: { select: { id: true, name: true, email: true, profileImage: true } },
+                  chiefOfficer: { select: { id: true, name: true, email: true, profileImage: true } },
+                  eto: { select: { id: true, name: true, email: true, profileImage: true } },
+                  fleetManager: { select: { id: true, name: true, email: true, profileImage: true } },
                 },
               },
             },
@@ -544,11 +554,23 @@ export class VesselService {
         ]);
 
         const mappedVessels = vessels.map((v: any) => {
-          const activeTechSup = v.assignments?.[0]?.techSup || null;
+          const activeAssignment = v.assignments?.[0] || null;
           const { assignments, ...rest } = v;
           return {
             ...rest,
-            assignedTo: activeTechSup,
+            fleet: activeAssignment?.fleet || null,
+            assignedTo: activeAssignment?.techSup || null,
+            techSup: activeAssignment?.techSup || null,
+            marineSup: activeAssignment?.marineSup || null,
+            hseSup: activeAssignment?.hseSup || null,
+            dpa: activeAssignment?.dpa || null,
+            staff: activeAssignment?.staff || null,
+            master: activeAssignment?.master || null,
+            chiefEngineer: activeAssignment?.chiefEngineer || null,
+            secondEngineer: activeAssignment?.secondEngineer || null,
+            chiefOfficer: activeAssignment?.chiefOfficer || null,
+            eto: activeAssignment?.eto || null,
+            fleetManager: activeAssignment?.fleetManager || null,
           };
         });
 
@@ -746,17 +768,21 @@ export class VesselService {
         const vessel = await tx.vessel.findFirst({
           where,
           include: {
-            fleet: true,
             assignments: {
               where: { isDeleted: false, status: 'ACTIVE' },
               include: {
-                techSup: {
-                  select: {
-                    id: true,
-                    name: true,
-                    role: { select: { id: true, name: true } },
-                  },
-                },
+                fleet: true,
+                techSup: { select: { id: true, name: true, email: true, profileImage: true } },
+                marineSup: { select: { id: true, name: true, email: true, profileImage: true } },
+                hseSup: { select: { id: true, name: true, email: true, profileImage: true } },
+                dpa: { select: { id: true, name: true, email: true, profileImage: true } },
+                staff: { select: { id: true, name: true, email: true, profileImage: true } },
+                master: { select: { id: true, name: true, email: true, profileImage: true } },
+                chiefEngineer: { select: { id: true, name: true, email: true, profileImage: true } },
+                secondEngineer: { select: { id: true, name: true, email: true, profileImage: true } },
+                chiefOfficer: { select: { id: true, name: true, email: true, profileImage: true } },
+                eto: { select: { id: true, name: true, email: true, profileImage: true } },
+                fleetManager: { select: { id: true, name: true, email: true, profileImage: true } },
               },
             },
           },
@@ -765,11 +791,23 @@ export class VesselService {
           throw new HttpException(vesselNotFound, HttpStatus.NOT_FOUND);
         }
 
-        const activeTechSup = (vessel as any).assignments?.[0]?.techSup || null;
+        const activeAssignment = (vessel as any).assignments?.[0] || null;
         const { assignments, ...rest } = vessel as any;
         const mappedVessel = {
           ...rest,
-          assignedTo: activeTechSup,
+          fleet: activeAssignment?.fleet || null,
+          assignedTo: activeAssignment?.techSup || null,
+          techSup: activeAssignment?.techSup || null,
+          marineSup: activeAssignment?.marineSup || null,
+          hseSup: activeAssignment?.hseSup || null,
+          dpa: activeAssignment?.dpa || null,
+          staff: activeAssignment?.staff || null,
+          master: activeAssignment?.master || null,
+          chiefEngineer: activeAssignment?.chiefEngineer || null,
+          secondEngineer: activeAssignment?.secondEngineer || null,
+          chiefOfficer: activeAssignment?.chiefOfficer || null,
+          eto: activeAssignment?.eto || null,
+          fleetManager: activeAssignment?.fleetManager || null,
         };
 
         return response(HttpStatus.OK, vesselfoundSuccessfully, mappedVessel);
@@ -1032,7 +1070,10 @@ export class VesselService {
           data: vesselUpdateData,
         });
 
+        const assignmentUpdateData: any = {};
         if (updateVesselDto.fleetId !== undefined) {
+          assignmentUpdateData.fleetId = updateVesselDto.fleetId;
+          
           let fleetManagerId = null;
           if (updateVesselDto.fleetId) {
             const fmUser = await tx.user.findFirst({
@@ -1045,17 +1086,47 @@ export class VesselService {
             });
             fleetManagerId = fmUser?.id || null;
           }
+          assignmentUpdateData.fleetManagerId = fleetManagerId;
+        }
 
-          await tx.vesselAssignment.updateMany({
-            where: {
-              vesselId: id,
-              isDeleted: false,
-            },
-            data: {
-              fleetId: updateVesselDto.fleetId,
-              fleetManagerId,
-            },
+        if (updateVesselDto.assignedToId !== undefined) {
+          assignmentUpdateData.techSupId = updateVesselDto.assignedToId;
+        }
+        if (updateVesselDto.masterId !== undefined) {
+          assignmentUpdateData.masterId = updateVesselDto.masterId;
+        }
+        if (updateVesselDto.chiefEngineerId !== undefined) {
+          assignmentUpdateData.chiefEngineerId = updateVesselDto.chiefEngineerId;
+        }
+
+        if (Object.keys(assignmentUpdateData).length > 0) {
+          const existingAssignment = await tx.vesselAssignment.findFirst({
+            where: { vesselId: id, isDeleted: false },
           });
+
+          if (existingAssignment) {
+            const finalTechSup = assignmentUpdateData.techSupId !== undefined ? assignmentUpdateData.techSupId : existingAssignment.techSupId;
+            const finalMarineSup = existingAssignment.marineSupId;
+            const finalHseSup = existingAssignment.hseSupId;
+            const finalDpa = existingAssignment.dpaId;
+            const isComplete = !!(finalTechSup && finalMarineSup && finalHseSup && finalDpa);
+            assignmentUpdateData.responsibility = isComplete ? 'COMPLETED' : 'INCOMPLETE';
+
+            await tx.vesselAssignment.update({
+              where: { id: existingAssignment.id },
+              data: assignmentUpdateData,
+            });
+          } else {
+            await tx.vesselAssignment.create({
+              data: {
+                vesselId: id,
+                companyId: vessel.companyId,
+                status: 'ACTIVE',
+                responsibility: 'INCOMPLETE',
+                ...assignmentUpdateData,
+              },
+            });
+          }
         }
 
         return response(

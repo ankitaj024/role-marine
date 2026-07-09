@@ -22,6 +22,8 @@ describe('VesselAssignmentService', () => {
     },
     vessel: {
       findMany: jest.fn(),
+      findFirst: jest.fn(),
+      update: jest.fn(),
     },
     vesselAssignment: {
       create: jest.fn(),
@@ -86,9 +88,11 @@ describe('VesselAssignmentService', () => {
       mockTx.vesselAssignment.findFirst.mockResolvedValueOnce({
         id: 'assign-1',
         vesselId: 'vessel-1',
+        fleetManagerId: 'old-fm-uuid',
       }).mockResolvedValueOnce({
         id: 'assign-2',
         vesselId: 'vessel-2',
+        fleetManagerId: 'old-fm-uuid',
       });
 
       const result = await service.bulkReassign(mockUser, 'company-id-123', dto);
@@ -136,6 +140,48 @@ describe('VesselAssignmentService', () => {
       });
     });
 
+    it('should bulk reassign fleet manager by vesselId and log history', async () => {
+      const dto: BulkReassignDto = {
+        vesselId: 'vessel-1',
+        roleToReassign: 'Fleet Manager',
+        replaceUserId: 'old-fm-uuid',
+        withUserId: 'new-fm-uuid',
+        effectiveFrom: '2026-06-09T00:00:00.000Z',
+        reasonForChange: 'Promotion',
+        notes: 'Change of lead',
+      };
+
+      mockTx.vessel.findMany
+        .mockResolvedValueOnce([
+          { id: 'vessel-1', fleetId: 'fleet-uuid' },
+        ])
+        .mockResolvedValueOnce([
+          { id: 'vessel-1', fleetId: 'fleet-uuid' },
+          { id: 'vessel-2', fleetId: 'fleet-uuid' },
+        ]);
+      mockTx.fleet.findFirst.mockResolvedValue({
+        id: 'fleet-uuid',
+        fleetManagerId: 'old-fm-uuid',
+      });
+      mockTx.vesselAssignment.findFirst.mockResolvedValueOnce({
+        id: 'assign-1',
+        vesselId: 'vessel-1',
+      }).mockResolvedValueOnce({
+        id: 'assign-2',
+        vesselId: 'vessel-2',
+      });
+
+      const result = await service.bulkReassign(mockUser, 'company-id-123', dto);
+
+      expect(mockTx.vessel.findMany).toHaveBeenCalled();
+      expect(mockTx.fleet.findFirst).toHaveBeenCalled();
+      expect(mockTx.fleet.update).toHaveBeenCalledWith({
+        where: { id: 'fleet-uuid' },
+        data: { fleetManagerId: 'new-fm-uuid' },
+      });
+      expect(result.status).toEqual(HttpStatus.OK);
+    });
+
     it('should bulk reassign technical superintendent role and log history', async () => {
       const dto: BulkReassignDto = {
         fleetId: 'fleet-uuid',
@@ -163,6 +209,10 @@ describe('VesselAssignmentService', () => {
           notes: null,
         },
       });
+      expect(mockTx.vessel.update).toHaveBeenCalledWith({
+        where: { id: 'vessel-1' },
+        data: { assignedToId: 'new-ts-uuid' },
+      });
       expect(mockTx.vesselAssignmentHistory.createMany).toHaveBeenCalledWith({
         data: [
           {
@@ -187,6 +237,121 @@ describe('VesselAssignmentService', () => {
           affectedVesselCount: 1,
         },
       });
+    });
+
+    it('should bulk reassign fleet manager by vesselIds array and log history', async () => {
+      const dto: BulkReassignDto = {
+        vesselIds: ['vessel-1', 'vessel-2'],
+        roleToReassign: 'Fleet Manager',
+        replaceUserId: 'old-fm-uuid',
+        withUserId: 'new-fm-uuid',
+        effectiveFrom: '2026-06-09T00:00:00.000Z',
+        reasonForChange: 'Promotion',
+        notes: 'Change of lead',
+      };
+
+      mockTx.vessel.findMany.mockResolvedValue([
+        { id: 'vessel-1', fleetId: 'fleet-uuid' },
+        { id: 'vessel-2', fleetId: 'fleet-uuid' },
+      ]);
+      mockTx.fleet.findFirst.mockResolvedValue({
+        id: 'fleet-uuid',
+        fleetManagerId: 'old-fm-uuid',
+      });
+      mockTx.vesselAssignment.findFirst.mockResolvedValueOnce({
+        id: 'assign-1',
+        vesselId: 'vessel-1',
+      }).mockResolvedValueOnce({
+        id: 'assign-2',
+        vesselId: 'vessel-2',
+      });
+
+      const result = await service.bulkReassign(mockUser, 'company-id-123', dto);
+
+      expect(mockTx.vessel.findMany).toHaveBeenCalled();
+      expect(mockTx.fleet.findFirst).toHaveBeenCalled();
+      expect(mockTx.fleet.update).toHaveBeenCalledWith({
+        where: { id: 'fleet-uuid' },
+        data: { fleetManagerId: 'new-fm-uuid' },
+      });
+      expect(result.status).toEqual(HttpStatus.OK);
+      expect((result as any).data.affectedVesselCount).toEqual(2);
+    });
+
+    it('should bulk reassign technical superintendent role by vesselIds array and log history', async () => {
+      const dto: BulkReassignDto = {
+        vesselIds: ['vessel-1'],
+        roleToReassign: 'Technical Superintendent',
+        replaceUserId: 'old-ts-uuid',
+        withUserId: 'new-ts-uuid',
+        effectiveFrom: '2026-06-09T00:00:00.000Z',
+        reasonForChange: 'Reassignment',
+      };
+
+      mockTx.vessel.findMany.mockResolvedValue([
+        { id: 'vessel-1', fleetId: 'fleet-uuid' },
+      ]);
+      mockTx.fleet.findFirst.mockResolvedValue({ id: 'fleet-uuid' });
+      mockTx.vesselAssignment.findMany.mockResolvedValue([
+        { id: 'assign-1', vesselId: 'vessel-1', techSupId: 'old-ts-uuid' },
+      ]);
+
+      const result = await service.bulkReassign(mockUser, 'company-id-123', dto);
+
+      expect(mockTx.vesselAssignment.update).toHaveBeenCalledWith({
+        where: { id: 'assign-1' },
+        data: {
+          techSupId: 'new-ts-uuid',
+          responsibility: 'INCOMPLETE',
+          effectiveFrom: new Date(dto.effectiveFrom),
+          reasonForChange: 'Reassignment',
+          notes: null,
+        },
+      });
+      expect(mockTx.vessel.update).toHaveBeenCalledWith({
+        where: { id: 'vessel-1' },
+        data: { assignedToId: 'new-ts-uuid' },
+      });
+      expect(result.status).toEqual(HttpStatus.OK);
+      expect((result as any).data.affectedVesselCount).toEqual(1);
+    });
+
+    it('should bulk reassign master role by vesselIds array and log history', async () => {
+      const dto: BulkReassignDto = {
+        vesselIds: ['vessel-1'],
+        roleToReassign: 'Master',
+        replaceUserId: 'old-master-uuid',
+        withUserId: 'new-master-uuid',
+        effectiveFrom: '2026-06-09T00:00:00.000Z',
+        reasonForChange: 'Reassignment',
+      };
+
+      mockTx.vessel.findMany.mockResolvedValue([
+        { id: 'vessel-1', fleetId: 'fleet-uuid' },
+      ]);
+      mockTx.fleet.findFirst.mockResolvedValue({ id: 'fleet-uuid' });
+      mockTx.vesselAssignment.findMany.mockResolvedValue([
+        { id: 'assign-1', vesselId: 'vessel-1', masterId: 'old-master-uuid' },
+      ]);
+
+      const result = await service.bulkReassign(mockUser, 'company-id-123', dto);
+
+      expect(mockTx.vesselAssignment.update).toHaveBeenCalledWith({
+        where: { id: 'assign-1' },
+        data: {
+          masterId: 'new-master-uuid',
+          responsibility: 'INCOMPLETE',
+          effectiveFrom: new Date(dto.effectiveFrom),
+          reasonForChange: 'Reassignment',
+          notes: null,
+        },
+      });
+      expect(mockTx.vessel.update).toHaveBeenCalledWith({
+        where: { id: 'vessel-1' },
+        data: { masterId: 'new-master-uuid' },
+      });
+      expect(result.status).toEqual(HttpStatus.OK);
+      expect((result as any).data.affectedVesselCount).toEqual(1);
     });
   });
 
