@@ -306,7 +306,6 @@ export class UserService {
           where,
           include: {
             role: true,
-            fleet: { select: { id: true, name: true } },
             ...(role === ROLES.SUPER_ADMIN && {
               company: { select: { name: true } },
             }),
@@ -322,6 +321,7 @@ export class UserService {
       const allAssignments = await this.prisma.vesselAssignment.findMany({
         where: {
           OR: [
+            { fleetManagerId: { in: userIds } },
             { techSupId: { in: userIds } },
             { marineSupId: { in: userIds } },
             { hseSupId: { in: userIds } },
@@ -336,14 +336,16 @@ export class UserService {
           isDeleted: false,
           status: 'ACTIVE',
         },
-        include: { vessel: { select: { id: true, vesselName: true } } },
+        include: { vessel: { select: { id: true, vesselName: true } }, fleet: { select: { id: true, name: true } } },
       });
 
       const userVesselsMap = new Map<string, Array<{ id: string; name: string }>>();
+      const userFleetMap = new Map<string, { id: string; name: string }>();
       for (const assignment of allAssignments) {
         if (!assignment.vessel) continue;
         const vesselInfo = { id: assignment.vessel.id, name: assignment.vessel.vesselName };
         const uids = [
+          assignment.fleetManagerId,
           assignment.techSupId,
           assignment.marineSupId,
           assignment.hseSupId,
@@ -365,15 +367,21 @@ export class UserService {
             list.push(vesselInfo);
           }
         }
+
+        if (assignment.fleetManagerId && assignment.fleet && !userFleetMap.has(assignment.fleetManagerId)) {
+          userFleetMap.set(assignment.fleetManagerId, { id: assignment.fleet.id, name: assignment.fleet.name });
+        }
       }
 
       // Remove passwords and enrich with fleet and vessel details
       const usersWithoutPasswords = users.map(({ password, ...user }) => {
         const userVessels = userVesselsMap.get(user.id) || [];
+        const userFleet = userFleetMap.get(user.id) || null;
 
         return {
           ...user,
           vessels: userVessels,
+          ...(user.role?.name === ROLES.FLEET_MANAGER && userFleet ? { fleet: userFleet } : {}),
         };
       });
 
@@ -422,7 +430,6 @@ export class UserService {
                 name: true,
               },
             },
-            vessels: true,
           },
         });
         if (user && user.isDeleted === true) {

@@ -195,6 +195,7 @@ export class VesselAssignmentService {
     status?: string,
     responsibility?: string,
     sortOrder: 'asc' | 'desc' = 'asc',
+    fleetSortOrder: 'asc' | 'desc' = 'asc',
   ) {
     try {
       if (!companyId) {
@@ -240,11 +241,10 @@ export class VesselAssignmentService {
             skip: (page - 1) * limit,
             take: limit,
             where,
-            orderBy: {
-              vessel: {
-                vesselName: sortOrder === 'desc' ? 'desc' : 'asc',
-              },
-            },
+            orderBy: [
+              { fleet: { name: fleetSortOrder } },
+              { vessel: { vesselName: sortOrder } },
+            ],
             include: ASSIGNMENT_INCLUDE_WITH_COMPANY,
           }),
           tx.vesselAssignment.count({ where }),
