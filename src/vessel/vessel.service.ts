@@ -114,15 +114,16 @@ export class VesselService {
 
         let fleetManagerId = null;
         if (newVessel.fleetId) {
-          const fmUser = await tx.user.findFirst({
+          const currentAssignment = await tx.vesselAssignment.findFirst({
             where: {
               fleetId: newVessel.fleetId,
-              role: { name: 'fleet manager' },
               isDeleted: false,
+              status: 'ACTIVE',
+              fleetManagerId: { not: null },
             },
-            select: { id: true },
+            select: { fleetManagerId: true },
           });
-          fleetManagerId = fmUser?.id || null;
+          fleetManagerId = currentAssignment?.fleetManagerId || null;
         }
 
         await tx.vesselAssignment.create({
@@ -238,15 +239,16 @@ export class VesselService {
 
             let fleetManagerId = null;
             if (newVessel.fleetId) {
-              const fmUser = await tx.user.findFirst({
+              const currentAssignment = await tx.vesselAssignment.findFirst({
                 where: {
                   fleetId: newVessel.fleetId,
-                  role: { name: 'fleet manager' },
                   isDeleted: false,
+                  status: 'ACTIVE',
+                  fleetManagerId: { not: null },
                 },
-                select: { id: true },
+                select: { fleetManagerId: true },
               });
-              fleetManagerId = fmUser?.id || null;
+              fleetManagerId = currentAssignment?.fleetManagerId || null;
             }
 
             await tx.vesselAssignment.create({
@@ -1045,7 +1047,7 @@ export class VesselService {
           }
         }
 
-        const { companyId: _companyId, assignedToId, ...rest } = updateVesselDto;
+        const { companyId: _companyId, assignedToId, masterId, chiefEngineerId, ...rest } = updateVesselDto;
         const vesselUpdateData: any = { ...rest };
 
         if (updateVesselDto.vesselCode) {
@@ -1076,15 +1078,16 @@ export class VesselService {
           
           let fleetManagerId = null;
           if (updateVesselDto.fleetId) {
-            const fmUser = await tx.user.findFirst({
+            const currentAssignment = await tx.vesselAssignment.findFirst({
               where: {
                 fleetId: updateVesselDto.fleetId,
-                role: { name: 'fleet manager' },
                 isDeleted: false,
+                status: 'ACTIVE',
+                fleetManagerId: { not: null },
               },
-              select: { id: true },
+              select: { fleetManagerId: true },
             });
-            fleetManagerId = fmUser?.id || null;
+            fleetManagerId = currentAssignment?.fleetManagerId || null;
           }
           assignmentUpdateData.fleetManagerId = fleetManagerId;
         }

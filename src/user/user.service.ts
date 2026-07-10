@@ -157,18 +157,6 @@ export class UserService {
           }
         }
 
-        await this.prisma.vessel.updateMany({
-          where: {
-            id: {
-              in: createUserDto.vesselIds,
-            },
-            companyId: createUserDto.companyId, // Ensure vessels belong to the same company
-          },
-          data: {
-            assignedToId: newUser.id,
-            isAssigned: true,
-          },
-        });
         (userWithoutPassword as any).vesselIds = createUserDto.vesselIds;
       }
 
@@ -221,13 +209,7 @@ export class UserService {
       if (newUser.role?.name === 'fleet manager') {
         const targetFleetUuid = createUserDto.fleetId || (createUserDto.fleetName && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(createUserDto.fleetName) ? createUserDto.fleetName : null);
         if (targetFleetUuid) {
-          // 1. Set user.fleetId to fleet UUID to keep it clean
-          await this.prisma.user.update({
-            where: { id: newUser.id },
-            data: { fleetId: targetFleetUuid },
-          });
-
-          // 3. Assign user to all vesselAssignments in that fleet
+          // Assign user to all vesselAssignments in that fleet
           const vessels = await this.prisma.vessel.findMany({
             where: { fleetId: targetFleetUuid, companyId: createUserDto.companyId, isDeleted: false },
           });
@@ -588,10 +570,6 @@ export class UserService {
 
       if (updateUserDto.phoneNumber)
         updateData.phoneNumber = updateUserDto.phoneNumber;
-      if (updateUserDto.fleetId !== undefined)
-        updateData.fleetId = updateUserDto.fleetId;
-      if (updateUserDto.fleetName !== undefined)
-        updateData.fleetName = updateUserDto.fleetName;
       if (updateUserDto.superintendentType !== undefined)
         updateData.superintendentType = updateUserDto.superintendentType;
       if (updateUserDto.isDeleted !== undefined) {
@@ -802,17 +780,6 @@ export class UserService {
       });
       if (!user) {
         throw new HttpException(userNotFound, HttpStatus.BAD_REQUEST);
-      }
-
-      // Unassign user from vessels in vessel table
-      if (isSuperintendentOrDpa(user.role?.name)) {
-        await this.prisma.vessel.updateMany({
-          where: { assignedToId: id },
-          data: {
-            assignedToId: null,
-            isAssigned: false,
-          },
-        });
       }
 
       // Unassign user from vesselAssignments dynamically
@@ -1040,16 +1007,6 @@ export class UserService {
         });
         if (!user) {
           throw new HttpException(userNotFound, HttpStatus.NOT_FOUND);
-        }
-
-        if (isSuperintendentOrDpa(user.role?.name)) {
-          await tx.vessel.updateMany({
-            where: { assignedToId: id },
-            data: {
-              assignedToId: null,
-              isAssigned: false,
-            },
-          });
         }
 
         const roleFieldMap: Record<string, string> = {

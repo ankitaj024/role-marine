@@ -49,16 +49,12 @@ export class FleetsService {
           }
         }
 
+        const { fleetManagerId: _fleetManagerId, ...fleetCreateData } = createFleetDto;
         const fleet = await tx.fleet.create({
-          data: createFleetDto,
+          data: fleetCreateData,
         });
 
         if (createFleetDto.fleetManagerId) {
-          await tx.user.update({
-            where: { id: createFleetDto.fleetManagerId },
-            data: { fleetId: fleet.id },
-          });
-
           // Sync vessel assignment table
           const vessels = await tx.vessel.findMany({
             where: { fleetId: fleet.id, isDeleted: false },
@@ -230,45 +226,38 @@ export class FleetsService {
           }
         }
 
+        const { fleetManagerId: _fleetManagerId, ...fleetUpdateData } = updateFleetDto;
         const fleet = await tx.fleet.update({
           where: { id },
-          data: updateFleetDto,
+          data: fleetUpdateData,
         });
 
         if (updateFleetDto.fleetManagerId !== undefined) {
           const newManagerId = updateFleetDto.fleetManagerId;
 
-          // 1. Remove this fleet from any previous manager's user record
-          // and set fleetManagerId to null on all vesselAssignments previously managed by other users for this fleet
-          if (existing.fleetManagerId && existing.fleetManagerId !== newManagerId) {
-            await tx.user.updateMany({
-              where: { id: existing.fleetManagerId, fleetId: id },
-              data: { fleetId: null },
-            });
+          // Get current fleet manager from vesselAssignment (source of truth)
+          const currentAssignment = await tx.vesselAssignment.findFirst({
+            where: { fleetId: id, isDeleted: false, status: 'ACTIVE', fleetManagerId: { not: null } },
+            select: { fleetManagerId: true },
+          });
+          const currentFleetManagerId = currentAssignment?.fleetManagerId || null;
+
+          // 1. Clear fleetManagerId on all vesselAssignments previously managed by other users for this fleet
+          if (currentFleetManagerId && currentFleetManagerId !== newManagerId) {
             await tx.vesselAssignment.updateMany({
-              where: { fleetId: id, fleetManagerId: existing.fleetManagerId },
+              where: { fleetId: id, fleetManagerId: currentFleetManagerId },
               data: { fleetManagerId: null },
             });
           }
 
           if (newManagerId) {
             // 2. Unassign the new manager from any fleets they were previously managing
-            await tx.fleet.updateMany({
-              where: { fleetManagerId: newManagerId, id: { not: id } },
-              data: { fleetManagerId: null },
-            });
             await tx.vesselAssignment.updateMany({
               where: { fleetManagerId: newManagerId, NOT: { fleetId: id } },
               data: { fleetManagerId: null },
             });
 
-            // 3. Set user's fleetId to this fleet
-            await tx.user.update({
-              where: { id: newManagerId },
-              data: { fleetId: id },
-            });
-
-            // 4. Update all vessel assignments in this fleet to point to the new manager
+            // 3. Update all vessel assignments in this fleet to point to the new manager
             await tx.vesselAssignment.updateMany({
               where: { fleetId: id, isDeleted: false },
               data: { fleetManagerId: newManagerId },
