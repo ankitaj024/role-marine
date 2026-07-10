@@ -521,14 +521,20 @@ export class VesselAssignmentService {
 
           if (oldUserId === dto.withUserId) continue;
 
+          const updateData: any = {
+            [roleField]: dto.withUserId || null,
+            effectiveFrom: effectiveDate,
+            reasonForChange: dto.reasonForChange || null,
+            notes: dto.notes || null,
+          };
+
+          if (dto.fleetId) {
+            updateData.fleetId = dto.fleetId;
+          }
+
           await tx.vesselAssignment.update({
             where: { id: assignment.id },
-            data: {
-              [roleField]: dto.withUserId || null,
-              effectiveFrom: effectiveDate,
-              reasonForChange: dto.reasonForChange || null,
-              notes: dto.notes || null,
-            },
+            data: updateData,
           });
 
           historyRecords.push({
