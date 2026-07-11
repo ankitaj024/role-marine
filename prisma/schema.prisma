@@ -72,18 +72,15 @@ model user {
   otpExpiry            DateTime?
   fleetName            String?
   vesselIds            String[]
-  phoneNumber          String?
-  fleetId              String?
-  apiLogs              apiLog[]
+   phoneNumber          String?
+   apiLogs              apiLog[]
   assignedDefects      defect[]                  @relation("AssignedToUser")
   createdDefects       defect[]                  @relation("CreatedByUser")
   attachments          defectAttachment[]
   comments             defectComment[]
   history              defectStatusHistory[]
-  managedFleets        fleet[]                   @relation("FleetManager")
   notifications        notification[]
   company              company                   @relation(fields: [companyId], references: [id])
-  fleet                fleet?                    @relation("UserFleet", fields: [fleetId], references: [id])
   role                 role                      @relation(fields: [roleId], references: [id])
   vessels              vessel[]                  @relation("VesselSuperintendent")
   chiefEngineerVessels vessel[]                  @relation("VesselChiefEngineer")
@@ -151,7 +148,6 @@ model vessel {
   depthMoulded                Float?
   lengthBetweenPerpendiculars Float?
   assignedToId                String?
-  fleetId                     String?
   vesselSubCatagory           vesselSubCatagory?
   vesselCatagory              vesselCatagory?
   vesselCode                  String?
@@ -161,7 +157,6 @@ model vessel {
   assignedTo                  user?                     @relation("VesselSuperintendent", fields: [assignedToId], references: [id])
   chiefEngineer               user?                     @relation("VesselChiefEngineer", fields: [chiefEngineerId], references: [id])
   company                     company                   @relation(fields: [companyId], references: [id])
-  fleet                       fleet?                    @relation(fields: [fleetId], references: [id])
   master                      user?                     @relation("VesselMaster", fields: [masterId], references: [id])
   assignments                 vesselAssignment[]        @relation("VesselAssignments")
   assignmentHistories         vesselAssignmentHistory[] @relation("VesselHistory")
@@ -208,7 +203,6 @@ model defect {
   equipmentSubcatagory      String?
   isDeleted                 Boolean?                  @default(false)
   equipmentTags             String[]
-  fleetId                   String?
   superintendentReport      String?
   vesselReport              String?
   workflowStatus            WorkflowStatus            @default(IN_PROGRESS)
@@ -221,7 +215,6 @@ model defect {
   assignedTo                user?                     @relation("AssignedToUser", fields: [assignedToId], references: [id])
   company                   company                   @relation(fields: [companyId], references: [id])
   createdBy                 user?                     @relation("CreatedByUser", fields: [createdById], references: [id])
-  fleet                     fleet?                    @relation(fields: [fleetId], references: [id])
   vessel                    vessel                    @relation(fields: [vesselId], references: [id])
   attachments               defectAttachment[]
   comments                  defectComment[]
@@ -288,12 +281,7 @@ model fleet {
   isDeleted      Boolean?           @default(false)
   createdAt      DateTime           @default(now())
   updatedAt      DateTime           @updatedAt
-  fleetManagerId String?
-  defects        defect[]
   company        company            @relation(fields: [companyId], references: [id])
-  fleetManager   user?              @relation("FleetManager", fields: [fleetManagerId], references: [id])
-  members        user[]             @relation("UserFleet")
-  vessels        vessel[]
   assignments    vesselAssignment[] @relation("FleetAssignments")
 }
 

@@ -904,12 +904,6 @@ export class DefectService {
                   comment: true,
                 },
               },
-              fleet: {
-                select: {
-                  id: true,
-                  name: true,
-                },
-              },
             },
             orderBy: {
               createdAt: 'desc',
@@ -1165,7 +1159,6 @@ export class DefectService {
         where,
         include: {
           vessel: { select: { vesselName: true, imoNumber: true } },
-          fleet: { select: { name: true } },
           createdBy: { select: { name: true } },
           assignedTo: { select: { name: true } },
         },
@@ -1270,7 +1263,6 @@ export class DefectService {
             vessel: { select: { id: true, vesselName: true, imoNumber: true } },
             createdBy: { select: { id: true, name: true, email: true } },
             assignedTo: { select: { id: true, name: true, email: true } },
-            fleet: { select: { id: true, name: true } },
             comments: {
               include: {
                 author: { select: { id: true, name: true, email: true } },

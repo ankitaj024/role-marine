@@ -112,27 +112,11 @@ export class VesselService {
           },
         });
 
-        let fleetManagerId = null;
-        if (newVessel.fleetId) {
-          const currentAssignment = await tx.vesselAssignment.findFirst({
-            where: {
-              fleetId: newVessel.fleetId,
-              isDeleted: false,
-              status: 'ACTIVE',
-              fleetManagerId: { not: null },
-            },
-            select: { fleetManagerId: true },
-          });
-          fleetManagerId = currentAssignment?.fleetManagerId || null;
-        }
-
         await tx.vesselAssignment.create({
           data: {
             vesselId: newVessel.id,
             type: newVessel.vesselType,
             companyId: newVessel.companyId,
-            fleetId: newVessel.fleetId,
-            fleetManagerId,
             techSupId: createVesselDto.assignedToId || null,
             masterId: createVesselDto.masterId || null,
             chiefEngineerId: createVesselDto.chiefEngineerId || null,
@@ -237,27 +221,11 @@ export class VesselService {
               } as any,
             });
 
-            let fleetManagerId = null;
-            if (newVessel.fleetId) {
-              const currentAssignment = await tx.vesselAssignment.findFirst({
-                where: {
-                  fleetId: newVessel.fleetId,
-                  isDeleted: false,
-                  status: 'ACTIVE',
-                  fleetManagerId: { not: null },
-                },
-                select: { fleetManagerId: true },
-              });
-              fleetManagerId = currentAssignment?.fleetManagerId || null;
-            }
-
             await tx.vesselAssignment.create({
               data: {
                 vesselId: newVessel.id,
                 type: newVessel.vesselType,
                 companyId: newVessel.companyId,
-                fleetId: newVessel.fleetId,
-                fleetManagerId,
                 techSupId: dto.assignedToId || null,
                 masterId: dto.masterId || null,
                 chiefEngineerId: dto.chiefEngineerId || null,
@@ -432,11 +400,10 @@ export class VesselService {
         throw new HttpException(companyNotFoundWithId, HttpStatus.NOT_FOUND);
       }
 
-      return tx.vessel.findMany({
-        where: { companyId, isDeleted: false },
-        include: { fleet: { select: { name: true } } },
-        orderBy: { createdAt: 'desc' },
-      });
+        return tx.vessel.findMany({
+          where: { companyId, isDeleted: false },
+          orderBy: { createdAt: 'desc' },
+        });
     });
 
     const headers = [
@@ -484,7 +451,7 @@ export class VesselService {
       v.summerDraft || '',
       v.localMobileNumber || '',
       v.satellitePhoneNumber || '',
-      v.fleet?.name || '',
+      '',
       v.status,
       new Date(v.createdAt).toLocaleDateString('en-GB', {
         day: '2-digit',
@@ -666,11 +633,7 @@ export class VesselService {
               },
             },
             include: {
-              vessel: {
-                include: {
-                  fleet: true,
-                },
-              },
+              vessel: true,
               fleet: true,
               techSup: {
                 select: {

@@ -151,12 +151,6 @@ export class AnalyticsService {
                 vesselName: true,
               },
             },
-            fleet: {
-              select: {
-                id: true,
-                name: true,
-              },
-            },
           },
         });
 

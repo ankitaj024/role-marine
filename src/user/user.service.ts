@@ -210,31 +210,15 @@ export class UserService {
         const targetFleetUuid = createUserDto.fleetId || (createUserDto.fleetName && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(createUserDto.fleetName) ? createUserDto.fleetName : null);
         if (targetFleetUuid) {
           // Assign user to all vesselAssignments in that fleet
-          const vessels = await this.prisma.vessel.findMany({
+          const vesselAssignments = await this.prisma.vesselAssignment.findMany({
             where: { fleetId: targetFleetUuid, companyId: createUserDto.companyId, isDeleted: false },
           });
 
-          for (const vessel of vessels) {
-            const existingAssignment = await this.prisma.vesselAssignment.findFirst({
-              where: { vesselId: vessel.id, companyId: createUserDto.companyId, isDeleted: false },
+          for (const assignment of vesselAssignments) {
+            await this.prisma.vesselAssignment.update({
+              where: { id: assignment.id },
+              data: { fleetManagerId: newUser.id },
             });
-
-            if (existingAssignment) {
-              await this.prisma.vesselAssignment.update({
-                where: { id: existingAssignment.id },
-                data: { fleetManagerId: newUser.id },
-              });
-            } else {
-              await this.prisma.vesselAssignment.create({
-                data: {
-                  vesselId: vessel.id,
-                  companyId: createUserDto.companyId,
-                  fleetId: targetFleetUuid,
-                  fleetManagerId: newUser.id,
-                  status: 'ACTIVE',
-                },
-              });
-            }
           }
         }
       }
@@ -723,32 +707,16 @@ export class UserService {
 
           if (targetFleetUuid) {
 
-            // 4. Assign user as fleetManagerId to all vessels in the new fleet
-            const vessels = await this.prisma.vessel.findMany({
+            // Assign user as fleetManagerId to all vesselAssignments in the new fleet
+            const vesselAssignments = await this.prisma.vesselAssignment.findMany({
               where: { fleetId: targetFleetUuid, companyId: updatedUser.companyId, isDeleted: false },
             });
 
-            for (const vessel of vessels) {
-              const existingAssignment = await this.prisma.vesselAssignment.findFirst({
-                where: { vesselId: vessel.id, companyId: updatedUser.companyId, isDeleted: false },
+            for (const assignment of vesselAssignments) {
+              await this.prisma.vesselAssignment.update({
+                where: { id: assignment.id },
+                data: { fleetManagerId: id },
               });
-
-              if (existingAssignment) {
-                await this.prisma.vesselAssignment.update({
-                  where: { id: existingAssignment.id },
-                  data: { fleetManagerId: id },
-                });
-              } else {
-                await this.prisma.vesselAssignment.create({
-                  data: {
-                    vesselId: vessel.id,
-                    companyId: updatedUser.companyId,
-                    fleetId: targetFleetUuid,
-                    fleetManagerId: id,
-                    status: 'ACTIVE',
-                  },
-                });
-              }
             }
           }
         }

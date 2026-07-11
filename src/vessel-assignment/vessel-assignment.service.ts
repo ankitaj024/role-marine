@@ -49,18 +49,7 @@ export const ROLE_TO_FIELD_MAP: Record<string, string> = {
 
 const ASSIGNMENT_INCLUDE_BASIC = {
   vessel: true,
-  fleet: {
-    include: {
-      fleetManager: {
-        select: {
-          id: true,
-          name: true,
-          email: true,
-          profileImage: true,
-        },
-      },
-    },
-  },
+  fleet: true,
   techSup: { select: { id: true, name: true, email: true, profileImage: true } },
   marineSup: { select: { id: true, name: true, email: true, profileImage: true } },
   hseSup: { select: { id: true, name: true, email: true, profileImage: true } },
@@ -81,9 +70,6 @@ const ASSIGNMENT_INCLUDE_WITH_COMPANY = {
 
 export function enrichAssignmentResponse(assignment: any) {
   if (!assignment) return assignment;
-  if (assignment.fleet) {
-    assignment.fleet.fleetManager = assignment.fleetManager || null;
-  }
   if (assignment.master) {
     assignment.master.rank = 'Master';
     assignment.master.vesselStaffRank = 'Master';
@@ -543,17 +529,29 @@ export class VesselAssignmentService {
 
         // Step 3: If still none and fleetId provided, create new assignments for vessels in that fleet
         if (assignments.length === 0 && dto.fleetId) {
-          const vessels = await tx.vessel.findMany({
+          const existingAssignments = await tx.vesselAssignment.findMany({
             where: { fleetId: dto.fleetId, companyId, isDeleted: false },
+            select: { vesselId: true },
+          });
+          const vesselIds = existingAssignments.map(a => a.vesselId);
+
+          // Also find vessels that have no assignment yet
+          const allVesselsInFleet = await tx.vessel.findMany({
+            where: { companyId, isDeleted: false },
             select: { id: true },
           });
+          const newVesselIds = allVesselsInFleet
+            .map(v => v.id)
+            .filter(id => !vesselIds.includes(id));
+
+          const allVesselIds = [...vesselIds, ...newVesselIds];
 
           const effectiveDate = dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date();
           const historyRecords = [];
 
-          for (const vessel of vessels) {
+          for (const vesselId of allVesselIds) {
             const existing = await tx.vesselAssignment.findFirst({
-              where: { vesselId: vessel.id, companyId, isDeleted: false },
+              where: { vesselId, companyId, isDeleted: false },
             });
 
             let assignment;
@@ -571,7 +569,7 @@ export class VesselAssignmentService {
             } else {
               assignment = await tx.vesselAssignment.create({
                 data: {
-                  vesselId: vessel.id,
+                  vesselId,
                   companyId,
                   fleetId: dto.fleetId,
                   [roleField]: dto.withUserId || null,
@@ -586,7 +584,7 @@ export class VesselAssignmentService {
 
             historyRecords.push({
               assignmentId: assignment.id,
-              vesselId: vessel.id,
+              vesselId,
               companyId,
               roleName: dto.roleToReassign,
               oldUserId: null,

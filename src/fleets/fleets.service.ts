@@ -56,32 +56,15 @@ export class FleetsService {
 
         if (createFleetDto.fleetManagerId) {
           // Sync vessel assignment table
-          const vessels = await tx.vessel.findMany({
+          const vesselAssignments = await tx.vesselAssignment.findMany({
             where: { fleetId: fleet.id, isDeleted: false },
           });
 
-          for (const vessel of vessels) {
-            const existingAssignment = await tx.vesselAssignment.findFirst({
-              where: { vesselId: vessel.id, isDeleted: false },
+          for (const assignment of vesselAssignments) {
+            await tx.vesselAssignment.update({
+              where: { id: assignment.id },
+              data: { fleetManagerId: createFleetDto.fleetManagerId },
             });
-
-            if (existingAssignment) {
-              await tx.vesselAssignment.update({
-                where: { id: existingAssignment.id },
-                data: { fleetManagerId: createFleetDto.fleetManagerId },
-              });
-            } else {
-              await tx.vesselAssignment.create({
-                data: {
-                  vesselId: vessel.id,
-                  companyId: fleet.companyId,
-                  fleetId: fleet.id,
-                  fleetManagerId: createFleetDto.fleetManagerId,
-                  status: 'ACTIVE',
-                  responsibility: 'INCOMPLETE',
-                },
-              });
-            }
           }
         }
 
@@ -286,13 +269,12 @@ export class FleetsService {
           throw new HttpException(fleetNotFound, HttpStatus.NOT_FOUND);
         }
 
-        // Check for related vessels or defects
-        const [vesselCount, defectCount] = await Promise.all([
-          tx.vessel.count({ where: { fleetId: id, isDeleted: false } }),
-          tx.defect.count({ where: { fleetId: id, isDeleted: false } }),
-        ]);
+        // Check for related vessel assignments
+        const assignmentCount = await tx.vesselAssignment.count({
+          where: { fleetId: id, isDeleted: false },
+        });
 
-        if (vesselCount > 0 || defectCount > 0) {
+        if (assignmentCount > 0) {
           throw new HttpException(fleetHasRelations, HttpStatus.BAD_REQUEST);
         }
 
