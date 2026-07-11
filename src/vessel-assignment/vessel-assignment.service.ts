@@ -487,24 +487,127 @@ export class VesselAssignmentService {
           ? 'fleetManagerId'
           : ROLE_TO_FIELD_MAP[dto.roleToReassign] || dto.roleToReassign;
 
-        const whereClause: any = {
-          companyId,
-          isDeleted: false,
-          status: 'ACTIVE',
-          [roleField]: dto.replaceUserId,
-        };
+        let assignments: any[] = [];
 
+        // Step 1: If vesselIds provided, find those assignments directly
         if (dto.vesselIds?.length > 0) {
-          whereClause.vesselId = { in: dto.vesselIds };
+          assignments = await tx.vesselAssignment.findMany({
+            where: {
+              companyId,
+              isDeleted: false,
+              status: 'ACTIVE',
+              vesselId: { in: dto.vesselIds },
+            },
+          });
         } else if (dto.vesselId) {
-          whereClause.vesselId = dto.vesselId;
-        } else if (dto.fleetId) {
-          whereClause.fleetId = dto.fleetId;
+          assignments = await tx.vesselAssignment.findMany({
+            where: {
+              companyId,
+              isDeleted: false,
+              status: 'ACTIVE',
+              vesselId: dto.vesselId,
+            },
+          });
+        } else {
+          // No vessel filter — find by replaceUserId
+          const whereClause: any = {
+            companyId,
+            isDeleted: false,
+            status: 'ACTIVE',
+            [roleField]: dto.replaceUserId,
+          };
+          assignments = await tx.vesselAssignment.findMany({
+            where: whereClause,
+          });
         }
 
-        const assignments = await tx.vesselAssignment.findMany({
-          where: whereClause,
-        });
+        // Step 2: If no existing assignments with replaceUserId, find unassigned ones
+        if (assignments.length === 0) {
+          const unassignedWhere: any = {
+            companyId,
+            isDeleted: false,
+            status: 'ACTIVE',
+            [roleField]: null,
+          };
+
+          if (dto.vesselIds?.length > 0) {
+            unassignedWhere.vesselId = { in: dto.vesselIds };
+          } else if (dto.vesselId) {
+            unassignedWhere.vesselId = dto.vesselId;
+          }
+
+          assignments = await tx.vesselAssignment.findMany({
+            where: unassignedWhere,
+          });
+        }
+
+        // Step 3: If still none and fleetId provided, create new assignments for vessels in that fleet
+        if (assignments.length === 0 && dto.fleetId) {
+          const vessels = await tx.vessel.findMany({
+            where: { fleetId: dto.fleetId, companyId, isDeleted: false },
+            select: { id: true },
+          });
+
+          const effectiveDate = dto.effectiveFrom ? new Date(dto.effectiveFrom) : new Date();
+          const historyRecords = [];
+
+          for (const vessel of vessels) {
+            const existing = await tx.vesselAssignment.findFirst({
+              where: { vesselId: vessel.id, companyId, isDeleted: false },
+            });
+
+            let assignment;
+            if (existing) {
+              assignment = await tx.vesselAssignment.update({
+                where: { id: existing.id },
+                data: {
+                  [roleField]: dto.withUserId || null,
+                  fleetId: dto.fleetId,
+                  effectiveFrom: effectiveDate,
+                  reasonForChange: dto.reasonForChange || null,
+                  notes: dto.notes || null,
+                },
+              });
+            } else {
+              assignment = await tx.vesselAssignment.create({
+                data: {
+                  vesselId: vessel.id,
+                  companyId,
+                  fleetId: dto.fleetId,
+                  [roleField]: dto.withUserId || null,
+                  status: 'ACTIVE',
+                  responsibility: 'INCOMPLETE',
+                  effectiveFrom: effectiveDate,
+                  reasonForChange: dto.reasonForChange || null,
+                  notes: dto.notes || null,
+                },
+              });
+            }
+
+            historyRecords.push({
+              assignmentId: assignment.id,
+              vesselId: vessel.id,
+              companyId,
+              roleName: dto.roleToReassign,
+              oldUserId: null,
+              newUserId: dto.withUserId || null,
+              changedById: user.id,
+              effectiveFrom: effectiveDate,
+              reasonForChange: dto.reasonForChange || null,
+              notes: dto.notes || null,
+            });
+          }
+
+          if (historyRecords.length > 0) {
+            await tx.vesselAssignmentHistory.createMany({ data: historyRecords });
+          }
+
+          return response(
+            HttpStatus.OK,
+            `Successfully assigned ${dto.roleToReassign} for ${historyRecords.length} vessels.`,
+            { success: true, affectedVesselCount: historyRecords.length },
+          );
+        }
 
         if (assignments.length === 0) {
           return response(HttpStatus.OK, 'No assignments found to reassign', {
@@ -518,8 +621,6 @@ export class VesselAssignmentService {
 
         for (const assignment of assignments) {
           const oldUserId = assignment[roleField] || null;
-
-          if (oldUserId === dto.withUserId) continue;
 
           const updateData: any = {
             [roleField]: dto.withUserId || null,
